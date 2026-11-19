@@ -16,7 +16,7 @@ let package = Package(
     ],
     dependencies: [
         // json-render for Swift shipped in 0.23.0 (2026-11-15); the repository root is the package from 0.23.1.
-        .package(url: "https://github.com/vercel-labs/json-render", exact: "0.23.1"),
+        .package(url: "https://github.com/vercel-labs/json-render", exact: "0.23.2"),
     ],
     targets: [
         .target(

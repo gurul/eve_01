@@ -379,7 +379,7 @@ in the chat.
    |---|---|
    | `EveChat` | `EveChatCore` (Foundation only, tested on the Mac): the daemon's answers read leniently (`Wire.swift`), the thread and its ledger (`Thread.swift`), the send queue, topics, a reply cut into prose and cards (`ReplyParts.swift`), and `ChatEngine`, which runs turns, the long poll, older pages and Horizontal History through a `ChatDoor` it is handed. `EveChatUI`: the list (`ChatList.swift`), bubbles, attachments, reactions, sources, the typing dots and the history row. |
    | `EveMarkdown` | Prose. Foundation's markdown parser with repairs for task boxes, empty table cells and rules, drawn as SwiftUI text, lists, quotes, tables, code and pictures. While a reply streams, half-written marks are hidden and only the last block is parsed again. |
-   | `EveCards` | Cards. [json-render](https://github.com/vercel-labs/json-render)'s Swift package (pinned to 0.23.1) with eve's catalog, drawn with SwiftUI and Swift Charts ([The card engine](#the-card-engine)). |
+   | `EveCards` | Cards. [json-render](https://github.com/vercel-labs/json-render)'s Swift package (pinned to 0.23.2) with eve's catalog, drawn with SwiftUI and Swift Charts ([The card engine](#the-card-engine)). |
 
    `App/ChatModel.swift` joins them to the app: it is the engine's `ChatDoor`
    over the transport, and it opens links, Quick Look and haptics.

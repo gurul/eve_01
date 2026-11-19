@@ -20,7 +20,7 @@ let package = Package(
         .package(path: "../EveMarkdown"),
         .package(path: "../EveCards"),
         // The same pin as EveCards: a card tap's data arrives as json-render's JSONValue.
-        .package(url: "https://github.com/vercel-labs/json-render", exact: "0.23.1"),
+        .package(url: "https://github.com/vercel-labs/json-render", exact: "0.23.2"),
     ],
     targets: [
         .target(name: "EveChatCore"),

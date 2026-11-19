@@ -1,13 +1,22 @@
 {
-  "originHash" : "06069e0ba938c4f79195b7643cdf9fa40a3fa60304a95ca1bed9ed9e7450c22f",
+  "originHash" : "b3389a6d28c15282f55e6eb45a8eec66602591014faefbe5ae12402f621a28c1",
   "pins" : [
     {
       "identity" : "json-render",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/vercel-labs/json-render",
       "state" : {
-        "revision" : "5e99a387536a1528d8113eb929ab4b7e611701ae",
-        "version" : "0.23.1"
+        "revision" : "c926907855d95dde328264350ac5464b60be201d",
+        "version" : "0.23.2"
+      }
+    },
+    {
+      "identity" : "webrtc",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/stasel/WebRTC",
+      "state" : {
+        "revision" : "0c0ad84dac6c1941c16a414dfcfba94691866e4c",
+        "version" : "154.0.0"
       }
     }
   ],

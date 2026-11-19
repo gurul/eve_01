@@ -2,6 +2,8 @@
 allowBuilds:
   '@openuidev/lang-core': false
 minimumReleaseAgeExclude:
+  - '@json-render/core@0.23.2'
+  - '@json-render/react@0.23.2'
   - '@openuidev/devtools@0.3.0'
   - '@openuidev/lang-core@1.0.1'
   - '@openuidev/react-headless@0.18.1'
