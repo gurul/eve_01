@@ -435,6 +435,13 @@ about the Allow dialog and profiles.
   would only bring eve's Chrome to the front. On 2026-10-07, with only
   eve's Chrome open, Codex answered "the browser-control connection is
   unavailable" after 8 s.
+- **Codex works in the Chrome app when its browser API says no.** Since Codex's
+  plugins 26.1111 the browser API answers "The browser access host is
+  unavailable" in any session the ChatGPT desktop app did not start, eve's
+  included. Codex then does the browser part in the Chrome app itself through
+  Computer Use, and later tasks start there at once. There is no browser picture
+  in this mode. See
+  [limits and fallback behavior](../codex-computer-use/README.md#limits-and-fallback-behavior).
 
 ## Public-web reading tasks go to the web reader
 

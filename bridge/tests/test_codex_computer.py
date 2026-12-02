@@ -241,3 +241,57 @@ def test_new_cua_action_invalidates_previous_browser_picture():
     agent._notification({'method': 'item/started', 'params': {'threadId': 'thread',
         'item': {'type': 'mcpToolCall', 'server': 'cua_repl', 'tool': 'js'}}})
     assert agent.browser_screenshot is None and agent.browser_used
+
+
+def refused_result():
+    """What Chrome's browser API answered eve's standalone session, live, 2026-12-02 (plugins 26.1111)."""
+    return {'content': [{'type': 'text', 'text': 'The browser access host is unavailable'},
+                        {'type': 'text', 'text': '## Computer Use\n\nControl native apps and browsers.'}]}
+
+
+def notify_failed(agent, result, thread='thread'):
+    agent._notification({'method': 'item/completed', 'params': {'threadId': thread, 'item': {
+        'id': 'open', 'type': 'mcpToolCall', 'server': 'cua_repl', 'tool': 'js',
+        'status': 'failed', 'result': result}}})
+
+
+def test_a_refused_browser_api_sends_browser_work_to_the_browser_app(monkeypatch):
+    from eve_bridge import codex_computer as cc
+    monkeypatch.setattr(cc, 'browser_api_refused', False)
+    agent = CodexComputerAgent(on_event=lambda e: None, ask_user=lambda q: None)
+    agent.vault = SimpleNamespace(items=lambda: [])
+    agent.thread_id = 'thread'
+    # the API first, and what to do when it refuses, in the same instructions
+    first = agent._thread_params()['developerInstructions']
+    assert first == cc.INSTRUCTIONS and 'EVE_BROWSER_CAPTURE' in first
+    assert "you do not stop for" in first and "cua.getApp('Google Chrome')" in first
+    # not this thread's result, and another kind of failure: neither settles anything
+    notify_failed(agent, refused_result(), thread='other')
+    notify_failed(agent, {'content': [{'type': 'text', 'text': 'Browser is not available: chrome'}]})
+    assert cc.browser_api_refused is False and agent._thread_params()['developerInstructions'] == cc.INSTRUCTIONS
+    # the refusal: no picture, no evidence, and every later thread goes to the app at once
+    notify_failed(agent, refused_result())
+    assert cc.browser_api_refused is True
+    assert agent.browser_screenshot is None and agent.ui_evidence == []
+    later = CodexComputerAgent(on_event=lambda e: None, ask_user=lambda q: None)
+    later.vault = SimpleNamespace(items=lambda: [])
+    app = later._thread_params()['developerInstructions']
+    assert app == cc.INSTRUCTIONS_BROWSER_AS_APP != cc.INSTRUCTIONS
+    assert "cua.getApp('Google Chrome')" in app and 'no picture' in app
+    assert 'EVE_BROWSER_CAPTURE' not in app and 'getScreenshot' not in app   # no call that needs a task tab
+    assert cc.OWNER_ACTION_INSTRUCTIONS in app                               # the owner's limits are the same
+    assert app.startswith(cc.INSTRUCTIONS.split(cc.OWNER_ACTION_INSTRUCTIONS)[0])
+
+
+def test_browser_refusal_is_noted_once_and_only_for_its_own_words(monkeypatch, caplog):
+    from eve_bridge import codex_computer as cc
+    monkeypatch.setattr(cc, 'browser_api_refused', False)
+    with caplog.at_level('WARNING', logger='eve_bridge.codex_computer'):
+        assert cc.note_browser_refusal('Window: "Google", App: Google Chrome.') is False
+        assert cc.browser_api_refused is False and not caplog.records
+        assert cc.note_browser_refusal('The browser access host is unavailable') is True
+        assert cc.note_browser_refusal('The browser access host is unavailable') is True
+    assert cc.browser_api_refused is True
+    assert [r.getMessage() for r in caplog.records].count(
+        "codex: Chrome's browser API refused this session (no browser access host); "
+        "browser work goes through the browser's own app from now on") == 1

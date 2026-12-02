@@ -210,6 +210,26 @@ In the 2026-09-23 live browser check, the standalone session could use Chrome's
 browser API but reported `Browser is not available: iab` for the built-in browser.
 Eve therefore uses Chrome when the owner has not specified a browser. Explicit
 built-in-browser requests report its unavailability rather than substitute one.
+
+Since Codex's bundled plugins 26.1111, Chrome's browser API also needs a
+"browser access host", which the ChatGPT desktop app gives only to the sessions
+it starts. Eve's app-server is not one of them, and eve does not stand in for
+that host. On 2026-12-02 a task to open one site ended after 28 s with
+`The browser access host is unavailable`. Computer Use on the Chrome app itself
+is a separate grant and is not behind that host, so the browser part of a task
+now goes there (`codex_computer.py`):
+
+- Codex still tries the browser API first. When it is refused, the instructions
+  tell Codex to carry on in the browser's own app: `cua.getApp('Google Chrome')`,
+  a new tab, the address pasted in, and the page read from the app's
+  accessibility state. The same task then finished in under 20 s.
+- The first refusal is remembered until the daemon restarts
+  (`browser_api_refused`). Later tasks start in the app at once and skip the
+  call that cannot work. A page read this way took 17 s.
+- This mode has no task tab, so there is no browser picture. The result says so,
+  and "send a picture" falls back to a picture of the screen.
+- The pages open in your own Chrome window, in new tabs, with your sign-ins.
+
 Missing tools, denied requests, unsupported forms, and disconnects are reported;
 Eve does not substitute its old worker. Some app-server builds or desktop
 plugin updates may behave differently. Capability discovery runs on every task.

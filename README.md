@@ -530,7 +530,9 @@ send transcribed presses to the chat brain.
 `start_task(goal)` creates a fresh, ephemeral Codex session through
 `codex_computer.py`, after checking that `cua_repl.js` is installed and enabled.
 Codex drives native apps through its `cua` API while eve relays progress and
-permission choices.
+permission choices. A web page in your Chrome is driven the same way, as a
+desktop app, when Chrome's browser API refuses eve's session
+([why](docs/codex-computer-use/README.md#limits-and-fallback-behavior)).
 
 - **Web lookups go to the web reader first (with `TINYFISH_API_KEY`):** Jev
   (`browser_router.py`) sends a task there only when the whole job is reading public

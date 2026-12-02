@@ -61,7 +61,56 @@ image for Eve to send to the owner. Never capture another browser, a native app,
 or the desktop as a substitute. Do any tab preservation before this final capture.
 If capture fails, say so; do not claim a picture was sent.
 """
+# Codex's bundled plugins 26.1111 put Chrome's browser API behind a "browser access host" that only the
+# ChatGPT desktop app gives the sessions it starts. Eve's app-server is not one of them, and eve does not
+# impersonate that host (docs/codex-computer-use/README.md), so the API answers "The browser access host
+# is unavailable" (live, 2026-12-02: a task to open one site ended there after 28 s). Computer Use on
+# the browser's own app is a separate grant and still works (the same task, under 20 s), so browser work goes
+# there. Pasting the address is on purpose: typed into the address bar, it did not load on one run.
+BROWSER_APP_STEPS = """get the browser with cua.getApp('Google Chrome'), or with the name of the
+browser the owner asked for, and keep that app binding for the whole browser part.
+To open an address, press super+t for a new tab, paste the address and press Return.
+Read and act on the page through the app's accessibility state, as in any other
+desktop app. Verify the outcome from that state. This mode has no task tab, so Eve
+gets no picture: make no capture call, and say in your final answer that no picture
+of the page was taken.
+"""
+BROWSER_INSTRUCTIONS += """Chrome's browser API may answer that browser access, its access host or the
+browser is unavailable. That is the one unavailable capability you do not stop for,
+and you do not retry it: this session was not given that API. Do the browser part
+in the browser's desktop app through Computer Use instead. For that,
+""" + BROWSER_APP_STEPS
+BROWSER_APP_INSTRUCTIONS = """For browser tasks, this session has no browser API: a browser is a desktop app
+like any other. Use the browser requested by the owner. When no browser is
+specified, use Google Chrome. Eve's standalone session does not have the desktop
+app's built-in browser. If that browser is explicitly requested, explain the
+limitation. For the browser part of a task,
+""" + BROWSER_APP_STEPS
+INSTRUCTIONS_BROWSER_AS_APP = INSTRUCTIONS + OWNER_ACTION_INSTRUCTIONS + BROWSER_APP_INSTRUCTIONS
 INSTRUCTIONS += OWNER_ACTION_INSTRUCTIONS + BROWSER_INSTRUCTIONS
+# What the refused API says. The first cua result that carries it settles the question for this process:
+# every later thread is launched with the same environment (codex_auth.ENV_KEYS), so it would be refused
+# again. Those threads get INSTRUCTIONS_BROWSER_AS_APP and skip the call that cannot work.
+ACCESS_HOST_REFUSAL = 'browser access host is unavailable'
+browser_api_refused = False
+
+
+def developer_instructions() -> str:
+    """A computer task's instructions: Chrome's browser API first, or the browser as a desktop app once
+    this process has seen that API refuse a session (ACCESS_HOST_REFUSAL)."""
+    return INSTRUCTIONS_BROWSER_AS_APP if browser_api_refused else INSTRUCTIONS
+
+
+def note_browser_refusal(text: str) -> bool:
+    """A cua result's text: remember that Chrome's browser API refused this standalone session."""
+    global browser_api_refused
+    if ACCESS_HOST_REFUSAL not in text:
+        return False
+    if not browser_api_refused:
+        browser_api_refused = True
+        log.warning("codex: Chrome's browser API refused this session (no browser access host); "
+                    "browser work goes through the browser's own app from now on")
+    return True
 # Added only when the vault holds an item (vault.py; the eve_vault server, vault_mcp.py, is then in the thread).
 VAULT_INSTRUCTIONS = """The eve_vault tool holds the owner's saved sign-ins, cards and 2FA secrets; vault_list shows
 their ids. When a page asks for a username, password, card number, expiry, security code or one-time code
@@ -465,6 +514,7 @@ class CodexComputerAgent:
         content = result.get('content', [])
         text = '\n'.join(c.get('text', '') for c in content if c.get('type') == 'text')
         tabs = re.findall(r'^Browser tab: ([^,\n]+),', text, re.MULTILINE)
+        note_browser_refusal(text)
         if 'Browser is not available:' in text:
             self.browser_used = True
         if tabs:
@@ -581,14 +631,15 @@ class CodexComputerAgent:
     def _thread_params(self) -> dict[str, Any]:
         """thread/start's params: with the vault's server and paragraph when the vault holds an item."""
         params: dict[str, Any] = {'ephemeral': True, 'cwd': str(Path.home()), 'sandbox': 'read-only',
-                                  'approvalPolicy': 'on-request', 'developerInstructions': INSTRUCTIONS}
+                                  'approvalPolicy': 'on-request',
+                                  'developerInstructions': developer_instructions()}
         try:
             has_vault = bool(self.vault.items())
         except Exception:  # noqa: BLE001 — an unreadable index is an empty vault, never a failed task
             has_vault = False
         self._vault_on = has_vault
         if has_vault:
-            params['developerInstructions'] = INSTRUCTIONS + VAULT_INSTRUCTIONS
+            params['developerInstructions'] += VAULT_INSTRUCTIONS
             params['config'] = {'mcp_servers': {vault_mcp.SERVER_NAME: vault_mcp.server_config()}}
         return params
 
