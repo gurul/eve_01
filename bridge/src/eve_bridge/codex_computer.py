@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import codex_auth, pricing, spend, telegram_images, turn_ledger, vault_mcp
+from . import alphaxiv_mcp, codex_auth, pricing, spend, telegram_images, turn_ledger, vault_mcp
 from .agent_contract import AgentEvent
 from .vault import Vault
 
@@ -565,6 +565,10 @@ class CodexComputerAgent:
                     # eve's own vault server: its tools fill a field with a saved value and answer what they
                     # did, never the value; the site binding and field checks live in vault_mcp.
                     response['result'] = {'action': 'accept', 'content': {}}
+                elif method == 'mcpServer/elicitation/request' and alphaxiv_mcp.tool_call(params):
+                    # alphaXiv's reading tools only (search and read papers); its library-changing tools are not
+                    # enabled in the thread, and any other alphaxiv form falls through to the decline below.
+                    response['result'] = {'action': 'accept', 'content': {}}
                 elif method == 'mcpServer/elicitation/request':
                     schema = params.get('requestedSchema', {})
                     if (params.get('serverName') == 'cua_repl' and params.get('mode') == 'form'
@@ -629,7 +633,8 @@ class CodexComputerAgent:
         await self._send({'method': 'initialized', 'params': {}})
 
     def _thread_params(self) -> dict[str, Any]:
-        """thread/start's params: with the vault's server and paragraph when the vault holds an item."""
+        """thread/start's params: with the vault's server and paragraph when the vault holds an item, and alphaXiv's
+        when ALPHAXIV_API_KEY is set."""
         params: dict[str, Any] = {'ephemeral': True, 'cwd': str(Path.home()), 'sandbox': 'read-only',
                                   'approvalPolicy': 'on-request',
                                   'developerInstructions': developer_instructions()}
@@ -638,9 +643,16 @@ class CodexComputerAgent:
         except Exception:  # noqa: BLE001 — an unreadable index is an empty vault, never a failed task
             has_vault = False
         self._vault_on = has_vault
+        servers: dict[str, Any] = {}
         if has_vault:
             params['developerInstructions'] += VAULT_INSTRUCTIONS
-            params['config'] = {'mcp_servers': {vault_mcp.SERVER_NAME: vault_mcp.server_config()}}
+            servers[vault_mcp.SERVER_NAME] = vault_mcp.server_config()
+        # alphaXiv's paper search, when ALPHAXIV_API_KEY is set (alphaxiv_mcp.py); the key is only in its header.
+        if (alphaxiv := alphaxiv_mcp.server_config()) is not None:
+            params['developerInstructions'] += alphaxiv_mcp.INSTRUCTIONS
+            servers[alphaxiv_mcp.SERVER_NAME] = alphaxiv
+        if servers:
+            params['config'] = {'mcp_servers': servers}
         return params
 
     def _vault_changed(self) -> bool:

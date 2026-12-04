@@ -78,6 +78,22 @@ end to end on 2026-10-12 (`bridge/tools/vault_codex_e2e.py`): a real task signed
 to a local page, whose server received exactly the saved password. See
 [the vault](../vault.md).
 
+## Research papers: `alphaxiv`
+
+With `ALPHAXIV_API_KEY` in the env file, each task's thread is also started with
+[alphaXiv](https://www.alphaxiv.org)'s remote MCP server (`https://api.alphaxiv.org/mcp/v1`,
+streamable HTTP) as `alphaxiv`, and a paragraph telling Codex to use it, not the
+browser, to search papers, read one and find related work (`alphaxiv_mcp.py`). The
+key is read when the thread is opened and goes only in the `Authorization: Bearer`
+header Codex sends to alphaXiv; it is not in the child environment, a log line or the
+task's instructions. Only alphaXiv's 14 reading tools are enabled (`enabled_tools`):
+paper search and reading, researchers, and the owner's library, notes and feeds. The
+tools that change the library, follow researchers or publish stay off. Codex's
+approval forms for the reading tools are accepted without asking the owner; any other
+`alphaxiv` form is declined. Without the key, the thread is the same as before.
+Verified live on 2026-12-04 with Codex 0.159.3: the thread's `mcpServerStatus/list`
+showed `alphaxiv` connected (`bearerToken`) with exactly the 14 tools.
+
 ## Separate API-key billing
 
 `EVE_CODEX_AUTH` accepts `plan` (the default) or `api`. Plan mode preserves

@@ -461,6 +461,8 @@ the reply plays with captions.
   Contacts only looks.
 - **GitHub and Maps:** `EVE_GITHUB_MCP_TOKEN` and `EVE_GOOGLE_MAPS_KEY`
   in the env file. eve learns your repositories so "my car repo" is found.
+- **Research papers in computer tasks:** `ALPHAXIV_API_KEY` in the env file
+  ([alphaxiv](docs/codex-computer-use/README.md#research-papers-alphaxiv)).
 - **Slack, Notion, Linear:** through Composio, `EVE_COMPOSIO=1` and
   `COMPOSIO_API_KEY` ([the apps](docs/stackchan/telegram.md#the-apps-composio)).
 - **Lights, Spotify, Fire TV:** [lights](docs/lights.md#set-up),
@@ -571,6 +573,9 @@ desktop app, when Chrome's browser API refuses eve's session
   `EVE_BROWSER_INTENT_IDLE_S`). See [browser intent](docs/browser-intent.md) and
   [the guards](docs/stackchan/routing.md#guards-ported-from-layabrowse-2026-10-16).
 - **Stopping:** `stop_task` interrupts Codex, even while a permission is pending.
+- **Research papers (with `ALPHAXIV_API_KEY`):** each task also gets [alphaXiv](https://www.alphaxiv.org)'s
+  paper-search MCP server, reading tools only, to search papers, read one and find related work. See
+  [alphaxiv](docs/codex-computer-use/README.md#research-papers-alphaxiv).
 - **Codex billing:** `EVE_CODEX_AUTH=plan` is the default and uses your existing
   Codex sign-in. To bill Eve's Codex to an OpenAI API key instead (optional; nothing
   else in eve uses that key), put `OPENAI_API_KEY` in Eve's env file, run `eve-bridge codex-home`, then set
