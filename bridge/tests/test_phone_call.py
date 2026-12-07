@@ -384,6 +384,15 @@ def test_the_voice_is_openrouters_alone_and_a_failed_sentence_raises(monkeypatch
     assert calls == [(phone_call.OPENROUTER_SPEECH_URL, "deepgram/aura-2", "Bearer or-key")] * 2
 
 
+def test_speech_costs_by_character_or_by_token_for_a_gemini_voice():
+    assert phone_call.speech_cost("deepgram/aura-2", 100, 0) == pytest.approx(0.003)
+    assert phone_call.speech_cost("some/other-voice", 100, 48000) == pytest.approx(0.003)
+    # 100 characters is about 25 text tokens; 2 s of speech is about 50 audio tokens
+    two_secs = int(2 * phone_call.BYTES_PER_SEC)
+    assert phone_call.speech_cost("google/gemini-3.8-flash-lite-tts", 100, two_secs) == pytest.approx(
+        25 * 0.50e-6 + 50 * 6e-6)
+
+
 def test_make_voice_needs_only_the_openrouter_key_and_the_live_ears_are_opt_in():
     v = phone_call.make_voice({"OPENROUTER_API_KEY": "or-test"})
     assert v.or_key == "or-test" and v.or_model == "deepgram/aura-2" and not v.live and v.live_ears() is None

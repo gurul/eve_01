@@ -120,6 +120,13 @@ Switches: `EVE_CALL_LIVE_STT` (off; `1` with an `OPENAI_API_KEY` turns on OpenAI
 [voice](voice.md#eves-voice-kokoro)), `EVE_KOKORO_VOICE`, `EVE_KOKORO_SPEED`, `EVE_CALL_OR_TTS_MODEL`, `EVE_CALL_OR_VOICE`,
 `EVE_CALL_STT_MODEL`. Calls and Voice PE presses are always transcribed as English; no switch changes that.
 
+To use another OpenRouter voice, set both the model and one of its voices. For Google's
+`google/gemini-3.8-flash-lite-tts`: `EVE_CALL_OR_TTS_MODEL=google/gemini-3.8-flash-lite-tts` and
+`EVE_CALL_OR_VOICE=Kore` (one of Google's 30 prebuilt voices). It answers with the same 24 kHz PCM. Measured from
+the owner's Mac on 2026-12-07, one sentence, two runs each: its first sound came after 1.7 to 2.1 s, because the
+whole sentence arrives at once, and `deepgram/aura-2`'s after 0.4 to 1.0 s. Its cost is estimated by token
+(`phone_call.speech_cost`).
+
 ## Lights
 
 With [lights](../lights.md) set up, a **Lights** card sits at the top of the

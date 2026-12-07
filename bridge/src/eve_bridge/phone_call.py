@@ -113,6 +113,20 @@ OPENROUTER_SPEECH_URL = "https://openrouter.ai/api/v1/audio/speech"
 DEFAULT_OR_TTS_MODEL = "deepgram/aura-2"
 DEFAULT_OR_TTS_VOICE = "aura-2-thalia-en"
 OR_TTS_USD_PER_CHAR = 0.00003           # deepgram/aura-2's listed price on OpenRouter (/api/v1/models, 2026-09-25)
+# Google's Gemini TTS models are priced by token on OpenRouter, not by character (gemini-3.8-flash-lite-tts, listed
+# 2026-12-07: $0.50 per million input tokens, $6 per million output tokens). OpenRouter's speech route returns no
+# usage, so the cost is an estimate: about 4 characters a text token, and 25 audio tokens a second of speech.
+GEMINI_TTS_USD_PER_TOKEN = {"google/gemini-3.8-flash-lite-tts": (0.50e-6, 6e-6)}
+GEMINI_AUDIO_TOKENS_PER_SEC = 25.0
+
+
+def speech_cost(model: str, chars: int, pcm_bytes: int) -> float:
+    """What one sentence of OpenRouter speech cost, in USD: by token for a Gemini TTS model with a known price,
+    by character (deepgram/aura-2's price) for any other model."""
+    price = GEMINI_TTS_USD_PER_TOKEN.get(model)
+    if price is None:
+        return chars * OR_TTS_USD_PER_CHAR
+    return chars / 4 * price[0] + pcm_bytes / BYTES_PER_SEC * GEMINI_AUDIO_TOKENS_PER_SEC * price[1]
 
 # Notes on the phone (PhoneNotes). A call that drops while they are on is waited for this long before the notes are
 # written up with what was heard: long enough for the phone to change networks or come back from a lift, short
@@ -497,8 +511,11 @@ class OpenAIVoice:
                                 "response_format": "pcm"}) as resp:
             if resp.status_code != 200:
                 raise RuntimeError(f"OpenRouter speech {resp.status_code}")
-            yield from resp.iter_bytes(4800)
-        spend.record("openrouter", self.or_model, spend.CALLS, len(text) * OR_TTS_USD_PER_CHAR,
+            sent = 0
+            for chunk in resp.iter_bytes(4800):
+                sent += len(chunk)
+                yield chunk
+        spend.record("openrouter", self.or_model, spend.CALLS, speech_cost(self.or_model, len(text), sent),
                      note=f"speech, {len(text)} chars")
 
     def live_ears(self) -> Optional[LiveEars]:
