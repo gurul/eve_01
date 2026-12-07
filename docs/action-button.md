@@ -49,9 +49,17 @@ Other limits:
   turn is not hung up for silence: you end it by letting go.
 - Every phone turn is sent after 60 seconds, held or not.
 - A turn shorter than 0.35 s is a tap, and the daemon ignores it.
-- The call hangs up after 45 quiet seconds. The
-  microphone indicator stays on while the call is open, because one audio
-  engine records and plays for the whole call.
+- After eve answers, the call stays open for the next press: 3 minutes,
+  or what **Settings > Talk on this phone > Keep the call open** says
+  (45 seconds, 3 minutes or 10 minutes; `CallWindow`). eve stays in the
+  Dynamic Island for that time, and a press on an open call starts at once,
+  with no microphone start to wait for. The price: the microphone indicator
+  stays on while the call is open, because one audio engine records and
+  plays for the whole call, and other apps' sound stays paused. While the
+  call rests, eve reads nothing typed out on it; only work that a press on
+  this call began is spoken.
+- A turn that eve does not answer, and a notes write-up that does not come,
+  still end the call after 45 quiet seconds.
 - If the audio route changes during a call (AirPods or a Bluetooth headset
   connect), the phone restarts its microphone in the new format. If it
   cannot, or if a phone call or Siri interrupts the audio, the turn so far is
@@ -109,7 +117,10 @@ You need the daemon with the Telegram door and the Mini App on
   tap is converted to 24 kHz mono 16-bit PCM, the call's format
   (`PCM16.sampleRate`). eve's reply plays on a player node. The audio session is
   `.playAndRecord` / `.voiceChat` with voice processing, so echo cancellation
-  keeps eve's voice out of the microphone.
+  keeps eve's voice out of the microphone. At launch the app builds the
+  engine's graph once (`prewarm`), so the first press does not pay for it.
+  Each microphone start logs where its time went, for example
+  `mic: start took 412 ms (category 3, session 251, engine 158, wired before)`.
 - `Shared/Relay.swift`: `press()`, `holdBegan()` and `holdEnded()` send the
   call's `talk`, audio and `done` frames, and eve's reply plays on the
   phone's speaker.
@@ -119,7 +130,8 @@ You need the daemon with the Telegram door and the Mini App on
   (the finger on Hold to talk, and whether the address retry may start the
   turn again), and
   `EndOfSpeech` (RMS silence detection: 1.2 s of quiet after speech, 8 s with
-  no speech, 60 s cap; a held turn has only the 60 s cap). It is tested by
+  no speech, 60 s cap; a held turn has only the 60 s cap), and `CallWindow`
+  (how long a call stays open after eve answers). It is tested by
   `ios/EveLink/Tests/run.sh`.
 - `project.yml` adds `NSMicrophoneUsageDescription`,
   `NSSupportsLiveActivities` and the `audio` background mode, so the
@@ -509,6 +521,12 @@ record.
 
 The round white button is a press (`TalkIntent`); its symbol is what a press does now.
 **×** hangs up the call (`EndCallIntent`).
+
+The Live Activity is up exactly as long as the call. It leaves when the call ends: after the time
+**Keep the call open** gives (3 minutes unless you change it), or when you press **×**. Until 2026-12-07 the call
+ended after 45 quiet seconds, so the island showed only briefly. iOS hides an app's own Live Activity from the
+island while that app is on screen. An app that iOS has suspended cannot end its Live Activity later, so the
+island cannot stay longer than the call.
 
 ## When something goes wrong
 

@@ -1405,6 +1405,177 @@ let forgetReq = LocationRequests.forgetPlaces(placesEP)
 check(forgetReq.url?.path == "/api/link/places/forget" && forgetReq.httpMethod == "POST" && forgetReq.httpBody == Data("{}".utf8),
       "forget POST")
 print("LOCATION_OK")
+
+// ---- movement (Shared/Movement.swift, docs/movement.md): a tracking session's rule and queue, the Mac's answer -------
+let mvT0 = Date(timeIntervalSince1970: 1_800_000_000)
+// One ten-thousandth of a degree of latitude is about 11 m.
+func mvFix(_ steps: Double, at: TimeInterval, acc: Double = 8) -> LocationFix {
+    LocationFix(lat: 10 + steps * 0.0001, lon: 20, accuracyM: acc, at: mvT0.addingTimeInterval(at), speedMps: 1.4)!
+}
+func mvKeep(_ fix: LocationFix, _ last: LocationFix?) -> Bool {
+    TrackRule.keep(fix, last: last, now: fix.at.addingTimeInterval(1))
+}
+let mvFirst = mvFix(0, at: 0)
+check(mvKeep(mvFirst, nil), "a session's first good fix is a point")
+check(!mvKeep(mvFix(0, at: 0, acc: 80), nil), "a fix vaguer than \(Int(TrackRule.maxAccuracyM)) m is not a point")
+check(!TrackRule.keep(mvFirst, last: nil, now: mvFirst.at.addingTimeInterval(TrackRule.maxAge + 1)),
+      "Core Location's cached fix from before the session is not a point")
+check(!mvKeep(mvFix(5, at: 1), mvFirst), "never two points within \(Int(TrackRule.minGap)) s")
+check(!mvKeep(mvFix(0.4, at: 5), mvFirst), "4 m is the fix wandering, not a move")
+check(mvKeep(mvFix(1.1, at: 5), mvFirst), "12 m is a move")
+check(!mvKeep(mvFix(1.1, at: 5, acc: 40), mvFirst) && mvKeep(mvFix(2.3, at: 5, acc: 40), mvFirst),
+      "a vague fix must move further than half its own doubt")
+check(!mvKeep(mvFix(0, at: 30), mvFirst) && mvKeep(mvFix(0, at: TrackRule.heartbeat), mvFirst),
+      "standing still: one point a minute")
+check(!mvKeep(mvFix(3, at: -10), mvFirst), "a fix older than the last point is not a point")
+check(TrackRule.expired(started: mvT0, now: mvT0.addingTimeInterval(TrackRule.maxSession))
+      && !TrackRule.expired(started: mvT0, now: mvT0.addingTimeInterval(TrackRule.maxSession - 1)),
+      "a session ends by itself after four hours")
+check(TrackRule.maxSession == 4 * 3600 && TrackRule.batch == 200, "the session's limits are the documented ones")
+check(!TrackRule.shouldFlush(waiting: 0, oldestWaitingSince: nil, now: mvT0), "nothing waits: nothing to send")
+check(TrackRule.shouldFlush(waiting: TrackRule.flushCount, oldestWaitingSince: mvT0, now: mvT0), "enough points wait: send")
+check(!TrackRule.shouldFlush(waiting: 3, oldestWaitingSince: mvT0, now: mvT0.addingTimeInterval(5))
+      && TrackRule.shouldFlush(waiting: 3, oldestWaitingSince: mvT0, now: mvT0.addingTimeInterval(TrackRule.flushAfter)),
+      "a few points wait at most \(Int(TrackRule.flushAfter)) s")
+
+var mvQueue = TrackQueue()
+for i in 0..<250 { mvQueue.add(mvFix(Double(i) * 2, at: Double(i) * 5)) }
+let mvBatch = mvQueue.next()
+check(mvQueue.count == 250 && mvBatch.count == TrackRule.batch && mvBatch.first?.at == PhoneLocationBody.stamp(mvT0),
+      "a send takes the oldest 200")
+mvQueue.add(mvFix(900, at: 2000))                       // a point kept while the send is on its way
+mvQueue.sent(mvBatch)
+check(mvQueue.count == 51 && mvQueue.next().first?.at == PhoneLocationBody.stamp(mvT0.addingTimeInterval(1000))
+      && mvQueue.next().last?.at == PhoneLocationBody.stamp(mvT0.addingTimeInterval(2000)),
+      "a sent batch leaves the queue; a point added meanwhile stays")
+mvQueue.sent(mvBatch)
+check(mvQueue.count == 51, "a batch that is not the queue's head removes nothing")
+let mvQueueData = try? JSONEncoder().encode(mvQueue)
+check(mvQueueData.flatMap { try? JSONDecoder().decode(TrackQueue.self, from: $0) } == mvQueue, "the queue survives its file")
+mvQueue.sent(mvQueue.next())
+check(mvQueue.isEmpty && mvQueue.dropped == 0, "the last batch empties the queue")
+var mvFull = TrackQueue()
+for i in 0..<(TrackQueue.limit + 5) { mvFull.add(mvFix(Double(i), at: Double(i) * 3)) }
+check(mvFull.count == TrackQueue.limit && mvFull.dropped == 5
+      && mvFull.next().first?.at == PhoneLocationBody.stamp(mvT0.addingTimeInterval(15)),
+      "past \(TrackQueue.limit) points the oldest go, and the queue counts them")
+
+let mvBody = PhoneTrackBody(points: [PhoneLocationBody(mvFirst, place: nil),
+                                     PhoneLocationBody(LocationFix(lat: 10.0001, lon: 20, accuracyM: 5, at: mvT0.addingTimeInterval(9))!,
+                                                       place: nil)],
+                            place: "  Main St & 1st Ave \n")
+let mvBodyJSON = (try? JSONSerialization.jsonObject(with: mvBody.json())) as? [String: Any]
+let mvBodyPoints = mvBodyJSON?["points"] as? [[String: Any]]
+check(mvBodyPoints?.count == 2 && Set(mvBodyPoints?[0].keys.map { $0 } ?? []) == ["lat", "lon", "accuracy_m", "at", "speed_mps"]
+      && mvBodyPoints?[0]["lat"] as? Double == 10 && mvBodyPoints?[0]["speed_mps"] as? Double == 1.4
+      && mvBodyPoints?[0]["at"] as? String == PhoneLocationBody.stamp(mvT0), "a track body's points, in the Mac's keys")
+check(mvBodyPoints?[1]["speed_mps"] is NSNull, "an unknown speed is null, not left out")
+check(mvBodyJSON?["place"] as? String == "Main St & 1st Ave", "the place is trimmed")
+let mvNoPlace = (try? JSONSerialization.jsonObject(with: PhoneTrackBody(points: mvBody.points, place: "  ").json())) as? [String: Any]
+check(mvNoPlace?["place"] is NSNull, "no place is null")
+let mvLongPlace = (try? JSONSerialization.jsonObject(with: PhoneTrackBody(points: mvBody.points,
+                   place: String(repeating: "p", count: 400)).json())) as? [String: Any]
+check((mvLongPlace?["place"] as? String)?.count == PlaceRule.maxLength, "a long place is cut")
+check(TrackOutcome.from(.ok) == .sent && TrackOutcome.from(.rejected) == .drop && TrackOutcome.from(.offOnMac) == .drop
+      && TrackOutcome.from(.outdated) == .drop, "200 sent; 400, 403 and an older Mac's 404 drop the batch")
+check(TrackOutcome.from(.unreachable) == .retry && TrackOutcome.from(.failed("x")) == .retry && TrackOutcome.from(.refused) == .retry,
+      "the rest keep the points for the next send")
+let mvReq = LocationRequests.track(placesEP, mvBody)
+check(mvReq.url?.path == "/api/link/track" && mvReq.httpMethod == "POST"
+      && mvReq.value(forHTTPHeaderField: "Authorization") == "Bearer t0k" && mvReq.httpBody == mvBody.json(), "track POST")
+
+// The Mac's answer, as docs/movement.md gives it. Five points: three a minute apart, a ten-minute hole, two more.
+let mvAnswer = #"""
+{"ok": true, "ui": 1, "status": "3.2 km", "line": "Moving 41 min · 2 places", "controls": [],
+ "movement": {"day": "2026-12-06", "today": "2026-12-07", "days": ["2026-12-06", "2026-12-04", "not-a-day"],
+  "distance_m": 3210, "moving_s": 2460, "fixes": 812,
+  "points": [[10.0, 20.0, 1800000000, 8], [10.001, 20.0, 1800000060, 8], [10.002, 20.001, 1800000120, 12],
+             [10.01, 20.01, 1800000720], [10.011, 20.011, 1800000780, 6],
+             [95.0, 20.0, 1800000800, 5], [10.0, 20.0, 1800000100, 5], [true, 20.0, 1800000900, 5], "x"],
+  "stays": [{"name": "Home", "lat": 10.0, "lon": 20.0, "from": 1799990000, "to": 1800000000, "label": "home"},
+            {"name": "", "lat": 10.011, "lon": 20.011, "from": 1800000780, "to": null, "label": "gym"},
+            {"name": "Nowhere", "lat": 10.0, "lon": 200.0, "from": 1800000000}],
+  "last_fix_age_s": 120}}
+"""#
+let mvDay = MovementDay.decode(Data(mvAnswer.utf8))
+check(mvDay?.day == "2026-12-06" && mvDay?.today == "2026-12-07" && mvDay?.days == ["2026-12-06", "2026-12-04"]
+      && mvDay?.distanceM == 3210 && mvDay?.movingS == 2460 && mvDay?.fixes == 812 && mvDay?.lastFixAgeS == 120
+      && mvDay?.status == "3.2 km" && mvDay?.line == "Moving 41 min · 2 places", "a Movement answer")
+check(mvDay?.points.count == 5 && mvDay?.points[3].accuracyM == 0 && mvDay?.points[2].accuracyM == 12,
+      "points off the earth, out of order, or not numbers are skipped; accuracy is optional")
+check(mvDay?.stays.count == 2 && mvDay?.stays[0].label == "home" && mvDay?.stays[0].to == Date(timeIntervalSince1970: 1_800_000_000)
+      && mvDay?.stays[1].name == "A place" && mvDay?.stays[1].to == nil && mvDay?.stays[1].label == nil,
+      "stays: a still-open one has no end, an unnamed one gets a plain name, labels are home and work only")
+check(mvDay?.runs.map(\.count) == [3, 2] && mvDay?.jumps.count == 1 && mvDay?.jumps.first?.from.at == 1_800_000_120
+      && mvDay?.jumps.first?.to.at == 1_800_000_720, "a hole of more than five minutes splits the path")
+check(mvDay?.box?.south == 10 && mvDay?.box?.north == 10.011 && mvDay?.box?.west == 20 && mvDay?.box?.east == 20.011,
+      "the day's box holds its points and stays")
+check(mvDay?.older == "2026-12-04" && mvDay?.newer == "2026-12-07" && mvDay?.isToday == false && mvDay?.isEmpty == false,
+      "the day before with fixes, and today after it even when today has none")
+let mvEmpty = MovementDay.decode(Data(#"{"ok": true, "status": "No movement recorded", "line": "", "movement": {"day": "2026-12-07", "today": "2026-12-07", "days": ["2026-12-06"], "distance_m": 0, "moving_s": 0, "fixes": 0, "points": [], "stays": [], "last_fix_age_s": null}}"#.utf8))
+check(mvEmpty?.isEmpty == true && mvEmpty?.isToday == true && mvEmpty?.box == nil && mvEmpty?.runs.isEmpty == true
+      && mvEmpty?.jumps.isEmpty == true && mvEmpty?.lastFixAgeS == nil && mvEmpty?.older == "2026-12-06" && mvEmpty?.newer == nil,
+      "an empty today")
+check(MovementDay.decode(Data(#"{"ok": false, "line": "Location is off."}"#.utf8)) == nil
+      && MovementDay.decode(Data(#"{"ok": true, "status": "x"}"#.utf8)) == nil
+      && MovementDay.decode(Data(#"{"ok": true, "movement": {"day": "yesterday"}}"#.utf8)) == nil
+      && MovementDay.decode(Data("nope".utf8)) == nil, "no day from a refusal, a panel without one, a bad day or garbage")
+check(MovementAnswer.decode(Data(mvAnswer.utf8)) == mvDay.map(MovementAnswer.day)
+      && MovementAnswer.decode(Data(#"{"ok": false, "ui": 1, "line": "The Mac could not read the movement history."}"#.utf8))
+          == .refused("The Mac could not read the movement history.")
+      && MovementAnswer.decode(Data(#"{"ok": false}"#.utf8)) == .refused(MovementAnswer.noWords)
+      && MovementAnswer.decode(Data(#"{"ok": true, "status": "x"}"#.utf8)) == nil,
+      "the Mac's refusal is shown in its own words; an answer that is neither a day nor a refusal makes no sense")
+check(MovementWords.date("2026-12-06") != nil && MovementWords.date("2026-02-30") == nil && MovementWords.date("2026-13-01") == nil
+      && MovementWords.date("20261206") == nil && MovementWords.date("2026-12-6") == nil, "a day is YYYY-MM-DD and on the calendar")
+check(MovementWords.title(day: "2026-12-07", today: "2026-12-07") == "Today"
+      && MovementWords.title(day: "2026-12-06", today: "2026-12-07") == "Yesterday"
+      && MovementWords.title(day: "2026-12-04", today: "2026-12-07") == "Fri, Dec 4", "the day bar's words")
+check(MovementWords.distance(0, metric: true) == "0 m" && MovementWords.distance(847, metric: true) == "850 m"
+      && MovementWords.distance(3210, metric: true) == "3.2 km" && MovementWords.distance(12_400, metric: true) == "12 km",
+      "distance in metres and kilometres")
+check(MovementWords.distance(100, metric: false) == "330 ft" && MovementWords.distance(1609.344, metric: false) == "1.0 mi"
+      && MovementWords.distance(5000, metric: false) == "3.1 mi" && MovementWords.distance(20_000, metric: false) == "12 mi",
+      "distance in feet and miles")
+check(MovementWords.duration(20) == "under a minute" && MovementWords.duration(2460) == "41 min"
+      && MovementWords.duration(3900) == "1 h 5 min" && MovementWords.duration(10_800) == "3 h", "durations")
+check(MovementWords.summary(movingS: 2460, stays: 3) == "Moving 41 min · 3 places"
+      && MovementWords.summary(movingS: 30, stays: 1) == "1 place" && MovementWords.summary(movingS: 0, stays: 0) == "",
+      "the line under the distance")
+check(MovementWords.clock(7) == "0:07" && MovementWords.clock(760) == "12:40" && MovementWords.clock(3909) == "1:05:09",
+      "a session's clock")
+// The Apps tab: Movement is a native row only when the Mac lists it.
+check(ControlKind(rawValue: "movement") == .movement && ControlKind.movement.title == "Movement"
+      && ControlKind.movement.symbol == "figure.walk", "Movement is an app kind")
+let mvListed = ControlsInfo(lights: [], spotify: false, firetv: false,
+                            entries: [AppEntry(id: "movement", title: "Movement", symbol: "figure.walk",
+                                               detail: "Where you moved", sheet: AppEntry.nativeSheet)])
+check(mvListed.available == [.movement] && mvListed.rows == [.native(.movement)], "a Mac that lists Movement gets its native row")
+check(!ControlsInfo(lights: [], spotify: true, firetv: false).available.contains(.movement)
+      && !ControlsInfo(lights: [], spotify: true, firetv: false, entries: []).available.contains(.movement),
+      "a Mac without Movement, or older than the app list, has no Movement row")
+print("MOVEMENT_OK")
+
+// ---- how long a call stays open (Shared/PhoneTurn.swift CallWindow, docs/action-button.md) --------------------------
+check(CallWindow.window(stored: nil) == 180 && CallWindow.window(stored: 45) == 45 && CallWindow.window(stored: 600) == 600
+      && CallWindow.window(stored: 7) == 180 && CallWindow.window(stored: 86_400) == 180,
+      "the call window is one of the choices; anything else is 3 minutes")
+check(CallWindow.choices == [45, 180, 600] && CallWindow.choices.contains(CallWindow.standard), "the choices Settings offers")
+check(CallWindow.hangUpAfter(resting: true, handsFree: false, window: 180) == 180
+      && CallWindow.hangUpAfter(resting: true, handsFree: false, window: 600) == 600
+      && CallWindow.hangUpAfter(resting: true, handsFree: false, window: 45) == 45, "a resting call waits for the window")
+check(CallWindow.hangUpAfter(resting: false, handsFree: false, window: 600) == 45, "a turn eve has not answered keeps 45 s")
+check(CallWindow.hangUpAfter(resting: true, handsFree: true, window: 600) == 45
+      && CallWindow.hangUpAfter(resting: false, handsFree: true, window: 600) == 45, "voice mode keeps its own 45 s")
+check(CallWindow.title(45) == "45 seconds" && CallWindow.title(60) == "1 minute" && CallWindow.title(180) == "3 minutes"
+      && CallWindow.title(600) == "10 minutes", "the picker's words")
+let cwDefaults = UserDefaults(suiteName: "eve-link-tests-call-window")!
+cwDefaults.removePersistentDomain(forName: "eve-link-tests-call-window")
+check(CallWindow.chosen(cwDefaults) == 180, "nothing chosen: 3 minutes")
+cwDefaults.set(600.0, forKey: CallWindow.key)
+check(CallWindow.chosen(cwDefaults) == 600, "the chosen window is read back")
+cwDefaults.removePersistentDomain(forName: "eve-link-tests-call-window")
+print("CALL_WINDOW_OK")
 // eve's expressions in the voice-mode face (Shared/FaceExpression.swift, docs/voice-mode.md, Expressions).
 func expressionMessage(_ json: String) -> FaceExpressionRequest? {
     guard let obj = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return nil }

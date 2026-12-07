@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import os
+import random
+import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -322,3 +325,128 @@ def test_forget_wipes_everything_with_the_latest_fix(tmp_path: Path) -> None:
     assert forgot["places"] >= 1 and forgot["visits"] == 1 and forgot["things"] == 1
     assert s.summary() == {"places": 0, "visits": 0, "things": 0, "since": None}
     assert not Path(e["EVE_PHONE_LOCATION_FILE"]).exists()
+
+
+# ---- a track: many fixes at once, and how far they went ----------------------------------------------------------
+
+M_PER_DEG = 2 * math.pi * 6_371_008.8 / 360          # distance_m's earth, along a meridian
+
+
+def north_of(where: tuple[float, float], meters: float) -> tuple[float, float]:
+    return where[0] + meters / M_PER_DEG, where[1]
+
+
+def row(at: float, where: tuple[float, float], acc: float) -> dict[str, Any]:
+    return {"at": at, "lat": where[0], "lon": where[1], "acc": acc}
+
+
+def test_path_stats_adds_up_dense_fixes_and_ignores_jitter_and_vague_fixes() -> None:
+    # dense: one fix every 10 m and 7 s, accuracy 5 m; the old rule (a hop between neighbours over 50 m) gave 0 m
+    dense = [row(7.0 * i, north_of(HOME, 10.0 * i), 5.0) for i in range(91)]
+    distance, moving = places.path_stats(dense)
+    assert abs(distance - 900.0) < 0.1 and abs(moving - 630.0) < 0.1               # anchors every 30 m, 21 s
+    distance, _ = places.path_stats(dense + [row(637.0, north_of(HOME, 910.0), 5.0)])
+    assert abs(distance - 900.0) < 0.1                                                # a 10 m tail is not a hop yet
+    # still: within 10 m of one point with accuracy 10 m adds nothing
+    still = [row(30.0 * i, north_of(HOME, (-1) ** i * 9.0), 10.0) for i in range(50)]
+    assert places.path_stats(still) == (0.0, 0.0)
+    # sparse: 600 m hops 15 minutes apart count as distance, not as time moving; a vague fix is skipped
+    sparse = [row(900.0 * i, north_of(HOME, 600.0 * i), 65.0) for i in range(4)]
+    sparse.insert(2, row(1000.0, north_of(HOME, 9000.0), 500.0))
+    distance, moving = places.path_stats(sparse)
+    assert abs(distance - 1800.0) < 1.0 and moving == 0.0
+    assert places.path_stats([]) == (0.0, 0.0) and places.path_stats(dense[:1]) == (0.0, 0.0)
+
+
+def test_a_hop_counts_only_past_both_fixes_accuracy() -> None:
+    near = [row(0.0, HOME, 40.0), row(10.0, north_of(HOME, 35.0), 5.0)]
+    assert places.path_stats(near) == (0.0, 0.0)                           # 35 m is inside the anchor's 40 m
+    far = [row(0.0, HOME, 40.0), row(10.0, north_of(HOME, 45.0), 5.0)]
+    distance, moving = places.path_stats(far)
+    assert abs(distance - 45.0) < 0.1 and moving == 10.0
+
+
+def test_thin_keeps_an_even_stride_with_the_first_and_last() -> None:
+    assert places.thin(list(range(10)), 20) == list(range(10))
+    assert places.thin(list(range(10)), 4) == [0, 3, 6, 9]
+    out = places.thin(list(range(4001)), 1500)
+    assert len(out) == len(set(out)) == 1500 and out[0] == 0 and out[-1] == 4000 and out == sorted(out)
+    assert places.thin(list(range(5)), 1) == [4] and places.thin([], 3) == []
+
+
+def a_track(d: date) -> list[phone_location.Fix]:
+    """At the market 09:00-09:30 (a fix a minute), a walk home (a fix every 10 m), then at home."""
+    out = [phone_location.Fix(*MARKET, 10.0, t(d, 9, m)) for m in range(31)]
+    steps = int(places.distance_m(*MARKET, *HOME) // 10)
+    for i in range(1, steps + 1):
+        f = i / steps
+        where = (MARKET[0] + (HOME[0] - MARKET[0]) * f, MARKET[1] + (HOME[1] - MARKET[1]) * f)
+        out.append(phone_location.Fix(*where, 5.0, t(d, 9, 30) + timedelta(seconds=7 * i)))
+    out += [phone_location.Fix(*HOME, 10.0, t(d, 10, m)) for m in range(1, 20)]
+    return out
+
+
+def test_record_fixes_moves_the_stay_exactly_as_one_fix_at_a_time(tmp_path: Path) -> None:
+    d = NOW.date()
+    track = a_track(d)
+    one = store(tmp_path / "one")
+    for f in track:
+        one.record_fix(f)
+    batch = store(tmp_path / "batch")
+    shuffled = list(track)
+    random.Random(3).shuffle(shuffled)
+    assert batch.record_fixes(shuffled) == {"kept": len(track), "closed": 1}       # in time order, whatever came
+    [v] = batch.timeline(d, d)
+    assert v["approximate"] is True and v["arrived"].endswith("09:00")
+    assert batch.timeline(d, d) == one.timeline(d, d)
+
+    def state(s: places.Places) -> tuple[Any, int]:
+        with s._db() as con:
+            return s._meta(con, "stay"), con.execute("select count(*) from fixes").fetchone()[0]
+
+    assert state(batch) == state(one) and state(one)[1] == len(track)
+
+
+def test_record_fixes_counts_only_new_fixes_and_ignores_a_resent_one_whole(tmp_path: Path) -> None:
+    s = store(tmp_path)
+    d = NOW.date()
+    track = a_track(d)
+    s.record_fix(track[0])
+    assert s.record_fixes(track[:50]) == {"kept": 49, "closed": 0}               # the first was kept already
+    assert s.record_fixes(track[:50]) == {"kept": 0, "closed": 0}                # resent: nothing new
+    with s._db() as con:
+        stay = s._meta(con, "stay")
+    assert s.record_fixes(track[40:50]) == {"kept": 0, "closed": 0}
+    with s._db() as con:
+        assert s._meta(con, "stay") == stay                                       # a resent fix moves nothing
+
+
+def test_record_fixes_is_one_transaction(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = store(tmp_path)
+    track = a_track(NOW.date())
+    real, seen = places.Places._take_fix, []
+
+    def fail_third(self: places.Places, con: Any, fix: phone_location.Fix) -> Any:
+        seen.append(fix)
+        if len(seen) == 3:
+            raise sqlite3.OperationalError("disk I/O error")
+        return real(self, con, fix)
+
+    monkeypatch.setattr(places.Places, "_take_fix", fail_third)
+    with pytest.raises(sqlite3.OperationalError):
+        s.record_fixes(track[:10])
+    monkeypatch.setattr(places.Places, "_take_fix", real)
+    with s._db() as con:
+        assert con.execute("select count(*) from fixes").fetchone()[0] == 0     # the two before it rolled back too
+        assert s._meta(con, "stay") is None
+    assert s.record_fixes(track[:10])["kept"] == 10                               # positive control
+
+
+def test_the_day_digest_says_how_far_a_dense_walk_went(tmp_path: Path) -> None:
+    s = store(tmp_path)
+    d = NOW.date()
+    s.record_fixes(a_track(d))
+    walked = places.distance_m(*MARKET, *HOME)                                   # about 1.9 km
+    moved = s.digest(d)["moved"]
+    assert moved.startswith("about ") and moved.endswith(" km")
+    assert abs(float(moved[6:-3]) * 1000 - walked) <= 0.05 * walked, (moved, walked)

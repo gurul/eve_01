@@ -778,8 +778,10 @@ has none of it (checked: the strings `EVE_PAIR_URL`, `eveScreen` and
 - `-eveHistory YES` (with `chat`): opens Horizontal History's row.
 - `-eveKeyboardSpace <points>` (with `chat`): lifts the composer by that much after 3 s, as the keyboard would
   (the simulator run from the command line shows no software keyboard).
-- `-eveControl notes|spotify|lights|firetv|pika|obsbot|memory|<app id>` (with `apps`): opens that control's sheet;
-  any other id the Mac lists opens its generic sheet.
+- `-eveControl notes|spotify|lights|firetv|pika|obsbot|movement|memory|<app id>` (with `apps`): opens that control's
+  sheet; any other id the Mac lists opens its generic sheet.
+- `-eveTrack YES` (with `-eveControl movement`): starts a tracking session when the sheet opens
+  (`xcrun simctl location booted start …` gives it a walk).
 - `-eveNote <vault path>` (with `-eveControl notes`): opens that note's page.
 - `-eveActivity listening|thinking|speaking|waiting|notes`: puts up the call's Live Activity in that phase
   (simulator screenshots leave the Dynamic Island out; check it on a phone).
@@ -793,8 +795,9 @@ With no Mac daemon to pair with, `python3 ios/EveLink/tools/fake_link.py`
 stands in for the link door on `127.0.0.1:8765`: a made-up conversation with
 prose, every example card, a picture, a file, sources, a reaction, an older
 page and topics, and turns that stream ("card", "photo", "slow" or "fail" in
-the message picks the reply). Nothing in it is real and it listens on this
-Mac only.
+the message picks the reply). It also lists one app, [Movement](movement.md),
+with a made-up day and a track route that counts what it gets. Nothing in it
+is real and it listens on this Mac only.
 
 ## Work: how it is built
 

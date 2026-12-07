@@ -23,6 +23,7 @@ struct ControlSheet: View {
                 case .notes: NotesControls(client: client)
                 case .pika: PikaControls(client: client)
                 case .obsbot: ObsbotControls(client: client)
+                case .movement: MovementControls(client: client)
                 }
             }
             .background(Color.eveBackground)

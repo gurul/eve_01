@@ -82,9 +82,20 @@ final class PhoneAudio: PhoneVoice {
     func start(_ onPCM: @escaping @MainActor @Sendable ([Int16]) -> Void) throws {
         guard !running else { return }
         let session = AVAudioSession.sharedInstance()
+        let began = Date()
         try setCategory()
+        let categorySet = Date()
         try session.setActive(true)
+        let active = Date()
         sessionHeld = false
+        let wasWired = wired
+        defer {
+            // Where a press's microphone start goes (2026-12-06: "picks up audio a little while after i click").
+            diag(String(format: "mic: start took %.0f ms (category %.0f, session %.0f, engine %.0f%@)",
+                        Date().timeIntervalSince(began) * 1000, categorySet.timeIntervalSince(began) * 1000,
+                        active.timeIntervalSince(categorySet) * 1000, Date().timeIntervalSince(active) * 1000,
+                        wasWired ? ", wired before" : ", wired now"))
+        }
         do {
             try wireAndStart(onPCM)
         } catch {
@@ -96,6 +107,27 @@ final class PhoneAudio: PhoneVoice {
         }
         self.onPCM = onPCM
         running = true
+    }
+
+    /// Build the audio graph before the first press: the category, voice processing and the player's connection, with
+    /// the session left inactive, so the microphone is not opened and nothing else playing is interrupted. The first
+    /// press of a process then pays only for the session and the engine's start (2026-12-06). If any step fails, the
+    /// press builds the graph itself, as before.
+    func prewarm() {
+        guard !running, !wired, micAllowed == true else { return }
+        let began = Date()
+        do {
+            try setCategory()
+            try engine.inputNode.setVoiceProcessingEnabled(true)
+            engine.attach(player)
+            engine.connect(player, to: engine.mainMixerNode, format: playFormat)
+            wired = true
+            engine.prepare()
+            diag(String(format: "audio: prewarmed in %.0f ms", Date().timeIntervalSince(began) * 1000))
+        } catch {
+            diag("audio: prewarm failed (\(error.localizedDescription)); the first press builds the engine")
+            rebuildEngine()
+        }
     }
 
     private func wireAndStart(_ onPCM: @escaping @MainActor @Sendable ([Int16]) -> Void) throws {

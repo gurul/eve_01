@@ -49,7 +49,10 @@ protocol VoiceLevelSink: AnyObject {
 
 @MainActor
 final class Relay: ObservableObject {
-    static let hangUpAfter: TimeInterval = 45       // quiet this long after a turn: the call ends
+    /// Quiet this long and the call ends. A call that rests after eve's answer waits for the window Settings chose
+    /// (CallWindow, 3 minutes unless changed), so the island stays up and the next press starts at once. A turn eve
+    /// has not answered, and voice mode in the background, keep 45 s.
+    static let hangUpAfter: TimeInterval = CallWindow.unanswered
     static let batchSamples = 2400                  // 100 ms of the turn per WebSocket frame
 
     @Published private(set) var callStatus = "Idle"
@@ -106,6 +109,8 @@ final class Relay: ObservableObject {
     private var eveSpeaking = false
     private var endOfSpeech: EndOfSpeech?  // the phone turn's own ending; `held()` while a finger holds it open
     private var hangUpTimer: Timer?
+    /// eve has answered and no turn is open: the call waits for the next press. False from a press to eve's answer.
+    private var resting = false
     private var hold = TurnHold()           // the finger on Hold to talk, and how the last phone turn ends
     private var retriedAddress = false      // this press already looked up a new address once
     private var generation = TurnGeneration()   // turns begun and opens, so a waiting retry knows it is stale
@@ -236,6 +241,7 @@ final class Relay: ObservableObject {
                 if let note { callStatus = note }
             }
             if state == "listening" {
+                resting = !phoneTalking
                 armHangUp()
                 let tail = playsUntil.timeIntervalSinceNow
                 if reopensHandsFree, tail > 0 {
@@ -321,7 +327,8 @@ final class Relay: ObservableObject {
 
     private func armHangUp() {
         hangUpTimer?.invalidate()
-        hangUpTimer = Timer.scheduledTimer(withTimeInterval: Self.hangUpAfter, repeats: false) { [weak self] _ in
+        let wait = CallWindow.hangUpAfter(resting: resting, handsFree: handsFree, window: CallWindow.chosen())
+        hangUpTimer = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { [weak self] _ in
             Task { @MainActor in
                 guard let self, !self.notes.active else { return }
                 if self.handsFree {
@@ -539,6 +546,7 @@ final class Relay: ObservableObject {
         }
         keepAwake()
         hangUpTimer?.invalidate()
+        resting = false
         let bargingIn = eveSpeaking && replyToPhone
         reopenAfterPlay?.cancel()
         reopenAfterPlay = nil
@@ -721,6 +729,7 @@ final class Relay: ObservableObject {
             batch.removeAll()
         }
         hangUpTimer?.invalidate()
+        resting = false
         replyToPhone = true
         keepAwake()
         phone?.holdSessionOnLoss = true     // an interruption must not let a locked phone suspend mid-notes
@@ -787,6 +796,7 @@ final class Relay: ObservableObject {
         _ = notesHeld.drain(size: Self.batchSamples)
         batch.removeAll()
         if replyToPhone { phase = call.isOpen ? .waiting : .ended }
+        resting = true
         armHangUp()
     }
 
@@ -854,6 +864,7 @@ final class Relay: ObservableObject {
 
     private func stopPhone() {
         if notes.active { notesOff() }
+        resting = false
         onset = nil
         reopenAfterPlay?.cancel()
         reopenAfterPlay = nil

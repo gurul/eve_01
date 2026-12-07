@@ -8,7 +8,9 @@ import Foundation
 enum PhoneLink {
     static let relay: Relay = {
         let relay = Relay()
-        relay.phone = PhoneAudio()
+        let audio = PhoneAudio()
+        relay.phone = audio
+        Task { @MainActor in audio.prewarm() }  // after launch's first turn: the first press finds the graph built
         // Notes count from when eve started them, so a call back after a drop keeps the timer.
         relay.onPhase = { [weak relay] in
             TalkActivity.shared.show($0, since: $0 == .notes ? relay?.notesStarted : nil)

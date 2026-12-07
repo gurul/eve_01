@@ -24,7 +24,7 @@ import Foundation
 
 /// One of eve's controls, in the order the Work view lists them.
 enum ControlKind: String, CaseIterable, Sendable, Identifiable {
-    case notes, spotify, lights, firetv, pika, obsbot, memory
+    case notes, spotify, lights, firetv, pika, obsbot, movement, memory
 
     var id: String { rawValue }
 
@@ -37,6 +37,7 @@ enum ControlKind: String, CaseIterable, Sendable, Identifiable {
         case .notes: "Notes"
         case .pika: "Pika"
         case .obsbot: "Camera"
+        case .movement: "Movement"
         }
     }
 
@@ -50,6 +51,7 @@ enum ControlKind: String, CaseIterable, Sendable, Identifiable {
         case .notes: "doc.text"
         case .pika: "car"
         case .obsbot: "web.camera"
+        case .movement: "figure.walk"
         }
     }
 }
@@ -82,6 +84,8 @@ struct ControlsInfo: Equatable, Sendable {
             case .notes: notes
             case .pika: pika
             case .obsbot: obsbot
+            // Movement (2026-12-06, movement.py) has no legacy key: it is here when the Mac lists it.
+            case .movement: entries?.contains { $0.id == ControlKind.movement.rawValue } ?? false
             }
         }
     }
@@ -675,6 +679,14 @@ extension WorkClient {
     /// A press on an app the generic sheet draws.
     func app(_ id: String, _ body: [String: Any]) async -> Result<AppPanel, ChatFailure> {
         await call(.controls, { ControlsRequests.pressApp($0, id: id, body: body) }) { data, _ in AppPanel.decode(data) }
+    }
+
+    /// One day of movement (Shared/Movement.swift): {"action": "status"} for today, {"action": "day", "day"} for another.
+    func movement(day: String?) async -> Result<MovementAnswer, ChatFailure> {
+        let body: [String: Any] = day.map { ["action": "day", "day": $0] } ?? ["action": "status"]
+        return await call(.controls, { ControlsRequests.press($0, .movement, body: body) }) { data, _ in
+            MovementAnswer.decode(data)
+        }
     }
 
     func notes(_ body: [String: Any]) async -> Result<NotesReply, ChatFailure> {

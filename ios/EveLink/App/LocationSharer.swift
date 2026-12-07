@@ -10,6 +10,13 @@
 // within 60 m from Apple Maps, which already names the place) and sent to the Mac's places (POST /api/link/visit). A
 // visit that cannot be sent waits in a small queue on this phone (VisitQueue, 50 at most) and goes with the next send.
 //
+// Tracking (owner, 2026-12-06: "allowe me to track my movement through an app in the apps section"): the Movement
+// sheet starts and stops a session. While one runs, the phone takes GPS fixes with the app closed too (iOS shows its
+// blue location indicator), keeps the ones that say something new (TrackRule) and sends them in batches (POST
+// /api/link/track). It works with "While using the app" as well, because the session starts with the app open. A
+// session ends by itself after four hours. Points that cannot be sent wait in a file on this phone (TrackQueue, 5000
+// at most) and go with the next batch; a fix the ordinary send could not deliver waits there too.
+//
 // Threading: the manager is made on the main thread, so its delegate calls arrive there; each one turns the
 // CLLocation into a Sendable LocationFix first and then runs on the main actor. Diagnostics never carry a coordinate
 // or a place name, only accuracy, age and why a fix was or was not sent.
@@ -51,7 +58,21 @@ final class LocationSharer: NSObject, ObservableObject {
     @Published private(set) var placesProblem: String?
     @Published private(set) var forgetting = false
 
+    /// A tracking session is running (the Movement sheet's switch).
+    @Published private(set) var tracking = false
+    @Published private(set) var trackStarted: Date?
+    /// Points this session has kept, and points not on the Mac yet.
+    @Published private(set) var trackPoints = 0
+    @Published private(set) var trackWaiting = 0
+    @Published private(set) var trackProblem: String?
+
     private var manager: CLLocationManager?
+    private var trackingApplied = false       // the manager is set up for a session (GPS, background updates)
+    private var points = TrackQueue()
+    private var waitingSince: Date?           // when the oldest waiting point was kept
+    private var lastTrackFix: LocationFix?
+    private var trackTimer: Timer?
+    private var sendingTrack = false
     private var endpoint: @MainActor () -> ChatEndpoint? = { nil }
     private var refresh: @MainActor () async -> Bool = { false }
     private var active = false
@@ -80,6 +101,7 @@ final class LocationSharer: NSObject, ObservableObject {
         static let lastSentAt = "location.lastSentAt"
         static let place = "location.place"           // the last place name and where it was named
         static let visits = "location.visitQueue"     // visits not sent yet (VisitQueue), on this phone only
+        static let trackStarted = "location.trackStarted"   // a tracking session is running since then
     }
 
     private override init() {
@@ -105,6 +127,20 @@ final class LocationSharer: NSObject, ObservableObject {
         m.pausesLocationUpdatesAutomatically = true
         manager = m
         readPermission()
+        points = Self.loadQueue()
+        trackWaiting = points.count
+        if !points.isEmpty { waitingSince = Date() }
+        // A session that was running when iOS ended the app carries on, unless its four hours are over.
+        if let started = UserDefaults.standard.object(forKey: Key.trackStarted) as? Date {
+            if TrackRule.expired(started: started, now: Date()) {
+                UserDefaults.standard.removeObject(forKey: Key.trackStarted)
+            } else {
+                tracking = true
+                trackStarted = started
+                startTrackTimer()
+                diag("location: tracking carries on after a relaunch")
+            }
+        }
         // The app's own active / background notifications as well as the scene's phase: SwiftUI's onChange does
         // not report the phase a scene starts in, and a launch straight to .active must start the updates.
         let center = NotificationCenter.default
@@ -128,6 +164,7 @@ final class LocationSharer: NSObject, ObservableObject {
         active = now
         if now { askIfNeeded() }
         apply()
+        if now { flushTrack() } else { saveQueue() }      // what waits is on disk before iOS can end the app
     }
 
     func setEnabled(_ on: Bool) {
@@ -141,6 +178,8 @@ final class LocationSharer: NSObject, ObservableObject {
             askIfNeeded()
         } else {
             problem = nil
+            endTracking(why: "sharing was turned off")
+            dropWaiting()        // off means nothing more leaves this phone, the points that waited too
         }
         apply()
     }
@@ -184,15 +223,32 @@ final class LocationSharer: NSObject, ObservableObject {
     private func apply() {
         guard let manager else { return }
         let share = enabled && permission.granted
-        // standard updates: the app on screen only
-        let wantUpdates = share && active
+        // a tracking session: GPS, every few metres, with the app closed too (iOS shows its blue indicator)
+        let wantTrack = share && tracking
+        if wantTrack != trackingApplied {
+            trackingApplied = wantTrack
+            manager.desiredAccuracy = wantTrack ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters
+            manager.distanceFilter = wantTrack ? 5 : 50
+            manager.pausesLocationUpdatesAutomatically = !wantTrack
+            manager.allowsBackgroundLocationUpdates = wantTrack
+            manager.showsBackgroundLocationIndicator = wantTrack
+        }
+        // standard updates: the app on screen, or a tracking session
+        let wantUpdates = share && (active || wantTrack)
         if wantUpdates != updating {
             updating = wantUpdates
             if wantUpdates {
                 manager.startUpdatingLocation()
-                startHeartbeat()
             } else {
                 manager.stopUpdatingLocation()
+            }
+        }
+        // the 10-minute refresh is for a still phone with the app open; a session has its own points
+        let wantHeartbeat = wantUpdates && !wantTrack
+        if wantHeartbeat != (heartbeat != nil) {
+            if wantHeartbeat {
+                startHeartbeat()
+            } else {
                 heartbeat?.invalidate()
                 heartbeat = nil
             }
@@ -240,7 +296,158 @@ final class LocationSharer: NSObject, ObservableObject {
         heartbeat = t
     }
 
+    // ---- tracking ------------------------------------------------------------------------------------------
+
+    /// Start a session (the Movement sheet). Needs sharing on, a permission and a pairing; false when one is missing.
+    @discardableResult
+    func startTracking() -> Bool {
+        guard enabled, permission.granted, endpoint() != nil else { return false }
+        guard !tracking else { return true }
+        let now = Date()
+        tracking = true
+        trackStarted = now
+        trackPoints = 0
+        trackProblem = nil
+        lastTrackFix = nil
+        UserDefaults.standard.set(now, forKey: Key.trackStarted)
+        diag("location: tracking on")
+        apply()
+        startTrackTimer()
+        return true
+    }
+
+    func stopTracking() { endTracking(why: "stopped") }
+
+    private func endTracking(why: String) {
+        guard tracking else { return }
+        tracking = false
+        trackStarted = nil
+        lastTrackFix = nil
+        UserDefaults.standard.removeObject(forKey: Key.trackStarted)
+        trackTimer?.invalidate()
+        trackTimer = nil
+        diag("location: tracking off (\(why), \(trackPoints) points)")
+        apply()
+        flushTrack()
+    }
+
+    /// While a session runs: every 10 s, send what waits when it is due, and end the session when its time is up.
+    /// A still phone gets no fixes, so the last points of a walk need this timer to leave the phone.
+    private func startTrackTimer() {
+        trackTimer?.invalidate()
+        let t = Timer(timeInterval: 10, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                let s = LocationSharer.shared
+                guard s.tracking else { return }
+                if let started = s.trackStarted, TrackRule.expired(started: started, now: Date()) {
+                    s.endTracking(why: "four hours passed")
+                    return
+                }
+                s.flushIfDue()
+            }
+        }
+        t.tolerance = 2
+        RunLoop.main.add(t, forMode: .common)
+        trackTimer = t
+    }
+
+    /// The fixes of one delivery, oldest first, while a session runs: keep the ones that say something new.
+    private func track(_ fixes: [LocationFix]) {
+        guard enabled, permission.granted, endpoint() != nil else { return }
+        let now = Date()
+        for fix in fixes where TrackRule.keep(fix, last: lastTrackFix, now: now) {
+            lastTrackFix = fix
+            if points.isEmpty { waitingSince = now }
+            points.add(fix)
+            trackPoints += 1
+        }
+        trackWaiting = points.count
+        flushIfDue()
+    }
+
+    private func flushIfDue() {
+        if TrackRule.shouldFlush(waiting: points.count, oldestWaitingSince: waitingSince, now: Date()) { flushTrack() }
+    }
+
+    private func flushTrack() {
+        guard !points.isEmpty, !sendingTrack else { return }
+        Task { await sendTrack() }
+    }
+
+    /// The queue, oldest first, in batches, until it is empty or a send must wait for later. One sender at a time.
+    private func sendTrack() async {
+        guard !sendingTrack, !points.isEmpty else { return }
+        sendingTrack = true
+        defer { sendingTrack = false }
+        let background = BackgroundRun(name: "eve track")
+        defer { background.end() }
+        while enabled, !points.isEmpty {
+            let batch = points.next()
+            let newest = batch.last.flatMap(Self.fix)
+            var place: String?
+            if let newest { place = await placeName(for: newest) }
+            guard let ep = endpoint() else { break }
+            let body = PhoneTrackBody(points: batch, place: place)
+            var reply = await Self.fetch(LocationRequests.track(ep, body), session: session)
+            if reply.addressMayHaveMoved, await refresh(), let ep2 = endpoint() {
+                reply = await Self.fetch(LocationRequests.track(ep2, body), session: session)
+            }
+            switch TrackOutcome.from(reply) {
+            case .sent:
+                points.sent(batch)
+                waitingSince = points.isEmpty ? nil : Date()
+                trackWaiting = points.count
+                trackProblem = nil
+                problem = nil
+                let now = Date()
+                lastSent = now
+                UserDefaults.standard.set(now, forKey: Key.lastSentAt)
+                if let newest { Self.saveLastFix(newest) }      // the ordinary send's throttle starts from here
+                diag("location: track sent (\(batch.count) points, \(points.count) waiting)")
+            case .drop:
+                points.sent(batch)
+                trackWaiting = points.count
+                trackProblem = reply.problem
+                diag("location: track dropped (\(batch.count) points: \(reply.problem ?? "?"))")
+                // The Mac has location off, or has no route for a track: a session would only use the battery. A
+                // batch the Mac refused as malformed (400) is dropped alone, and the session goes on.
+                if tracking, reply == .offOnMac || reply == .outdated {
+                    endTracking(why: "the Mac does not take a track")
+                }
+            case .retry:
+                trackProblem = reply.problem
+                saveQueue()
+                diag("location: track kept for later (\(points.count) points: \(reply.problem ?? "?"))")
+                return
+            }
+        }
+        saveQueue()
+    }
+
+    /// The points that wait are forgotten: sharing went off, or the owner told the Mac to forget the history.
+    private func dropWaiting() {
+        points = TrackQueue()
+        waitingSince = nil
+        trackWaiting = 0
+        saveQueue()
+    }
+
+    /// A queued point as a fix again (for the place name and the throttle).
+    private static func fix(_ body: PhoneLocationBody) -> LocationFix? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        guard let at = f.date(from: body.at) else { return nil }
+        return LocationFix(lat: body.lat, lon: body.lon, accuracyM: body.accuracyM, at: at, speedMps: body.speedMps)
+    }
+
     // ---- fixes --------------------------------------------------------------------------------------------
+
+    /// One delivery from Core Location, oldest first: every fix is a point of a tracking session; without one, the
+    /// newest is the fix to send.
+    fileprivate func received(batch fixes: [LocationFix]) {
+        guard let newest = fixes.last else { return }
+        if tracking { track(fixes) } else { received(newest) }
+    }
 
     fileprivate func received(_ fix: LocationFix) {
         guard enabled, permission.granted, endpoint() != nil else { return }
@@ -279,9 +486,20 @@ final class LocationSharer: NSObject, ObservableObject {
         } else {
             problem = reply.problem
             diag("location: not sent (\(reply.problem ?? "?"))")
+            if TrackOutcome.from(reply) == .retry {
+                // The Mac was not reachable: the fix waits with the track's points and goes with the next batch, so
+                // the day's path has no hole here.
+                if points.isEmpty { waitingSince = Date() }
+                points.add(fix)
+                trackWaiting = points.count
+                saveQueue()
+            }
         }
         sending = false
-        if reply == .ok { flushVisits() }     // the Mac is reachable now: what waited goes too
+        if reply == .ok {                     // the Mac is reachable now: what waited goes too
+            flushVisits()
+            flushTrack()
+        }
         if let next = waiting {
             waiting = nil
             received(next)
@@ -430,6 +648,7 @@ final class LocationSharer: NSObject, ObservableObject {
         forgetting = true
         defer { forgetting = false }
         Self.saveVisits(VisitQueue())
+        dropWaiting()
         let (status, _) = await Self.raw(LocationRequests.forgetPlaces(ep), session: session)
         if status == 200 {
             diag("location: the Mac forgot the location history")
@@ -524,6 +743,34 @@ final class LocationSharer: NSObject, ObservableObject {
         if let data = try? JSONEncoder().encode(c) { UserDefaults.standard.set(data, forKey: Key.place) }
     }
 
+    /// The points that wait, in a file of their own (a full queue is about half a megabyte: too much for UserDefaults).
+    private static var queueURL: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return dir.appendingPathComponent("track-queue.json")
+    }
+
+    private static func loadQueue() -> TrackQueue {
+        guard let data = try? Data(contentsOf: queueURL) else { return TrackQueue() }
+        return (try? JSONDecoder().decode(TrackQueue.self, from: data)) ?? TrackQueue()
+    }
+
+    private func saveQueue() {
+        let url = Self.queueURL
+        if points.isEmpty {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        guard let data = try? JSONEncoder().encode(points) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Readable while the phone is locked (after the first unlock): a session writes with the screen off.
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        // Where the phone went stays out of iCloud and computer backups.
+        var kept = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? kept.setResourceValues(values)
+    }
+
     private static func loadVisits() -> VisitQueue {
         UserDefaults.standard.data(forKey: Key.visits).flatMap { try? JSONDecoder().decode(VisitQueue.self, from: $0) } ?? VisitQueue()
     }
@@ -563,13 +810,13 @@ private final class UncheckedBox<T>: @unchecked Sendable {
 
 extension LocationSharer: CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        // the newest valid fix of the batch, as a Sendable value, before leaving Core Location's call
-        let fix = locations.reversed().lazy.compactMap { l in
+        // the valid fixes of the batch, oldest first, as Sendable values, before leaving Core Location's call
+        let fixes = locations.compactMap { l in
             LocationFix(lat: l.coordinate.latitude, lon: l.coordinate.longitude, accuracyM: l.horizontalAccuracy,
                         at: l.timestamp, speedMps: l.speed)
-        }.first
-        guard let fix else { return }
-        MainActor.assumeIsolated { self.received(fix) }
+        }
+        guard !fixes.isEmpty else { return }
+        MainActor.assumeIsolated { self.received(batch: fixes) }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
@@ -586,6 +833,7 @@ extension LocationSharer: CLLocationManagerDelegate {
             self.readPermission()
             if self.permission == .whileUsing { self.askIfNeeded() }     // the second question, once
             if !self.permission.granted, self.permission != .notAsked { self.problem = nil }
+            if !self.permission.granted { self.endTracking(why: "the permission went away") }
             self.apply()
         }
     }

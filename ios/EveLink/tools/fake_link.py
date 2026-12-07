@@ -12,12 +12,16 @@ time. Nothing here is real, nothing is stored, and it listens on this Mac only. 
 
 A sent message picks the reply: "card" streams a card, "photo" sends a picture mid-turn, "slow" waits before the
 first word, "fail" refuses the turn, and anything else gets a short plain answer.
+
+It also lists one app, Movement, and answers its sheet with a made-up day: a walk round the reservoir in New York's
+Central Park, a ten-minute hole in it, and two places (-eveScreen apps -eveControl movement, docs/movement.md).
 """
 
 from __future__ import annotations
 
 import base64
 import json
+import math
 import re
 import struct
 import sys
@@ -150,6 +154,36 @@ class Chat:
 CHAT = Chat()
 
 
+def movement(day: str | None) -> dict[str, Any]:
+    """The Movement sheet's answer for one day (bridge movement.py's shape). Today has the walk; other days are empty."""
+    today = time.strftime("%Y-%m-%d")
+    earlier = [time.strftime("%Y-%m-%d", time.localtime(time.time() - d * 86400)) for d in (1, 3)]
+    day = day if day and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else today
+    out: dict[str, Any] = {"day": day, "today": today, "days": [today, *earlier], "distance_m": 0, "moving_s": 0,
+                           "fixes": 0, "points": [], "stays": [], "last_fix_age_s": None}
+    if day != today:
+        return {"ok": True, "ui": 1, "status": "No movement recorded", "line": "", "controls": [], "movement": out}
+    start = int(time.time()) - 3600
+    points = []
+    for i in range(90):                             # the loop, one point every 20 s
+        t = 2 * math.pi * i / 96 - math.pi / 2
+        points.append([40.7858 + 0.0041 * math.sin(t) + 0.0012 * math.cos(t),
+                       -73.9624 + 0.0046 * math.cos(t), start + i * 20, 6])
+    for i in range(12):                             # ten minutes unseen, then a straight leg east
+        points.append([40.7821 - 0.00012 * i, -73.9588 + 0.00035 * i, start + 90 * 20 + 600 + i * 15, 9])
+    points = [[round(a, 5), round(b, 5), at, acc] for a, b, at, acc in points]
+    flat = [(lat * 111_320, lon * 84_300) for lat, lon, _, _ in points]      # metres, near enough at this latitude
+    meters = sum(math.dist(flat[i - 1], flat[i]) for i in range(1, len(points)) if points[i][2] - points[i - 1][2] <= 300)
+    out.update(distance_m=round(meters), moving_s=89 * 20 + 11 * 15, fixes=len(points), points=points,
+               stays=[{"name": "Home", "lat": points[0][0], "lon": points[0][1], "from": start - 3 * 3600,
+                       "to": start, "label": "home"},
+                      {"name": "Reservoir Cafe", "lat": points[-1][0], "lon": points[-1][1],
+                       "from": points[-1][2], "to": None, "label": None}],
+               last_fix_age_s=int(time.time()) - points[-1][2])
+    return {"ok": True, "ui": 1, "status": f"{meters / 1000:.1f} km",
+            "line": f"Moving {round(out['moving_s'] / 60)} min · 2 places", "controls": [], "movement": out}
+
+
 class Door(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -183,6 +217,10 @@ class Door(BaseHTTPRequestHandler):
             self.answer(200, PICTURE, "image/png")
         elif url.path == "/api/link/muse":
             self.answer(200, {"ok": True, "available": False, "on": False})
+        elif url.path == "/api/link/controls":
+            self.answer(200, {"ok": True, "lights": [], "spotify": False, "firetv": False,
+                              "apps": [{"id": "movement", "title": "Movement", "symbol": "figure.walk",
+                                        "detail": "Where you moved", "sheet": "native"}]})
         else:
             self.answer(404, {"ok": False, "error": "not in the stand-in"})
 
@@ -199,6 +237,12 @@ class Door(BaseHTTPRequestHandler):
             topic, on = str(body.get("topic")), body.get("on") is True
             (CHAT.bookmarked.add if on else CHAT.bookmarked.discard)(topic)
             self.answer(200, {"ok": True})
+        elif url.path == "/api/link/track":         # a tracking session's batch: counted, not kept
+            points = body.get("points") if isinstance(body, dict) else None
+            self.answer(200, {"ok": True, "kept": len(points) if isinstance(points, list) else 0})
+        elif url.path == "/api/link/controls/movement":
+            asked = body.get("day") if isinstance(body, dict) and body.get("action") == "day" else None
+            self.answer(200, movement(asked if isinstance(asked, str) else None))
         else:
             self.answer(404, {"ok": False, "error": "not in the stand-in"})
 

@@ -9,6 +9,9 @@ brain saw a latitude and a longitude. This module keeps the history on this Mac 
 
 - every fix the phone sends to ``POST /api/link/location`` (``record_fix``): foreground updates, and in the background
   iOS's significant-change moves (about 500 m);
+- the Movement app's track (``POST /api/link/track``, ``record_fixes``, docs/movement.md): batches of up to 200 fixes,
+  dense while the owner moves (one every few meters), kept in one transaction, each moving the stay along as
+  ``record_fix`` does;
 - iOS's visits (``POST /api/link/visit``, ``record_visit``): CLVisit's arrival and departure at a place, which iOS
   works out itself at almost no battery cost, with Always permission. The phone adds the nearest point of interest
   (Apple's MapKit, within 60 m) so a place has a name like "Equinox" and a kind like "fitness center".
@@ -30,6 +33,9 @@ weekdays). Plain medians and counts, no model: a habit is something that happene
 **Digests.** ``digest(day)``: the day's places in order with times, time at home, at work and out, about how far
 the phone moved, the places that were new, and the usual places that were missed. ``week(day)``: the week's top
 places, new places and the routines. Both are computed when asked, so a visit the phone sends late is never left out.
+How far is ``path_stats``: it holds an anchor fix and counts a hop only once a fix is further from the anchor than
+both fixes' accuracy (and PATH_MIN_HOP_M), so dense fixes add up their real path and a still phone's jitter adds
+nothing. ``day_track`` is one day's fixes and stays for the Movement app's map.
 
 **Where things are.** ``remember_thing``: "my car is here", "I left my jacket at Sam's" keeps the thing at where the
 owner is now (or a named place); ``find_thing`` says where and how far from here.
@@ -85,6 +91,11 @@ MAX_TIMELINE = 60
 MAX_THINGS = 200
 MAX_NAME_CHARS = 60
 MAX_NOTE_CHARS = 200
+PATH_MAX_ACC_M = 200.0             # path_stats: a fix vaguer than this says nothing about the path
+PATH_MIN_HOP_M = 25.0              # and a hop shorter than this (or than either fix's accuracy) is jitter
+PATH_MAX_GAP_S = 300.0             # a hop that took longer than this is not counted as time moving
+TRACK_DAYS = 31                    # day_track: the days with fixes it lists
+TRACK_POINTS = 1500                # and the most points it gives for one day
 LABEL_TITLES = {"home": "Home", "work": "Work"}
 WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
@@ -141,6 +152,44 @@ def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dp, dl = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
     h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2 * r * math.asin(min(1.0, math.sqrt(h)))
+
+
+def path_stats(rows: Iterable[Mapping[str, Any]]) -> tuple[float, float]:
+    """How far the fixes went and for how long the phone was moving: ``(distance_m, moving_s)``. ``rows`` are fixes in
+    time order, each with ``at`` (unix seconds), ``lat``, ``lon`` and ``acc``.
+
+    Anchor-based, so it works for dense fixes (a track, one every few meters) and sparse ones (significant-change
+    moves) alike: a fix vaguer than PATH_MAX_ACC_M is skipped; the first usable fix is the anchor; a later fix further
+    from the anchor than ``max(anchor's accuracy, its own, PATH_MIN_HOP_M)`` adds that distance, adds the time since
+    the anchor when it is at most PATH_MAX_GAP_S, and becomes the anchor. A still phone's jitter stays inside the
+    accuracy and adds nothing."""
+    distance = moving = 0.0
+    anchor: Optional[Mapping[str, Any]] = None
+    for r in rows:
+        if r["acc"] > PATH_MAX_ACC_M:
+            continue
+        if anchor is None:
+            anchor = r
+            continue
+        d = distance_m(anchor["lat"], anchor["lon"], r["lat"], r["lon"])
+        if d > max(anchor["acc"], r["acc"], PATH_MIN_HOP_M):
+            distance += d
+            gap = r["at"] - anchor["at"]
+            if 0 < gap <= PATH_MAX_GAP_S:
+                moving += gap
+            anchor = r
+    return distance, moving
+
+
+def thin(items: list[Any], cap: int) -> list[Any]:
+    """At most ``cap`` of ``items`` at an even stride, the first and the last always kept."""
+    n = len(items)
+    if n <= cap:
+        return list(items)
+    if cap <= 1:
+        return items[-1:] if cap == 1 else []
+    # i * (n - 1) / (cap - 1), rounded half up in integers: the stride is over 1, so no index is taken twice
+    return [items[(2 * i * (n - 1) + cap - 1) // (2 * (cap - 1))] for i in range(cap)]
 
 
 def clean(raw: Any, limit: int) -> Optional[str]:
@@ -385,34 +434,52 @@ class Places:
 
     def record_fix(self, fix: phone_location.Fix) -> Optional[dict[str, Any]]:
         """Keep one fix and move the stay read from fixes along. Returns the visit it closed, if any."""
-        at = fix.at.timestamp()
         with self._db() as con:
-            con.execute("insert or ignore into fixes (at, lat, lon, acc, speed, place) values (?, ?, ?, ?, ?, ?)",
-                        (at, fix.lat, fix.lon, fix.accuracy_m, fix.speed_mps, fix.place))
-            if fix.accuracy_m > VAGUE_FIX_M:
-                return None
-            stay = self._meta(con, "stay")
-            if stay is not None and at < stay["last"]:
-                return None                                  # a late fix: kept, but the stay has moved on
-            if stay is None:
-                self._set_meta(con, "stay", self._new_stay(fix, at))
-                return None
-            d = distance_m(fix.lat, fix.lon, stay["lat"], stay["lon"])
-            if d <= max(STAY_RADIUS_M, min(max(fix.accuracy_m, stay["acc"]), MAX_MATCH_RADIUS_M)):
-                n = stay["n"]
-                stay.update(lat=(stay["lat"] * n + fix.lat) / (n + 1), lon=(stay["lon"] * n + fix.lon) / (n + 1),
-                            n=min(n + 1, 20), last=at, acc=min(stay["acc"], fix.accuracy_m),
-                            place=fix.place or stay.get("place"))
-                self._set_meta(con, "stay", stay)
-                return None
-            # moved: the stay ended before this fix, by the time it takes to get here
-            end = min(at, max(stay["last"], at - d / TRAVEL_MPS))
-            closed = None
-            if end - stay["arrived"] >= MIN_STAY_S:
-                closed = self._insert_visit(con, stay["lat"], stay["lon"], stay["acc"], stay["arrived"], end,
-                                            "fixes", place=stay.get("place"))
+            return self._take_fix(con, fix)[1]
+
+    def record_fixes(self, fixes: Iterable[phone_location.Fix]) -> dict[str, int]:
+        """Keep a batch of fixes (a track) in one transaction, oldest first, each moving the stay along as
+        ``record_fix`` does. ``{"kept": <fixes new to the history>, "closed": <stays they ended>}``."""
+        kept = closed = 0
+        with self._db() as con:
+            for fix in sorted(fixes, key=lambda f: f.at):
+                new, visit = self._take_fix(con, fix)
+                kept += new
+                closed += visit is not None
+        return {"kept": kept, "closed": closed}
+
+    def _take_fix(self, con: sqlite3.Connection, fix: phone_location.Fix) -> tuple[bool, Optional[dict[str, Any]]]:
+        """One fix into the history, inside the caller's transaction: whether it was new, and the visit it closed. A
+        fix whose time is already kept is ignored whole: a resent batch, or the same fix by both routes."""
+        at = fix.at.timestamp()
+        cur = con.execute("insert or ignore into fixes (at, lat, lon, acc, speed, place) values (?, ?, ?, ?, ?, ?)",
+                          (at, fix.lat, fix.lon, fix.accuracy_m, fix.speed_mps, fix.place))
+        if cur.rowcount != 1:
+            return False, None
+        if fix.accuracy_m > VAGUE_FIX_M:
+            return True, None
+        stay = self._meta(con, "stay")
+        if stay is not None and at < stay["last"]:
+            return True, None                                # a late fix: kept, but the stay has moved on
+        if stay is None:
             self._set_meta(con, "stay", self._new_stay(fix, at))
-            return closed
+            return True, None
+        d = distance_m(fix.lat, fix.lon, stay["lat"], stay["lon"])
+        if d <= max(STAY_RADIUS_M, min(max(fix.accuracy_m, stay["acc"]), MAX_MATCH_RADIUS_M)):
+            n = stay["n"]
+            stay.update(lat=(stay["lat"] * n + fix.lat) / (n + 1), lon=(stay["lon"] * n + fix.lon) / (n + 1),
+                        n=min(n + 1, 20), last=at, acc=min(stay["acc"], fix.accuracy_m),
+                        place=fix.place or stay.get("place"))
+            self._set_meta(con, "stay", stay)
+            return True, None
+        # moved: the stay ended before this fix, by the time it takes to get here
+        end = min(at, max(stay["last"], at - d / TRAVEL_MPS))
+        closed = None
+        if end - stay["arrived"] >= MIN_STAY_S:
+            closed = self._insert_visit(con, stay["lat"], stay["lon"], stay["acc"], stay["arrived"], end,
+                                        "fixes", place=stay.get("place"))
+        self._set_meta(con, "stay", self._new_stay(fix, at))
+        return True, closed
 
     @staticmethod
     def _new_stay(fix: phone_location.Fix, at: float) -> dict[str, Any]:
@@ -680,7 +747,7 @@ class Places:
             rows = con.execute("select v.arrived, v.departed, v.place_id, v.source, p.* from visits v join places p "
                                "on p.id = v.place_id where v.arrived < ? and coalesce(v.departed, ?) > ? "
                                "order by v.arrived", (end, now, start)).fetchall()
-            fixes = con.execute("select lat, lon, acc from fixes where at >= ? and at < ? order by at",
+            fixes = con.execute("select at, lat, lon, acc from fixes where at >= ? and at < ? order by at",
                                 (start, end)).fetchall()
             new = con.execute("select * from places where first_seen >= ? and first_seen < ?",
                               (start, end)).fetchall()
@@ -701,16 +768,7 @@ class Places:
             if kind:
                 stop["kind"] = kind
             stops.append(stop)
-        moved = 0.0
-        prev = None
-        for f in fixes:
-            if f["acc"] > 200:
-                continue
-            if prev is not None:
-                hop = distance_m(prev["lat"], prev["lon"], f["lat"], f["lon"])
-                if hop > max(prev["acc"], f["acc"], 50):
-                    moved += hop
-            prev = f
+        moved, _ = path_stats(fixes)
         out: dict[str, Any] = {"day": day.strftime("%A %Y-%m-%d"), "stops": stops}
         for k in ("home", "work", "out"):
             if at[k] >= 60:
@@ -798,6 +856,58 @@ class Places:
             + "." + (f" New: {', '.join(out['new_places'])}." if new else "")) if top else \
             f"Week of {monday.isoformat()}: no places recorded."
         return out
+
+    # ---- the track (the Movement app, movement.py) -----------------------------------------------------------
+
+    def day_track(self, day: date, max_points: int = TRACK_POINTS) -> dict[str, Any]:
+        """One local day for the Movement app's map: how far and how long the phone moved (``path_stats``), its fixes
+        as ``[lat, lon, unix seconds, accuracy]`` (vague ones dropped unless none is left, thinned to ``max_points``),
+        the visits clipped to the day, the days that have fixes and how old the newest fix is. Coordinates are in it:
+        it goes only to the paired phone, never to a log. With no history file it creates none and answers empty."""
+        now = self._ts()
+        today = self._local(now).date()
+        out: dict[str, Any] = {"day": day.isoformat(), "today": today.isoformat(), "days": [], "distance_m": 0,
+                               "moving_s": 0, "fixes": 0, "points": [], "stays": [], "last_fix_age_s": None,
+                               "usable": 0}
+        if not self.path.exists():
+            return out
+        start, end = self._day_bounds(day)
+        with self._db() as con:
+            rows = con.execute("select at, lat, lon, acc from fixes where at >= ? and at < ? order by at",
+                               (start, end)).fetchall()
+            visits = con.execute("select v.arrived, v.departed, p.* from visits v join places p on p.id = v.place_id "
+                                 "where v.arrived < ? and coalesce(v.departed, ?) > ? order by v.arrived",
+                                 (end, now, start)).fetchall()
+            newest = con.execute("select max(at) from fixes").fetchone()[0]
+            out["days"] = self._fix_days(con, newest, TRACK_DAYS)
+        distance, moving = path_stats(rows)
+        usable = [r for r in rows if r["acc"] <= PATH_MAX_ACC_M]
+        points = [[round(r["lat"], phone_location.COORD_DECIMALS), round(r["lon"], phone_location.COORD_DECIMALS),
+                   int(r["at"]), int(round(r["acc"]))] for r in (usable or rows)]
+        stays = []
+        for v in visits:
+            a, b = max(v["arrived"], start), min(v["departed"] if v["departed"] is not None else now, end)
+            if b <= a:
+                continue
+            stays.append({"name": self.title(v), "lat": round(v["lat"], phone_location.COORD_DECIMALS),
+                          "lon": round(v["lon"], phone_location.COORD_DECIMALS), "from": int(a),
+                          "to": None if v["departed"] is None and day == today else int(b),
+                          "label": v["label"] if v["label"] in LABEL_TITLES else None})
+        out.update(distance_m=int(round(distance)), moving_s=int(round(moving)), fixes=len(rows),
+                   points=thin(points, max_points), stays=stays, usable=len(usable),
+                   last_fix_age_s=None if newest is None else max(0, int(now - newest)))
+        return out
+
+    def _fix_days(self, con: sqlite3.Connection, newest: Optional[float], limit: int) -> list[str]:
+        """The local days that have a fix, newest first, at most ``limit``: one indexed query a day found."""
+        days: list[str] = []
+        at = newest
+        while at is not None and len(days) < limit:
+            d = self._local(at).date()
+            days.append(d.isoformat())
+            start, _ = self._day_bounds(d)
+            at = con.execute("select max(at) from fixes where at < ?", (start,)).fetchone()[0]
+        return days
 
     # ---- naming ----------------------------------------------------------------------------------------------
 

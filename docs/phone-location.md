@@ -25,6 +25,16 @@ keeps both in the [places](places.md) history.
   error; when the fix got a lot sharper (half the error or less, and at least 50 m better); or when the same
   place is 10 minutes old with the app open (30 minutes in the background). A fix more than 10 minutes old on
   arrival is not sent, and two sends are at least 15 seconds apart.
+- **A fix that cannot be sent waits.** When the Mac is not reachable, the fix goes into a queue on the phone and
+  leaves with the next batch on the [track route](#the-track-route), so a dead spot leaves no hole in the day.
+  A fix that the Mac refuses (400, 403, or a Mac too old to have the route) is not kept.
+- **A tracking session** (the [Movement](movement.md#on-the-phone) sheet's **Start tracking**) takes GPS fixes
+  with the app closed too, until you stop it or 4 hours pass. iOS shows its location indicator for all of it. It
+  works with "While using the app" as well, because the session starts with the app open. The phone keeps a fix
+  as a point when it is at most 65 m accurate, at least 2 s after the last point, and at least 10 m from it (and
+  more than half its own accuracy); a phone that stands still adds one point a minute. Points leave in batches
+  of up to 200, when 40 wait or the oldest has waited 20 s. At most 5000 points wait on the phone; past that the
+  oldest go.
 - **The place name** comes from the phone's reverse geocoder (Apple's), at most once a minute and reused within
   200 m: a street for a sharp fix (100 m or better), the town otherwise.
 
@@ -34,6 +44,9 @@ The cost is low by design. In the background there are no standard updates and n
 monitoring rides on the cell radio and is the cheapest location service iOS has. Standard updates run only
 while the app is open, at 100 m accuracy (not GPS-precise), and iOS pauses them when the phone is still.
 Place lookups are rate-limited and cached. Turning sharing off stops every location service.
+
+A tracking session is the exception, and it is yours to start: it runs the GPS until you stop it, and it stops by
+itself after 4 hours. Use it for a walk or a drive, not for the whole day.
 
 ## The route
 
@@ -57,6 +70,30 @@ before the token is read.
 The answer is `{"ok": true}`. A body that does not follow these rules gets 400 with a reason, and nothing is
 kept. A fix older than the one kept, or the same one again, is answered `{"ok": true}` and ignored, so a late
 retry never moves the owner back. With `EVE_PHONE_LOCATION=0` the route answers 403.
+
+## The track route
+
+`POST /api/link/track` takes a batch of fixes for the [Movement](movement.md) app, through the same door as
+`POST /api/link/location` (the link token, any `Origin` refused).
+
+```json
+{"points": [{"lat": 0.0, "lon": 0.0, "accuracy_m": 8.0, "at": "2026-12-06T17:55:00Z", "speed_mps": 1.4}],
+ "place": "Null Island"}
+```
+
+- `points` is a list of 1 to 200 points. Each point follows the rules of the fix above, without `place`.
+- `place` is optional: the phone's name for where the newest point is, with the same rules as a fix's `place`.
+- The newest point, with `place`, becomes the latest fix when it is newer than the one kept. While
+  [places](places.md) are on, every point also goes into the history, in one transaction. A point whose time is
+  already kept is ignored.
+- The answer is `{"ok": true, "kept": N}`: how many points were new to the history (0 when places are off).
+- A body that does not follow the rules gets 400 with a reason that names the point's index, never a value, and
+  nothing is kept. With `EVE_PHONE_LOCATION=0` the route answers 403. A body over 64 kB gets 413. When the Mac
+  could not keep the batch it answers 500, and the phone sends it again.
+- The log line is `link chat: track: 42 points, 40 new (newest age 3 s, accuracy 8 m)`: counts, age and accuracy,
+  never a coordinate or the place.
+
+The whole contract, with the distance rule and the Movement sheet's answer, is in [Movement](movement.md).
 
 ## What is kept, and where it goes
 
@@ -106,7 +143,8 @@ before. A place the owner names ("weather in Tokyo") always wins.
 
 ## Turning it off
 
-- **On the phone:** Settings in Eve Link, **Share location** off. It stops every location service at once.
+- **On the phone:** Settings in Eve Link, **Share location** off. It stops every location service at once,
+  ends a tracking session, and deletes the points that waited to be sent.
   iOS's own Settings (Eve Link, Location) can also take the permission away.
 - **On the Mac:** `EVE_PHONE_LOCATION` in `~/.config/eve-bridge/env` is on unless it is `0`, `false`, `no` or
   `off`. When it is off, the route answers 403 (the phone's Settings row says location is off on the Mac), the
@@ -118,8 +156,11 @@ before. A place the owner names ("weather in Tokyo") always wins.
 
 - The Mac keeps the latest fix in one owner-only file, and the [places](places.md) history in another
   (`places.db`, owner-only). `EVE_PLACES=0` keeps no history; Settings, **Forget location history** wipes both.
-- The phone keeps only the last fix it sent and the last place name, in the app's own storage, to decide when
-  to send next. It never leaves the phone except as the next send.
+- The phone keeps the last fix it sent and the last place name, in the app's own storage, to decide when
+  to send next. It also keeps the points that wait to be sent, in one file in the app's own storage
+  (`track-queue.json`, kept out of iCloud and computer backups). The file is deleted when the queue is empty,
+  when you turn sharing off, and when you forget the location history. None of it leaves the phone except as
+  the next send.
 - Neither side logs where the phone is. The Mac's log and the app's diagnostics say only how old and how
   accurate a fix was.
 - The fix goes from the phone to this Mac through eve's own tunnel, with the link token. The bridge sends it
@@ -151,11 +192,14 @@ temporary path.
 |---|---|
 | `ios/EveLink/App/LocationSharer.swift` | the phone's location manager, permission, sends, Settings state |
 | `ios/EveLink/Shared/PhoneLocation.swift` | the wire format and the send, skip and place-name rules (tested on the Mac) |
+| `ios/EveLink/Shared/Movement.swift` | a tracking session's rules, the queue of points that wait, and the track's body (tested on the Mac) |
 | `ios/EveLink/App/SettingsSheet.swift` | the Location section in Settings |
 | `ios/EveLink/project.yml` | the two location purpose strings and the `location` background mode |
-| `bridge/src/eve_bridge/phone_location.py` | parsing, storage, the tool and the switch |
-| `bridge/src/eve_bridge/link_chat.py` | the `POST /api/link/location` route |
+| `bridge/src/eve_bridge/phone_location.py` | parsing (a fix, and a track with `parse_track`), storage, the tool and the switch |
+| `bridge/src/eve_bridge/link_chat.py` | the `POST /api/link/location` and `POST /api/link/track` routes |
+| `bridge/src/eve_bridge/places.py` | the history every fix and track point goes into (`record_fix`, `record_fixes`) |
+| `bridge/src/eve_bridge/movement.py` | the Movement app's sheet: a day's path from the history |
 | `bridge/tools/phone_location_check.py` | the live check |
 | `~/.config/eve-bridge/phone-location.json` | the latest fix (0600; `EVE_PHONE_LOCATION_FILE` moves it) |
 
-The iOS checks are in `ios/EveLink/Tests/main.swift` (`sh ios/EveLink/Tests/run.sh` prints `LOCATION_OK`).
+The iOS checks are in `ios/EveLink/Tests/main.swift` (`sh ios/EveLink/Tests/run.sh` prints `LOCATION_OK` and, for tracking and the queue, `MOVEMENT_OK`).
