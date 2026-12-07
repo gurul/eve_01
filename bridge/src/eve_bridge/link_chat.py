@@ -111,6 +111,12 @@ view and does all its networking natively (ios/EveLink); this module is the daem
   for eve's ``phone_location`` tool; ``{"ok": true}``. 400 for a body that is not a fix, 403 while
   ``EVE_PHONE_LOCATION`` is 0. A fix older than the one kept is ignored. Logged as its age and accuracy only. Each
   fix also goes into the places history (places.py) while ``EVE_PLACES`` is on.
+* ``POST /api/link/track`` (the Movement app, movement.py, docs/movement.md): ``{"points": [<fix>, ...], "place"}``,
+  1 to 200 fixes the phone took while moving (phone_location.parse_track). The newest, with ``place``, is the latest
+  fix when it is newer than the one kept; every point goes into the places history in one transaction
+  (``Places.record_fixes``) while ``EVE_PLACES`` is on. ``{"ok": true, "kept": <points new to the history>}``. 400
+  for a body that is not a track (nothing is kept), 403 while ``EVE_PHONE_LOCATION`` is 0. Logged as counts, the
+  newest point's age and accuracy, never where.
 * ``POST /api/link/visit``, ``GET /api/link/places`` and ``POST /api/link/places/forget`` (places.py,
   docs/places.md; owner, 2026-10-18: "a location service that tracks location ... patterns habits where things
   are"): iOS's visits (arrived / departed at a place, with its nearest point of interest), the Settings row's
@@ -211,6 +217,7 @@ UPDATES_REFRESH_PATH = "/api/link/updates/refresh"
 TOPICS_PATH = "/api/link/topics"         # link_topics.py: Horizontal History's cards
 TOPICS_BOOKMARK_PATH = "/api/link/topics/bookmark"
 LOCATION_PATH = "/api/link/location"     # phone_location.py: the phone's latest fix
+TRACK_PATH = "/api/link/track"           # movement.py, places.py: a batch of fixes the phone took while moving
 VISIT_PATH = "/api/link/visit"           # places.py: iOS's visits
 PLACES_PATH = "/api/link/places"         # places.py: the Settings row's counts
 PLACES_FORGET_PATH = "/api/link/places/forget"
@@ -223,9 +230,9 @@ SESSION_RE = re.compile(r"^/api/link/sessions/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{
 FILE_RE = re.compile(r"^/api/link/file/([^/]{0,64})$")
 PATHS = (TURN_PATH, MESSAGES_PATH, JOBS_PATH, APPS_PATH, UPLOAD_PATH, CONTROLS_PATH, TODAY_PATH, *STREAM_PATHS,
          UPDATES_PATH, UPDATES_DISMISS_PATH, UPDATES_REFRESH_PATH, LOCATION_PATH, SESSIONS_PATH, SESSION_START_PATH,
-         TOPICS_PATH, TOPICS_BOOKMARK_PATH, MUSE_PATH, VISIT_PATH, PLACES_PATH, PLACES_FORGET_PATH)
+         TOPICS_PATH, TOPICS_BOOKMARK_PATH, MUSE_PATH, VISIT_PATH, PLACES_PATH, PLACES_FORGET_PATH, TRACK_PATH)
 POST_PATHS = (TURN_PATH, UPLOAD_PATH, UPDATES_DISMISS_PATH, UPDATES_REFRESH_PATH, LOCATION_PATH, SESSION_START_PATH,
-              TOPICS_BOOKMARK_PATH, VISIT_PATH, PLACES_FORGET_PATH)
+              TOPICS_BOOKMARK_PATH, VISIT_PATH, PLACES_FORGET_PATH, TRACK_PATH)
 MAX_CARD_ID_CHARS = 64                # a dismissed Updates card's id (updates.card_id: 12 hex)
 GRADES = ("auto", "instant", "think")    # telegram.GRADES: the speed dial
 JOB_ACTIONS = ("go", "done", "drop", "raise", "happened", "didnt", "hide")
@@ -1176,6 +1183,9 @@ class LinkChat:
         if path == LOCATION_PATH:
             await self._location(headers, reader, writer)
             return
+        if path == TRACK_PATH:
+            await self._track(headers, reader, writer)
+            return
         if path in (VISIT_PATH, PLACES_PATH, PLACES_FORGET_PATH):
             await self._places(path, headers, reader, writer)
             return
@@ -1759,6 +1769,48 @@ class LinkChat:
             except Exception as e:  # noqa: BLE001 — the latest fix is kept; the history misses one
                 log.warning("link chat: places: the fix was not kept in the history (%s)", type(e).__name__)
         await self._json(writer, 200, {"ok": True})
+
+    async def _track(self, headers: dict[str, str], reader: asyncio.StreamReader,
+                     writer: asyncio.StreamWriter) -> None:
+        """``POST /api/link/track``: a batch of fixes the phone took while moving (the Movement app, docs/movement.md).
+        The newest, with the body's ``place``, is the latest fix when it is newer than the one kept; while places are
+        on, every point goes into the history in one transaction. 403 while EVE_PHONE_LOCATION is off, 400 for a body
+        that is not a track (nothing is kept), 500 when the history could not keep it (the phone sends it again; a
+        point already kept is not counted twice). The log says counts, age and accuracy, never where."""
+        from . import phone_location, places
+
+        if not phone_location.enabled():
+            await self._discard(reader, _length(headers))
+            await self._json(writer, 403, {"ok": False, "error": NO_LOCATION})
+            return
+        body = await self._optional_body(headers, reader, writer)
+        if body is None:
+            return
+        try:
+            fixes = phone_location.parse_track(body)
+        except phone_location.BadFix as e:
+            await self._json(writer, 400, {"ok": False, "error": str(e)})
+            return
+        newest = fixes[-1]
+        try:
+            latest = await asyncio.to_thread(phone_location.store, newest)
+        except OSError as e:
+            log.warning("link chat: track: the latest fix was not kept (%s)", type(e).__name__)
+            await self._json(writer, 500, {"ok": False, "error": "the Mac could not keep the location"})
+            return
+        kept = closed = 0
+        if places.enabled():
+            try:
+                done = await asyncio.to_thread(places.Places().record_fixes, fixes)
+            except Exception as e:  # noqa: BLE001 — the phone keeps the batch and sends it again
+                log.warning("link chat: track: the points were not kept in the history (%s)", type(e).__name__)
+                await self._json(writer, 500, {"ok": False, "error": "the Mac could not keep the track"})
+                return
+            kept, closed = done["kept"], done["closed"]
+        log.info("link chat: track: %d points, %d new%s (newest %s%s)", len(fixes), kept,
+                 f", {closed} stay{'s' if closed != 1 else ''} ended" if closed else "",
+                 phone_location.describe(newest), "" if latest else ", not newer than the latest")
+        await self._json(writer, 200, {"ok": True, "kept": kept})
 
     async def _places(self, path: str, headers: dict[str, str], reader: asyncio.StreamReader,
                       writer: asyncio.StreamWriter) -> None:

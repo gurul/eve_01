@@ -100,9 +100,9 @@ enum HomeWidget {
 /// EVE_PAIR_URL (environment) pairs; -eveScreen updates | chat | apps | work | voice | settings | pika opens that screen (pika:
 /// the Apps tab with the Pika screen open); -eveGrade
 /// auto | instant | think preselects the speed dial, -eveKeyboard YES puts the cursor in the chat's composer (launch
-/// arguments, read through UserDefaults). -eveControl notes | spotify | lights | firetv | pika | memory opens that control's sheet over
+/// arguments, read through UserDefaults). -eveControl notes | spotify | lights | firetv | pika | movement | memory opens that control's sheet over
 /// Work; -eveMemoryQuery <words> runs that search in the Memory card; -eveNote <path> (with -eveControl notes)
-/// opens that note's page.
+/// opens that note's page; -eveTrack YES (with -eveControl movement) starts a tracking session.
 /// -eveActivity <phase> puts up the call's Live Activity in that phase.
 enum DesignHook {
     static var pairURL: URL? { ProcessInfo.processInfo.environment["EVE_PAIR_URL"].flatMap(URL.init(string:)) }
@@ -118,6 +118,8 @@ enum DesignHook {
     /// keyboard would (the simulator run from the command line shows none), to check the list under it.
     static var keyboardSpace: Double { UserDefaults.standard.double(forKey: "eveKeyboardSpace") }
     static var control: String? { UserDefaults.standard.string(forKey: "eveControl") }
+    /// -eveTrack YES (with -eveControl movement): starts a tracking session when the sheet opens, for screenshots.
+    static var track: Bool { UserDefaults.standard.bool(forKey: "eveTrack") }
     /// -eveMemoryQuery <words> (with -eveControl memory): runs that search in the Memory card, for screenshots.
     static var memoryQuery: String? { UserDefaults.standard.string(forKey: "eveMemoryQuery") }
     /// -eveNote <vault path> (with -eveControl notes): opens that note's page, for screenshots.

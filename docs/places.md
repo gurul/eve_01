@@ -35,6 +35,10 @@ business's own name), so they still mark the turn as having read outside text, a
 - **Every fix** the app already sends (`POST /api/link/location`) is kept as well. Fixes within 150 m of each
   other for 10 minutes or more are a stay. When a fix lands far away, the stay ends at that fix minus the travel
   time at 50 km/h, and is marked approximate.
+- **A track** (`POST /api/link/track`, the [Movement](movement.md) app): while the phone moves it sends batches of
+  up to 200 points, one every few meters. Each point is kept as a fix and moves the stay along as a single fix
+  does, so the fixes can now be dense. A batch is kept in one transaction, and a point whose time is already kept
+  is ignored, so a batch sent twice is kept once.
 - **iOS visits** (`POST /api/link/visit`, with "Always" location permission): iOS works out arrivals and departures
   itself at almost no battery cost, and the app adds the nearest point of interest within 60 m from Apple Maps
   (a name like "Equinox" and a kind like "fitness center"). A visit replaces the stays read from fixes for the
@@ -53,25 +57,35 @@ that day's digest as missed, once the day is over.
 
 Digests are computed when asked, so a visit the phone sends late is never left out.
 
+**How far you moved** (a day digest's `moved`, said when it is at least 200 m, and the Movement app's distance)
+is one rule, `places.path_stats`, for dense and sparse fixes alike. A fix with accuracy worse than 200 m is
+skipped. The first usable fix is the anchor. A later fix counts once it is further from the anchor than both
+fixes' accuracy and 25 m: that distance is added, and the fix becomes the new anchor. Until 2026-12-07 a hop
+counted only between neighbouring fixes more than 50 m apart, so a track's points, 10 m apart, added up to about
+nothing. A still phone's jitter stays inside its accuracy and adds nothing under either rule.
+
 ## Where it is kept
 
 One SQLite file, `~/.config/eve-bridge/places.db` (`EVE_PLACES_FILE` moves it), owner-only (0600):
 
 | Table | Holds | Kept |
 |---|---|---|
-| `fixes` | every fix: time, coordinates, accuracy, speed, the phone's place name | 30 days |
+| `fixes` | every fix and every track point: time, coordinates, accuracy, speed, the phone's place name | 30 days |
 | `visits` | arrival, departure, the place, where the evidence came from | `EVE_PLACES_DAYS` (365 by default) |
 | `places` | a center, your name, home/work, the point of interest, its kind, the address | while a visit or thing points at it, or you named it |
 | `things` | the thing, your note, where, when | until you forget it |
 
 Nothing in `places.py` sends anything anywhere. The brain's tools answer with place names and local times; only a
-thing's map link carries coordinates (five decimals), so the phone can open Apple Maps there. Logs say what was done
+thing's map link carries coordinates (five decimals), so the phone can open Apple Maps there. The
+[Movement](movement.md) sheet (`Places.day_track`) carries a day's points and stays to the paired phone only, for
+its map; no model reads it. Logs say what was done
 ("visit arrival", "a stay ended"), never a place or a coordinate.
 
 ## Turning it off and forgetting
 
 - `EVE_PLACES=0` in `~/.config/eve-bridge/env`: nothing is kept, the tools are not offered, the routes answer 403.
-  It is also off whenever `EVE_PHONE_LOCATION` is off, and in eve lite.
+  The track route keeps only the latest fix (`"kept": 0`), and the Movement app is off. Places are also off
+  whenever `EVE_PHONE_LOCATION` is off, and in eve lite.
 - **Eve Link, Settings, Location:** "Places eve knows" shows the count; **Forget location history** (after a
   confirmation) wipes the places, visits, fixes, things and the latest fix (`POST /api/link/places/forget`).
 - On the Mac: `eve-bridge places forget` (asks first; `--yes` does not).

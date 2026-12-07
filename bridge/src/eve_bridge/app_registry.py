@@ -167,6 +167,12 @@ APPS: tuple[App, ...] = (
         doc="docs/repos.md", no_control="Repos is off on this Mac (EVE_REPOS).", label="repos", tool_prefix="repos_",
         clean=frozenset({"repos_list"}), sources=_map(repos_ask="your code"),
         voice_omit=frozenset({"repos_ask", "repos_list"})),
+    # A phone sheet only, like Pika: the day's path on a map, from the places history (docs/movement.md). No model
+    # reads it, so it is on by default. It is also off when EVE_PHONE_LOCATION or EVE_PLACES is off.
+    App(slot="movement", module="movement", make="make", switch="EVE_MOVEMENT", default_on=True,
+        title="Movement", symbol="figure.walk", detail="Where you moved", doc="docs/movement.md",
+        no_control="Movement is off on this Mac (EVE_MOVEMENT, EVE_PLACES or EVE_PHONE_LOCATION).",
+        tools=False, native_sheet=True),
     # eve-bridge app new: new apps go above this line
 )
 
@@ -174,7 +180,7 @@ APPS: tuple[App, ...] = (
 # tv", then the camera (every pattern names it), the lights, the music.
 CODE_ORDER: tuple[str, ...] = ("firetv", "obsbot", "lights", "spotify")
 # The phone's Apps list, after Notes (which is eve's own, never a registry app).
-PHONE_ORDER: tuple[str, ...] = ("spotify", "lights", "firetv", "pika", "obsbot")
+PHONE_ORDER: tuple[str, ...] = ("spotify", "lights", "firetv", "pika", "obsbot", "movement")
 # Names a new app may not take: eve's own panels and the CLI word.
 RESERVED: frozenset[str] = frozenset({"memory", "notes", "app"})
 MARKER = "# eve-bridge app new: new apps go above this line"

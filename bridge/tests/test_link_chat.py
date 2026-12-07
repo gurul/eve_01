@@ -1883,6 +1883,184 @@ def test_an_app_turn_offers_and_answers_the_phone_location_from_the_fix_it_poste
     assert out[-1]["place"] == "Null Island" and out[-1]["stale"] is False and out[-1]["age_min"] in (1, 2)
 
 
+# ---- the Movement app's track (POST /api/link/track) -------------------------------------------------------------
+
+TRACK_START = (41.8800, -87.6300)                       # made up, nobody's
+
+
+def track(n: int = 20, *, seconds_ago: float = 300.0, step_s: float = 7.0, place: Any = "Null Island",
+          start: tuple[float, float] = TRACK_START) -> dict[str, Any]:
+    """``n`` points walking north, 10 m and ``step_s`` apart, the last one ``seconds_ago`` old."""
+    from datetime import timezone
+
+    end = datetime.now(timezone.utc) - timedelta(seconds=seconds_ago)
+    points = [{"lat": start[0] + 10.0 * i / 111_195.0, "lon": start[1], "accuracy_m": 8.0,
+               "at": (end - timedelta(seconds=step_s * (n - 1 - i))).isoformat(), "speed_mps": 1.4}
+              for i in range(n)]
+    out: dict[str, Any] = {"points": points}
+    if place is not None:
+        out["place"] = place
+    return out
+
+
+def history_count() -> int:
+    from eve_bridge import places
+
+    if not places.state_path().exists():
+        return 0
+    with places.Places()._db() as con:
+        return int(con.execute("select count(*) from fixes").fetchone()[0])
+
+
+def test_a_track_is_kept_and_its_newest_point_is_the_latest_fix(tmp_path: Path) -> None:
+    from eve_bridge import phone_location
+
+    body = track(30)
+    body["points"].reverse()                                       # any order: the newest is found by its time
+
+    async def go() -> None:
+        server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
+        assert (await http(port, "POST", link_chat.TRACK_PATH, body))[0] == 401                      # the token first
+        assert (await http(port, "POST", link_chat.TRACK_PATH, body, token=token, origin="null"))[0] == 403
+        assert (await http(port, "GET", link_chat.TRACK_PATH, token=token))[0] == 405               # POST only
+        status, _, raw = await http(port, "POST", link_chat.TRACK_PATH, body, token=token)
+        assert status == 200 and json.loads(raw) == {"ok": True, "kept": 30}
+        await server.close()
+
+    asyncio.run(go())
+    newest = max(body["points"], key=lambda p: p["at"])
+    kept = phone_location.load(phone_location.state_path())
+    assert kept is not None and kept.place == "Null Island" and kept.lat == newest["lat"]
+    assert kept.at == phone_location.parse(newest).at and kept.speed_mps == 1.4
+    assert history_count() == 30
+
+
+def test_an_older_track_is_kept_in_the_history_but_never_moves_the_latest_fix(tmp_path: Path) -> None:
+    from eve_bridge import phone_location
+
+    async def go() -> None:
+        server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
+        assert (await http(port, "POST", link_chat.LOCATION_PATH, location(1, place="Here now"), token=token))[0] == 200
+        status, _, raw = await http(port, "POST", link_chat.TRACK_PATH, track(25, seconds_ago=3600, place="Then"),
+                                    token=token)
+        assert status == 200 and json.loads(raw) == {"ok": True, "kept": 25}
+        await server.close()
+
+    asyncio.run(go())
+    assert phone_location.load(phone_location.state_path()).place == "Here now"
+    assert history_count() == 26
+
+
+def test_a_track_sent_twice_is_counted_once(tmp_path: Path) -> None:
+    body = track(40)
+    later = track(10, seconds_ago=0)
+
+    async def go() -> None:
+        server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
+        assert json.loads((await http(port, "POST", link_chat.TRACK_PATH, body, token=token))[2])["kept"] == 40
+        assert json.loads((await http(port, "POST", link_chat.TRACK_PATH, body, token=token))[2]) == {
+            "ok": True, "kept": 0}
+        overlap = {"points": body["points"][-5:] + later["points"]}             # five already kept, ten new
+        assert json.loads((await http(port, "POST", link_chat.TRACK_PATH, overlap, token=token))[2])["kept"] == 10
+        await server.close()
+
+    asyncio.run(go())
+    assert history_count() == 50
+
+
+def _bad_point(**kw: Any) -> dict[str, Any]:
+    body = track(3)
+    body["points"][1].update(kw)
+    return body
+
+
+@pytest.mark.parametrize("bad", [
+    b"", b"{not json", b"[1, 2]", {"place": "x"}, {"points": {"lat": 0}}, {"points": []}, track(201),
+    _bad_point(lat=91), _bad_point(lon="0"), _bad_point(accuracy_m=-3), _bad_point(at="2026-10-12T17:55:00"),
+    _bad_point(speed_mps="x"), _bad_point(lat=10 ** 400), {"points": [1, 2]}, track(3, place=5),
+    track(3, place="x" * 121), {"points": track(2)["points"] + [{"lat": 0.0, "lon": 0.0}]},
+])
+def test_a_body_that_is_not_a_track_is_a_400_and_keeps_nothing(tmp_path: Path, bad: Any) -> None:
+    from eve_bridge import phone_location
+
+    async def go() -> None:
+        server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
+        status, _, raw = await http(port, "POST", link_chat.TRACK_PATH, bad, token=token)
+        assert status == 400 and json.loads(raw)["ok"] is False and json.loads(raw)["error"]
+        for value in ("91", "2026-10-12T17:55:00", "xxxxx"):
+            assert value not in json.loads(raw)["error"]                        # the reason quotes no value
+        await server.close()
+
+    asyncio.run(go())
+    assert not phone_location.state_path().exists() and history_count() == 0
+
+
+def test_a_track_past_the_body_limit_is_a_413(tmp_path: Path) -> None:
+    async def go() -> None:
+        server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
+        big = track(200)
+        for p in big["points"]:
+            p["pad"] = "x" * 400                                                # 200 points that are too wordy
+        assert (await http(port, "POST", link_chat.TRACK_PATH, big, token=token))[0] == 413
+        assert (await http(port, "POST", link_chat.TRACK_PATH, track(200), token=token))[0] == 200   # 200 fit
+        await server.close()
+
+    asyncio.run(go())
+
+
+def test_the_track_with_location_off_is_a_403_and_with_places_off_keeps_the_latest_fix_only(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from eve_bridge import phone_location
+
+    async def go(expect: int, answer: dict[str, Any]) -> None:
+        server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
+        status, _, raw = await http(port, "POST", link_chat.TRACK_PATH, track(5), token=token)
+        assert status == expect and json.loads(raw) == answer
+        await server.close()
+
+    monkeypatch.setenv("EVE_PHONE_LOCATION", "0")
+    asyncio.run(go(403, {"ok": False, "error": link_chat.NO_LOCATION}))
+    assert not phone_location.state_path().exists() and history_count() == 0
+    monkeypatch.setenv("EVE_PHONE_LOCATION", "1")
+    monkeypatch.setenv("EVE_PLACES", "0")
+    asyncio.run(go(200, {"ok": True, "kept": 0}))
+    assert phone_location.load(phone_location.state_path()) is not None and history_count() == 0
+
+
+def test_a_track_the_history_cannot_keep_is_a_500(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import sqlite3
+
+    from eve_bridge import places
+
+    def full(self: Any, fixes: Any) -> dict[str, int]:
+        raise sqlite3.OperationalError("disk is full")
+
+    monkeypatch.setattr(places.Places, "record_fixes", full)
+
+    async def go() -> None:
+        server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
+        status, _, raw = await http(port, "POST", link_chat.TRACK_PATH, track(5), token=token)
+        assert status == 500 and json.loads(raw)["ok"] is False
+        await server.close()
+
+    asyncio.run(go())
+
+
+def test_the_track_log_says_counts_never_where(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    async def go() -> None:
+        server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
+        body = track(42, seconds_ago=3, place="Pike Place Market")
+        assert (await http(port, "POST", link_chat.TRACK_PATH, body, token=token))[0] == 200
+        await server.close()
+
+    with caplog.at_level(logging.DEBUG):
+        asyncio.run(go())
+    said = "\n".join(r.getMessage() for r in caplog.records)
+    assert "link chat: track: 42 points, 42 new (newest age" in said and "accuracy 8 m)" in said
+    for secret in ("41.8", "87.6", "Pike Place", "Market"):
+        assert secret not in said
+
+
 # ---- the places history (places.py) ------------------------------------------------------------------------------
 
 def a_visit(**kw: Any) -> dict[str, Any]:

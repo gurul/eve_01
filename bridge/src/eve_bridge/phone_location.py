@@ -20,6 +20,10 @@ meters, when the phone took it (ISO 8601 with a zone), the phone's reverse-geoco
 street, or null) and the speed in meters per second (null when unknown; iOS's -1, "invalid", is kept as null).
 ``parse`` refuses anything else with a reason (the route's 400).
 
+**A track.** ``POST /api/link/track`` (link_chat.py, the Movement app, docs/movement.md) carries a batch of fixes:
+``{"points": [<fix without place>, ...], "place"}``, 1 to MAX_TRACK_POINTS points, each read by ``parse``, and the
+phone's name for where the newest point is. ``parse_track`` returns them oldest first, the newest carrying the place.
+
 **The tool.** ``phone_location`` (no arguments) answers ``{"place", "lat", "lon", "accuracy_m", "age_min",
 "stale"}`` (``stale`` past ``STALE_MIN`` minutes) or ``{"error": NO_FIX}``. It is offered while the switch is on
 and a fix has been stored (``offered``): a Mac whose phone never shared its location sends every prompt byte for
@@ -33,6 +37,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import json
 import logging
 import math
@@ -55,6 +60,7 @@ FUTURE_SECS = 300.0                     # a fix stamped further ahead than this 
 MAX_ACCURACY_M = 100_000.0              # 100 km: past this a "fix" says nothing about where the phone is
 MAX_SPEED_MPS = 350.0                   # faster than an airliner is garbage
 MAX_PLACE_CHARS = 120
+MAX_TRACK_POINTS = 200                  # one POST /api/link/track: about 25 kB of JSON, well inside the 64 kB body
 COORD_DECIMALS = 5                      # about a meter: what the tool gives the model
 NO_FIX = "no location from the phone yet"
 OFF_REASON = "Phone location is off on this Mac (EVE_PHONE_LOCATION=0)."
@@ -177,6 +183,29 @@ def parse(body: Any, now: Optional[datetime] = None) -> Fix:
         raise BadFix("at is in the future")
     assert lat is not None and lon is not None and accuracy is not None
     return Fix(lat=lat, lon=lon, accuracy_m=accuracy, at=at, place=_place(body.get("place")), speed_mps=speed)
+
+
+def parse_track(body: Any, now: Optional[datetime] = None) -> list[Fix]:
+    """A track's body (``{"points": [...], "place"}``) as its fixes, oldest first, the newest carrying ``place``; or
+    BadFix with the reason. Each point follows ``parse``'s rules; a point has no place of its own (one is ignored)."""
+    if not isinstance(body, dict):
+        raise BadFix("the body must be a JSON object")
+    points = body.get("points")
+    if not isinstance(points, list) or not 1 <= len(points) <= MAX_TRACK_POINTS:
+        raise BadFix(f"points must be a list of 1 to {MAX_TRACK_POINTS} fixes")
+    place = _place(body.get("place"))
+    now = now if now is not None else datetime.now(timezone.utc)
+    fixes: list[Fix] = []
+    for i, point in enumerate(points):
+        if not isinstance(point, dict):
+            raise BadFix(f"points[{i}] must be a JSON object")
+        try:
+            fixes.append(parse({k: v for k, v in point.items() if k != "place"}, now=now))
+        except BadFix as e:
+            raise BadFix(f"points[{i}]: {e}") from None
+    fixes.sort(key=lambda f: f.at)
+    fixes[-1] = dataclasses.replace(fixes[-1], place=place)
+    return fixes
 
 
 def load(path: Optional[Path] = None) -> Optional[Fix]:

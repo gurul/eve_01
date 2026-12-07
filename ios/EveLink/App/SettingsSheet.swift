@@ -10,6 +10,7 @@ struct SettingsSheet: View {
     @ObservedObject var work: WorkModel
     @Binding var talkError: String?
     @ObservedObject private var location = LocationSharer.shared
+    @AppStorage(CallWindow.key) private var callWindow = CallWindow.standard
     @State private var pasted = ""
     @State private var pasteFailed = false
     @State private var copied = false
@@ -38,10 +39,13 @@ struct SettingsSheet: View {
                     if relay.phase != .ended {
                         Button("End call", role: .destructive) { relay.endPhoneCall() }
                     }
+                    Picker("Keep the call open", selection: $callWindow) {
+                        ForEach(CallWindow.choices, id: \.self) { Text(CallWindow.title($0)).tag($0) }
+                    }
                 } header: {
                     Text("Talk on this phone")
                 } footer: {
-                    Text("The Action Button can't see a release: assign Talk to eve to it, hold it, talk, and eve sends when you pause, or press again to send.")
+                    Text("The Action Button can't see a release: assign Talk to eve to it, hold it, talk, and eve sends when you pause, or press again to send. After eve answers, the call stays open this long: eve stays in the Dynamic Island and the next press starts at once. The microphone stays on for that time, and other apps' sound stays paused.")
                 }
                 Section("eve") {
                     row("Paired with", relay.pairing?.base.host ?? "not paired")

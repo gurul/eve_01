@@ -262,6 +262,7 @@ CLI, the intent eval) reads that registry, so an app switched off is gone everyw
 | TV remote (Fire TV) | `bridge/src/eve_bridge/firetv.py` | `EVE_FIRETV` | on once `eve-bridge firetv pair` has run | [Fire TV](docs/firetv.md) |
 | Camera (OBSBOT webcam) | `bridge/src/eve_bridge/obsbot_panel.py` | `EVE_OBSBOT` | on while an OBSBOT camera is plugged in | [OBSBOT](docs/obsbot.md) |
 | Pika (a robot car) | `bridge/src/eve_bridge/pika.py` | `EVE_PIKA` | off; `EVE_PIKA=1` and `~/.config/eve-bridge/pika.json` | [Pika](docs/pika.md) |
+| Movement (the day's path on a map; a phone sheet, no model tools) | `bridge/src/eve_bridge/movement.py` | `EVE_MOVEMENT` | on while `EVE_PHONE_LOCATION` and `EVE_PLACES` are on | [Movement](docs/movement.md) |
 
 A switch set to `0` turns an app off (`EVE_PIKA` is off unless it is `1`).
 `bridge/.venv/bin/eve-bridge app list` shows each app, its switch and whether it is on.

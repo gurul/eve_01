@@ -543,6 +543,7 @@ private struct ControlRow: View {
         case .notes: "Your second brain"
         case .pika: "Drive the car"
         case .obsbot: "OBSBOT webcam"
+        case .movement: "Where you moved"
         }
     }
 }

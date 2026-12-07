@@ -371,3 +371,37 @@ enum PhoneTurnError: Error, Equatable, CustomStringConvertible {
         }
     }
 }
+
+// ---- how long a call stays open (owner, 2026-12-06: the island "only shows up for a little") ------------------------
+
+/// How long a call waits for the next press after eve has answered. The Live Activity is up exactly as long as the
+/// call, and a press on an open call starts at once, with no microphone start to wait for. The price: the microphone
+/// stays open for the window (iOS shows its orange dot), and other apps' sound stays paused. While the call rests the
+/// Mac reads nothing typed out on it: only work a press on this call began is spoken (bridge telegram._call_reader).
+enum CallWindow {
+    static let key = "call.window"
+    /// The choices Settings offers, in seconds.
+    static let choices: [TimeInterval] = [45, 180, 600]
+    static let standard: TimeInterval = 180
+    /// A turn eve never answers, a notes write-up that never comes, and voice mode in the background wait this long.
+    static let unanswered: TimeInterval = 45
+
+    /// The stored choice as one of `choices`: nothing stored, or a value that is not a choice, is the standard one.
+    static func window(stored: Double?) -> TimeInterval {
+        guard let stored, choices.contains(stored) else { return standard }
+        return stored
+    }
+
+    static func chosen(_ defaults: UserDefaults = .standard) -> TimeInterval {
+        window(stored: defaults.object(forKey: key) as? Double)
+    }
+
+    /// How long the quiet timer waits. `resting`: eve has answered and no turn is open. Voice mode keeps its own 45 s.
+    static func hangUpAfter(resting: Bool, handsFree: Bool, window: TimeInterval) -> TimeInterval {
+        resting && !handsFree ? max(window, unanswered) : unanswered
+    }
+
+    static func title(_ seconds: TimeInterval) -> String {
+        seconds < 60 ? "\(Int(seconds)) seconds" : seconds < 120 ? "1 minute" : "\(Int(seconds / 60)) minutes"
+    }
+}
