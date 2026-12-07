@@ -399,6 +399,9 @@ final class Relay: ObservableObject {
     // ---- the phone's own turns (docs/action-button.md) -------------------------------------------------------
 
     /// True when a press now would start a phone turn (not send one, not refuse): the Live Activity must come first.
+    /// The microphone runs: a press now needs no start.
+    var micLive: Bool { phoneLive }
+
     var pressWouldStart: Bool {
         let action = PressAction.decide(paired: pairing != nil, takingNotes: notes.active, phoneTalking: phoneTalking,
                                         eveSpeaking: eveSpeaking && replyToPhone)
@@ -530,8 +533,10 @@ final class Relay: ObservableObject {
         case .none: throw PhoneTurnError.micUnasked
         }
         // The Live Activity first: an AudioRecordingIntent's recording stops without one.
+        // A cold start shows Connecting while the microphone starts (0.2 to 0.4 s), then Listening with its timer
+        // from the moment the microphone is on. A press on an open call is Listening at once.
         let before = phase
-        phase = .listening
+        phase = phoneLive ? .listening : .connecting
         if !phoneLive {
             beforeMic?()
             do {
@@ -543,6 +548,7 @@ final class Relay: ObservableObject {
             }
             diag("mic: on")
             phoneLive = true
+            phase = .listening
         }
         keepAwake()
         hangUpTimer?.invalidate()

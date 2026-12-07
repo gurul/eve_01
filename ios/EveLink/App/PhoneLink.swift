@@ -78,6 +78,9 @@ final class TalkActivity {
     private var lastPhase: CallPhase = .ended
     private var since = Date.now
     private var lastHeard = ""
+    private var sleepTimer: Timer?
+    private var sleepAt = Date.distantFuture
+    private var dismissing = false
 
     /// What eve heard, shown under the state in the expanded island and on the Lock Screen.
     func heard(_ text: String) {
@@ -88,8 +91,10 @@ final class TalkActivity {
 
     /// Start the panel now if it is not up (listening). True when it is up. Tries even when
     /// `areActivitiesEnabled` says no: launched in the background it said no while the panel could start (logged).
-    func ensureUp(_ phase: CallPhase = .listening, since given: Date? = nil) -> Bool {
+    func ensureUp(_ wanted: CallPhase? = nil, since given: Date? = nil) -> Bool {
         if Self.isLive(current) { return true }
+        // a press with the microphone off: the island says Connecting first (Relay.phoneBegan says Listening after)
+        let phase = wanted ?? (PhoneLink.relay.micLive ? .listening : .connecting)
         show(phase, since: given)
         return Self.isLive(current)
     }
@@ -97,17 +102,37 @@ final class TalkActivity {
     /// `since`: when the phase began, when it did not begin now (notes on the phone count from when eve started
     /// them). Called again with the same phase, it brings the panel back if it was swiped away: notes keep the
     /// microphone open, and an AudioRecordingIntent's recording must keep its Live Activity up.
-    func show(_ phase: CallPhase, since given: Date? = nil) {
+    func show(_ asked: CallPhase, since given: Date? = nil) {
+        var phase = asked
+        if phase != .ready {
+            sleepTimer?.invalidate()
+            sleepTimer = nil
+        }
+        // The call ended: the island rests, and sleeps after IslandRule.sleepAfter with no press.
+        if phase == .ended, !dismissing, Self.isLive(current),
+           IslandRule.rests(appKeepsRunning: LocationSharer.shared.tracking) {
+            phase = .ready
+            sleepAt = Date().addingTimeInterval(IslandRule.sleepAfter)
+            let t = Timer(timeInterval: IslandRule.sleepAfter, repeats: false) { _ in
+                MainActor.assumeIsolated {
+                    diag("live activity: asleep after \(Int(IslandRule.sleepAfter / 60)) quiet minutes")
+                    TalkActivity.shared.dismiss()
+                }
+            }
+            RunLoop.main.add(t, forMode: .common)
+            sleepTimer = t
+            diag("live activity: resting")
+        }
         if phase != lastPhase {
             since = given ?? .now
-            if phase == .listening || phase == .notes { lastHeard = "" }   // a new turn: last turn's words go
+            if phase == .listening || phase == .notes || phase == .ready { lastHeard = "" }   // a new turn: last turn's words go
         } else if let given {
             since = given
         }
         lastPhase = phase
         let state = TalkActivityAttributes.ContentState(phase: phase, since: since, heard: lastHeard,
                                                         who: PhoneLink.relay.voice == "eve" ? nil : PhoneLink.relay.voice)
-        let content = ActivityContent(state: state, staleDate: nil)
+        let content = ActivityContent(state: state, staleDate: phase == .ready ? sleepAt : nil)
         if phase != .ended, !Self.isLive(current) {
             // None yet, or the owner swiped it away. Requested synchronously: an AudioRecordingIntent needs the Live
             // Activity up before it records. Any other Eve Link activity is a stray: end it, so one panel shows.
@@ -139,6 +164,18 @@ final class TalkActivity {
                 await activity.update(content)
             }
         }
+    }
+
+    /// Take the island away now: the End button, or the sleep after the rest.
+    func dismiss() {
+        dismissing = true
+        show(.ended)
+        dismissing = false
+    }
+
+    /// The app came forward: a rest whose time passed while iOS held the app ends now.
+    func wake() {
+        if lastPhase == .ready, Date() >= sleepAt { dismiss() }
     }
 
     /// End every Eve Link activity but the current one. The ids are taken now, so an activity requested after this

@@ -32,8 +32,10 @@ enum TrackRule {
     static let heartbeat: TimeInterval = 60
     /// A fix older than this when it arrives is Core Location's cached one, not where the phone is now.
     static let maxAge: TimeInterval = 60
-    /// A session ends by itself after this long, so a forgotten one does not run the battery down.
-    static let maxSession: TimeInterval = 4 * 3600
+    /// Tracking is always on, so the battery is saved another way: with no move for this long the phone rests
+    /// (coarse fixes, no GPS), and a fix this far from the last point starts GPS again.
+    static let stillAfter: TimeInterval = 180
+    static let wakeMove = 40.0
     /// One send carries at most this many points (the Mac's limit).
     static let batch = 200
     /// A send goes out when this many points wait, or when the oldest has waited this long.
@@ -48,11 +50,24 @@ enum TrackRule {
         if gap >= heartbeat { return true }
         // A move counts when it is longer than the step and longer than half the fix's own doubt: a still phone's
         // fixes wander by a few metres, and that is not a walk.
+        return moved(fix, last: last)
+    }
+
+    /// `fix` is a move from `last`, not a still phone's wander and not a standing-still point.
+    static func moved(_ fix: LocationFix, last: LocationFix?) -> Bool {
+        guard let last else { return true }
         return fix.distance(to: last) >= max(minMove, fix.accuracyM / 2)
     }
 
-    /// The session started at `started` has run its time.
-    static func expired(started: Date, now: Date) -> Bool { now.timeIntervalSince(started) >= maxSession }
+    /// The phone did not move since `lastMove`: GPS may rest.
+    static func still(lastMove: Date, now: Date) -> Bool { now.timeIntervalSince(lastMove) >= stillAfter }
+
+    /// A coarse fix that says the resting phone left where it was: farther than the wake distance and than its own
+    /// doubt. With no last point, any fix wakes GPS.
+    static func woke(_ fix: LocationFix, last: LocationFix?) -> Bool {
+        guard let last else { return true }
+        return fix.distance(to: last) > max(wakeMove, fix.accuracyM)
+    }
 
     /// Whether to send now: enough points wait, or the first of them has waited long enough.
     static func shouldFlush(waiting: Int, oldestWaitingSince: Date?, now: Date) -> Bool {

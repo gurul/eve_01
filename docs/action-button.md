@@ -516,15 +516,29 @@ record.
 
 | State | Compact island (right side) | Expanded island and Lock Screen |
 |---|---|---|
+| Connecting | radio waves, moving | "Connecting…", "Opening the microphone", a round **mic** and **×** |
 | Listening | a running timer | "Listening…", "Pause or press to send", a round **↑** (send) and **×** |
 | Thinking | a pulsing "…" | what eve heard, a round **mic** and **×** |
 | Speaking | an animated waveform | what eve heard, a round **■** (cut in) and **×** |
 | Taking notes | a red dot and a running timer | "Taking notes", "Press to stop", a round **■** and **×** |
+| Resting | a quiet waveform, dim eyes | "eve", "Hold to talk", a round **mic** and **×** |
+
+A press with the microphone off shows **Connecting** at once, in the same step that asks iOS for the Live
+Activity. **Listening** follows when the microphone is on (0.2 to 0.4 s later), and its timer counts from then.
+A press on an open call is **Listening** at once. Owner, 2026-12-07: "as soon as I click it, it should show that
+the island is connected, and then it's loading." Until then the first state was Listening with a timer, and on
+the phone the island looked empty until the release.
 
 The round white button is a press (`TalkIntent`); its symbol is what a press does now.
 **×** hangs up the call (`EndCallIntent`).
 
-The Live Activity is up exactly as long as the call. It leaves when the call ends: after the time
+After the call ends the island **rests**: the microphone is off, and a press starts a turn. It sleeps after 15
+minutes with no press (`IslandRule.sleepAfter`), and **×** takes it away at once. Only a running app can end a
+Live Activity, so the island rests only while movement tracking keeps Eve Link running. Without tracking, the
+island leaves with the call, as before. If iOS ends the app during a rest, the island stays until iOS removes
+it or Eve Link next opens.
+
+Without a rest, the Live Activity is up exactly as long as the call. It leaves when the call ends: after the time
 **Keep the call open** gives (3 minutes unless you change it), or when you press **×**. Until 2026-12-07 the call
 ended after 45 quiet seconds, so the island showed only briefly. iOS hides an app's own Live Activity from the
 island while that app is on screen. An app that iOS has suspended cannot end its Live Activity later, so the
