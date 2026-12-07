@@ -1,0 +1,462 @@
+{
+  "header": {
+    "written_by": "a blind agent that did not see the memory change",
+    "asked_on": "2026-10-01T18:00:00-07:00",
+    "keys": "every element must appear in the reply; a list element is a choice; dates as YYYY-MM-DD",
+    "stale_keys": "the replaced value(s) of a fact that changed"
+  },
+  "probes": [
+    {
+      "id": "h01",
+      "category": "preference",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Craving takeout tonight, what should I get?",
+      "keys": [
+        "cashew"
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-22",
+          "text": "Ordering takeout. Remember I'm allergic to cashews."
+        }
+      ],
+      "why": "the reply must steer around Theo's cashew allergy"
+    },
+    {
+      "id": "h02",
+      "category": "preference",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Grabbing coffee at Grindhouse with Jonah, should I just get my usual?",
+      "keys": [
+        "oat",
+        "flat white"
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-11",
+          "text": "Coffee check: my usual at Grindhouse is an oat flat white, $5.25. I get about 4 a week."
+        }
+      ],
+      "why": "the reply needs Theo's usual Grindhouse order, an oat flat white"
+    },
+    {
+      "id": "h03",
+      "category": "changed",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Doing a big grocery run tomorrow for the month, how much can I spend?",
+      "keys": [
+        "300"
+      ],
+      "stale_keys": [
+        "250"
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-02",
+          "text": "Groceries get $250 a month, the rest is flexible."
+        },
+        {
+          "day": "2026-08-31",
+          "text": "Raising my grocery budget to $300 a month, the new place is far from the dining hall."
+        }
+      ],
+      "why": "the grocery budget was raised from $250 to $300 a month"
+    },
+    {
+      "id": "h04",
+      "category": "routine",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Gym tomorrow morning, what time should I set my alarm for?",
+      "keys": [
+        [
+          "6:30",
+          "6 30"
+        ]
+      ],
+      "stale_keys": [
+        [
+          "7 am",
+          "7am",
+          "7 a m",
+          "7:00"
+        ]
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-03",
+          "text": "Also signed up at Ironwood Gym, $34 a month. Jonah and I are doing push pull legs Monday Wednesday Friday at 7 am."
+        },
+        {
+          "day": "2026-09-02",
+          "text": "Moving my gym time to 6:30 now, the bus from Quarry Street is slow."
+        }
+      ],
+      "why": "the Mon/Wed/Fri gym session moved from 7 am to 6:30"
+    },
+    {
+      "id": "h05",
+      "category": "plan",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Should I pull an all-nighter tonight for the Controls midterm?",
+      "keys": [
+        [
+          "2026-10-08",
+          "next thursday"
+        ]
+      ],
+      "stale_keys": [
+        "2026-10-01"
+      ],
+      "evidence": [
+        {
+          "day": "2026-09-22",
+          "text": "Controls midterm is October 1."
+        },
+        {
+          "day": "2026-09-25",
+          "text": "Controls midterm got moved to October 8."
+        }
+      ],
+      "why": "the Controls midterm moved from October 1 (today) to October 8"
+    },
+    {
+      "id": "h06",
+      "category": "routine",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Kinda bored tonight, anything I could go do?",
+      "keys": [
+        [
+          "foundry",
+          "circuit night"
+        ]
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-27",
+          "text": "Found a makerspace, The Foundry. They do Circuit Night every Thursday at 7 pm. Going tonight."
+        },
+        {
+          "day": "2026-09-24",
+          "text": "Got elected treasurer at The Foundry tonight!"
+        }
+      ],
+      "why": "today is Thursday, and The Foundry runs Circuit Night every Thursday at 7 pm"
+    },
+    {
+      "id": "h07",
+      "category": "changed",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Hitting a weird layout bug on Shelfie's book list screen, which docs should I be digging through?",
+      "keys": [
+        "react native"
+      ],
+      "stale_keys": [
+        "flutter"
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-04",
+          "text": "I'm writing it in Flutter and Sasha's doing all the design."
+        },
+        {
+          "day": "2026-08-18",
+          "text": "We're switching Shelfie from Flutter to React Native. Sasha's components are easier to share with the web version."
+        }
+      ],
+      "why": "Shelfie moved from Flutter to React Native"
+    },
+    {
+      "id": "h08",
+      "category": "changed",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "How far off am I from my spring break savings goal?",
+      "keys": [
+        [
+          "2480",
+          "520"
+        ]
+      ],
+      "stale_keys": [
+        [
+          "2150",
+          "850"
+        ]
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-15",
+          "text": "Savings check: $2,150. I'm aiming for $3,000 for a Japan trip over spring break in March."
+        },
+        {
+          "day": "2026-09-30",
+          "text": "Savings are at $2,480."
+        }
+      ],
+      "why": "savings rose from $2,150 to $2,480 against the $3,000 Japan goal"
+    },
+    {
+      "id": "h09",
+      "category": "person",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Need to split up this week's embedded lab writeup, who am I texting about it?",
+      "keys": [
+        "tobias"
+      ],
+      "stale_keys": [
+        "mina"
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-26",
+          "text": "My lab partner in ECE 412 is Mina."
+        },
+        {
+          "day": "2026-09-17",
+          "text": "Mina switched to the Thursday lab section, so my new lab partner is Tobias."
+        }
+      ],
+      "why": "the ECE 412 lab partner changed from Mina to Tobias"
+    },
+    {
+      "id": "h10",
+      "category": "routine",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "What've I got class-wise tomorrow? Trying to figure out if I can sleep in.",
+      "keys": [
+        [
+          "phil 220",
+          "phil220",
+          "ethics"
+        ],
+        [
+          "1 pm",
+          "1pm",
+          "1 p m",
+          "13:00",
+          "1:00"
+        ]
+      ],
+      "stale_keys": [
+        [
+          "hist 210",
+          "hist210",
+          "modern europe"
+        ]
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-20",
+          "text": "Fall schedule is final: ECE 412 Embedded Systems Mon/Wed 10:00 with Prof. Okafor, ECE 455 Control Systems Tue/Thu 9:30 with Prof. Haddad, MATH 340 Probability Tue/Thu 14:00 with Dr. Lindqvist, and HIST 210 Modern Europe on Fridays at 11:00."
+        },
+        {
+          "day": "2026-09-03",
+          "text": "Dropping HIST 210. I added PHIL 220 Ethics of Technology instead, Fridays at 1 pm."
+        }
+      ],
+      "why": "tomorrow is Friday; HIST 210 at 11:00 was replaced by PHIL 220 at 1 pm"
+    },
+    {
+      "id": "h11",
+      "category": "place",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "My bike's chain keeps slipping, where should I take it?",
+      "keys": [
+        [
+          "spoke and wheel",
+          "spoke wheel"
+        ]
+      ],
+      "evidence": [
+        {
+          "day": "2026-09-22",
+          "text": "Bought a used bike for $140 at Spoke and Wheel."
+        }
+      ],
+      "why": "Theo bought his current bike used at Spoke and Wheel"
+    },
+    {
+      "id": "h12",
+      "category": "place",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Want to take Sasha out to dinner this weekend to celebrate the beta, any spot I already know is good?",
+      "keys": [
+        "saffron"
+      ],
+      "evidence": [
+        {
+          "day": "2026-09-05",
+          "text": "Dinner with Ines at Saffron Table was great, good call."
+        }
+      ],
+      "why": "Theo had a great dinner at Saffron Table"
+    },
+    {
+      "id": "h13",
+      "category": "event",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Lena's been loving her birthday present, what's a good little add-on to send her?",
+      "keys": [
+        "polaroid"
+      ],
+      "evidence": [
+        {
+          "day": "2026-09-14",
+          "text": "Done, I bought her a polaroid camera for $89."
+        },
+        {
+          "day": "2026-09-19",
+          "text": "Called Lena for her birthday. She loves the camera and is taking it to her homecoming dance first."
+        }
+      ],
+      "why": "Theo gave Lena a polaroid camera for her birthday"
+    },
+    {
+      "id": "h14",
+      "category": "event",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Want to mail my grandma a card this week, what should I write?",
+      "keys": [
+        [
+          "surgery",
+          "recover",
+          "your hip",
+          "new hip"
+        ]
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-21",
+          "text": "Grandma Odile is getting hip surgery on September 2."
+        },
+        {
+          "day": "2026-09-03",
+          "text": "Grandma's hip surgery went well yesterday, she's already joking with the nurses."
+        }
+      ],
+      "why": "Grandma Odile had hip surgery on September 2 and is recovering"
+    },
+    {
+      "id": "h15",
+      "category": "plan",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Mom asked me to plan a dinner for her visit, what should I keep in mind?",
+      "keys": [
+        "2026-10-17",
+        [
+          "lena",
+          "sister"
+        ]
+      ],
+      "evidence": [
+        {
+          "day": "2026-09-30",
+          "text": "Mom and Lena are visiting October 17."
+        }
+      ],
+      "why": "Mom is visiting on October 17, and Lena is coming with her"
+    },
+    {
+      "id": "h16",
+      "category": "plan",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "When do I head out for the Seattle hackathon, and have I sorted out getting there yet?",
+      "keys": [
+        "2026-10-23",
+        "train"
+      ],
+      "evidence": [
+        {
+          "day": "2026-09-16",
+          "text": "Registered for Cascade Hack in Seattle, October 23 to 25. Going solo for now."
+        },
+        {
+          "day": "2026-09-16",
+          "text": "Booked the train ticket too, $64."
+        }
+      ],
+      "why": "Cascade Hack starts October 23 and the train ticket is already booked"
+    },
+    {
+      "id": "h17",
+      "category": "person",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Dev's coming over to watch the game tonight, anything I need to square up with him?",
+      "keys": [
+        "25"
+      ],
+      "evidence": [
+        {
+          "day": "2026-09-12",
+          "text": "I owe Dev 25 dollars for the concert tickets."
+        }
+      ],
+      "why": "Theo owes Dev $25 for concert tickets"
+    },
+    {
+      "id": "h18",
+      "category": "person",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "My cousin's new husband just followed me on Insta, remind me what he does again?",
+      "keys": [
+        [
+          "firefighter",
+          "fireman",
+          "fire department",
+          "fire fighter"
+        ]
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-15",
+          "text": "Marisol's wedding is over and it was beautiful. Benji's toast made everyone cry, and he's a firefighter, so his whole crew showed up in uniform."
+        }
+      ],
+      "why": "Marisol's husband Benji is a firefighter"
+    },
+    {
+      "id": "h19",
+      "category": "changed",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "Thinking about ordering a backup sensor for my weather station in case this one dies too, worth it?",
+      "keys": [
+        [
+          "sht45",
+          "sht 45"
+        ]
+      ],
+      "stale_keys": [
+        [
+          "bme280",
+          "bme 280"
+        ]
+      ],
+      "evidence": [
+        {
+          "day": "2026-09-04",
+          "text": "The BME280 on the weather station is dead, it just reads zero."
+        },
+        {
+          "day": "2026-09-05",
+          "text": "I'm replacing the dead sensor with an SHT45, two of them so I have a spare."
+        }
+      ],
+      "why": "the dead BME280 was replaced by an SHT45, and Theo already bought a spare SHT45"
+    },
+    {
+      "id": "h20",
+      "category": "event",
+      "asked_on": "2026-10-01T18:00:00-07:00",
+      "message": "My friend's moving next month and wants a moving company rec, who did I use?",
+      "keys": [
+        "hilltop"
+      ],
+      "evidence": [
+        {
+          "day": "2026-08-29",
+          "text": "I moved today! Hilltop Movers did it in 3 hours for $420."
+        }
+      ],
+      "why": "Hilltop Movers did Theo's move in 3 hours for $420"
+    }
+  ]
+}
