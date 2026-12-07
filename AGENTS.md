@@ -381,7 +381,8 @@ are on) and `share: on`. Then send one message from the phone.
   `google_rest.py`, `github_repos.py`, `composio_tools.py`. Sharing files:
   `share.py`. The phone: `link_chat.py`, `phone_call.py`, `stick_link.py`,
   `link_uploads.py`, `link_reactions.py`, `notify.py`. Memory: `memory.py`,
-  `transcripts.py`, `chat_log.py`, `mem0_memory.py`, `dream.py`. The iPhone app:
+  `transcripts.py`, `chat_log.py`, `mem0_memory.py`, `dream.py`, `memory_cues.py`
+  (`EVE_MEMORY_CUES`: the message's own memory lines in the chat turn's note). The iPhone app:
   `ios/EveLink/App` (SwiftUI), `Shared` (logic tested on the Mac), `Packages`
   (the native chat: `EveChat`, `EveMarkdown`, `EveCards`), `Web` (eve lite's chat page and the card catalog). eve lite:
   `profile.py` (the switch, what it turns off, the process firewall), `lite.py` (its

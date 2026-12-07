@@ -237,6 +237,74 @@ the holdout went from 94.4% to 95.7% with no category down more than one questio
 not name is set off). The search switches never rebuild the dream: hybrid adds one cached vector seed per data set,
 and each question's copy indexes its own transcripts against it.
 
+## Memory cues (`EVE_MEMORY_CUES`, off by default)
+
+Owner, 2026-12-07, pasted research on how ChatGPT, Gemini and Claude keep memory: a write path that distils facts
+after a turn, a profile in every prompt, and a read path that turns the incoming message itself into a memory query,
+so "Hey, I want to go to a restaurant" pulls the diet and the favourite places with no question about them. eve had
+the first two (the dream, the profile). Its read path was only `memory_search`, which the brain calls when it
+decides to: a fact that is not on the profile page reaches the reply only through that choice.
+
+`EVE_MEMORY_CUES=1` adds the read path, in code, with no model call (`memory_cues.py`, `Memory.cues`):
+
+1. **Terms.** The message's words, less the common ones ("owner", "asked", "said" among them), cut to short stems
+   ("allergic" meets "allergies", "drive" meets "driving"). A time word becomes the weekday it implies on the owner's
+   04:00 day: "tonight" is today's weekday, "tomorrow" the next, "weekend" Saturday and Sunday, so "every Thursday"
+   meets "tonight" on a Thursday. An implied weekday counts half a term; a weekday the message names counts whole.
+2. **Cue expansion.** A message about a topic also asks for what usually bears on it (`memory_cues.TOPICS`, plain
+   words, no names): food asks for allergies, diet and favourite places; getting around for driving, the licence, the
+   bike and the bus; trips for flights and hotels; money for the budget; school for exams and office hours.
+3. **Records.** A fact line scores by the terms it shares; every fact of a record whose id or aliases the message
+   names scores more (an entity query). A line needs one whole term to be a candidate. A long fact shows only its
+   sentences that hold a term. A fact the dream marked "(until …)" is history and is left out.
+4. **Journals.** The dream's day pages of the last 30 days (`records/days/`, their "What happened" and "Plans"
+   lines) score the same way: they keep what was done and said, where the records keep what is true now.
+   `memory_search` does not read them.
+5. **mem0.** One search with the message as written, waited for at most 0.6 s (`MEM0_WAIT_SECS`); a memory scoring
+   under 0.30 is dropped (`memory_search` keeps 0.25 for a search the brain asked for).
+6. **Score.** Relevance plus a quarter of recency plus a quarter of importance, after Generative Agents
+   (arXiv:2304.03442, section 4.1). Relevance is a term score over 3 (records, journals) or a meaning score over 0.5
+   (mem0), at most 1. Recency halves every 30 days from the day a line was said or changed. Importance is the store:
+   a record fact 1, a journal line or a mem0 memory 0.5.
+7. **The newer of two wins.** mem0 2.2.1 only adds (its extraction is additive: no update, no delete), so a price that
+   changed is in it twice. Of two lines about one thing (most of the shorter one's telling words and a third of the
+   longer one's shared; numbers, weekdays, months and words like "moved" do not count), the older goes, and so does
+   one older than a line the profile page holds. On one day, a record line outranks a repeat from a journal or mem0;
+   two record lines of one day both stay. A line the profile page already holds, and a line the owner hid, are left
+   out.
+8. At most 6 lines and 900 characters, under one paragraph saying they were found by code, that most may not
+   matter, to use one only where it changes the reply, not to list them back or raise a private matter, a code or a
+   number unasked, and that the newer date holds.
+
+The block rides the turn's developer note (`telegram._think`), after the history, so the cached prefix is untouched.
+It is computed on a thread while the rest of the turn is built; the turn waits at most 1 s for it and goes on
+without it. It is in the chat and the app chat (both are `telegram._think`), never in a rundown, and never in eve
+lite (`profile.is_lite()`; `EVE_MEMORY_CUES` is in `profile.LITE_CLASSIFIED`). The voice's own brains do not read it
+yet. The lines go to the chat model as the profile does; the log says `memory cues: N candidates (R records, J
+journal, M meanings) → L lines in T ms`, never a word.
+
+**Measured, 2026-12-07** (`bridge/tools/memory_cue_eval.py`): the memory eval's synthetic persona, 60 days dreamt
+by the real dream with mem0 on and the local EmbeddingGemma, each probe a message that needs a stored fact without
+asking for it, sent on 2026-10-01 at 18:00 to the chat model eve uses, code-scored. The bar was written before any
+result (`bridge/tests/fixtures/memory_cues/BAR.md`); the holdout's 20 probes were written by an agent that did not
+see the change, and ran once per arm.
+
+| Off → on | dev, 18 probes (2 runs, the mean) | holdout, 20 probes (1 run) |
+|---|---|---|
+| the fact in the model's first request | 66.7% → 88.9% | 55.0% → 90.0% |
+| the reply uses the fact | 80.6% → 86.1% | 85.0% → 90.0% |
+| the brain called `memory_search` | 69.4% → 47.2% | 85.0% → 70.0% |
+| an older value offered alone | 0 → 0 | 0 → 0 |
+| input tokens a turn, mean | 11,613 → 11,355 | 12,903 → 11,500 |
+| the cue block | mean 1,184 characters, largest 1,410, p95 34 ms | mean 1,167, largest 1,409, p95 29 ms |
+
+The read path does what the research says: the fact reaches the model with no tool call in 90% of the holdout's
+turns instead of 55%. The reply gains 5 points, one probe, against the bar's 20, because eve's chat brain already
+calls `memory_search` on most such messages and finds the fact there. Gate G1 failed, so the switch stays off. On
+the memory eval's dev split (78 direct questions, one run per arm) the cues did no harm: accuracy 91.0% → 97.4%,
+abstention precision 75.0% → 85.7%, recall 100% both, `memory_search` calls 62 → 32, input tokens a turn 10,962 →
+8,995. What it buys when on is fewer search rounds and fewer input tokens; turning it on is the owner's call.
+
 ## The nightly dream
 
 `dream.py`, started by the daemon when memory is on and `OPENROUTER_API_KEY` is set.
@@ -344,10 +412,10 @@ record file written before the switches loads unchanged.
   follows the pointers:** the transcript lines a forget matches give their times,
   and every record fact and mem0 memory whose `src` (or `src_before`) is one of
   them is forgotten too, even when it is worded differently. Forget follows a
-  pointer whenever one is stored, with the switch on or off. Not covered: mem0's
-  own update step keeps the first memory's metadata when it merges a later line
-  into it, so a forget of only that later line reaches the merged memory by its
-  words, not by a pointer.
+  pointer whenever one is stored, with the switch on or off. Not covered: mem0
+  (2.2.1) adds nothing for a later line that repeats a memory it already holds,
+  so that memory keeps the first line's metadata, and a forget of only the later
+  line reaches it by its words, not by a pointer.
 
 ## Forget
 
@@ -481,6 +549,7 @@ right.
 | `EVE_MEMORY_HYBRID` | `0` | `1`: `memory_search` ranks the words said by BM25 and embeddings over a local index (`memory/index/`); see [Search: three switches](#search-three-switches-off-by-default). |
 | `EVE_MEMORY_TIMEARGS` | `0` | `1`: `memory_search` takes `from` and `to` (a day, or words like "last week"), resolved in code on the 04:00 day. |
 | `EVE_MEMORY_RETRY` | `0` | `1`: an empty search is tried again wider by code, and the Telegram brain allows at most three memory reads a turn. |
+| `EVE_MEMORY_CUES` | `0` | `1`: the chat brain's turn note carries up to six memory lines the owner's message matches, found by code; see [Memory cues](#memory-cues-eve_memory_cues-off-by-default). Never in eve lite. |
 | `EVE_DEBRIEF_DIR` | `~/.config/eve-bridge/debrief` | Read only as the source of the one-time move. |
 | `OPENROUTER_API_KEY` | — | Needed by the dream, by mem0 and by the hybrid search's embeddings, all through OpenRouter ([one key: OpenRouter](../openrouter.md)). Without it the records are read but never dreamt, and there is no index. The embeddings are the same `text-embedding-3-small` at the same dimensions as before the move (512 for the search index, 1536 for mem0), so the stored vectors did not need rebuilding. |
 
@@ -595,8 +664,12 @@ so that day stays out of the index until a `reindex`. The same holds for `forget
 from the terminal: with the daemon running, the index cannot be opened and its
 count is 0, so forget from a chat (the daemon's own index) or stop the daemon
 first. `reindex` clears `mem0/ingested_convs` (`mem0/gemma/ingested_convs` with
-`EVE_MEM0_EMBEDDER=gemma`) and feeds every transcript day again;
-mem0's own update step and `tidy` absorb what was already there.
+`EVE_MEM0_EMBEDDER=gemma`) and feeds every transcript day again. mem0 2.2.1 only
+adds (checked 2026-12-07: its extraction is additive, with no update or delete
+step); it skips what it judges a repeat of a memory it holds and drops an exact
+repeat by hash, and `tidy` drops exact duplicates, so a reworded repeat can stay.
+The same holds for a fact that changed: the newer memory is added beside the older
+one, and the records, not mem0, say which is true now.
 
 ## Privacy
 

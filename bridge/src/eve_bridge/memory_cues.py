@@ -6,9 +6,10 @@ the turn's note, so a message that names no stored fact can still meet it (``EVE
 eve's read path was a tool: the profile and today's talk ride every turn, and the records, the mem0 index and the
 words said are searched only when the brain calls ``memory_search`` (memory.py). The research the owner pasted on
 2026-12-07 says an assistant's read path also starts from the message itself: "Hey, I want to go to a restaurant"
-pulls the diet, the favourite places and where the owner is, with no question about them. Measured on cue probes
-(``tools/memory_cue_eval.py``, docs/stackchan/memory.md "Memory cues"): such a message rarely makes the brain search,
-so a fact that is in the records but not on the profile page did not reach the reply.
+pulls the diet, the favourite places and where the owner is, with no question about them. In eve a fact that is not
+on the profile page reached the reply only when the brain chose to search. Measured (``tools/memory_cue_eval.py``,
+docs/stackchan/memory.md "Memory cues"): on the blind holdout the brain already searched on 85% of such messages, so
+the cues lifted the reply by 5 points, under the bar (tests/fixtures/memory_cues/BAR.md); the switch stays off.
 
 ### What it does, all in code, no model call
 

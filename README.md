@@ -119,7 +119,10 @@ listening without a connected board needs `EVE_MIC_ALWAYS=1`. The
 - **Remembers what you said (opt-in).** With `EVE_MEMORY=1`, every word of a
   voice or Telegram conversation is kept on the Mac the moment it is said, both
   channels see each other, and a nightly dream turns each day into editable records
-  and a profile. Both brains can `memory_search` it; “remember that” stars a fact;
+  and a profile. Both brains can `memory_search` it; with `EVE_MEMORY_CUES=1` (off
+  by default) the chat brain is also handed the few memory lines each message's words
+  match, found by code ([memory cues](docs/stackchan/memory.md#memory-cues-eve_memory_cues-off-by-default));
+  “remember that” stars a fact;
   “forget that” previews the counts, then removes matches from the conversation
   memory stores on a yes. See [memory](docs/stackchan/memory.md). Memory on or
   off, the Telegram chat keeps a small log of its last messages and of what it
@@ -654,7 +657,7 @@ Every message is shaped for the phone by `telegram_format.py`.
 | Buttons | Yes/no prompts (Claude permissions, app actions, Codex approvals), Claude's question options and the pickers are inline buttons. A tap does what typing would; typing still works. |
 | `codex on` / `codex <folder>` | Starts a new Codex chat in a saved folder, with approvals relayed to Telegram. Each turn shows one progress message with a Stop button. `stop` interrupts, `codex off` returns to eve, `eve:` addresses eve directly. |
 | `new claude` | Opens a coding session in Warp from a few short texts. |
-| Memory (`EVE_MEMORY=1`) | One memory for both channels ([memory.md](docs/stackchan/memory.md)): every line kept in a local per-day transcript, records and a profile rewritten by a nightly dream, and a self-hosted mem0 index (`EVE_MEM0=0` turns just that off). Tools: `memory_search`, `memory_read`, `forget_preview`, `forget_apply`. |
+| Memory (`EVE_MEMORY=1`) | One memory for both channels ([memory.md](docs/stackchan/memory.md)): every line kept in a local per-day transcript, records and a profile rewritten by a nightly dream, and a self-hosted mem0 index (`EVE_MEM0=0` turns just that off). Tools: `memory_search`, `memory_read`, `forget_preview`, `forget_apply`. `EVE_MEMORY_CUES=1` (off by default) puts the memory lines a message matches into the chat turn's note ([memory cues](docs/stackchan/memory.md#memory-cues-eve_memory_cues-off-by-default)). |
 | Your apps (`EVE_APPS=1`) | Gmail (reads; sends after your yes to each email, shown whole), Google Calendar (writable: events, invites, free time), Google Drive, Google Contacts (read only), GitHub, Google Maps and Wispr Flow's recorded meetings (read only: notes, action items, transcripts; `eve-bridge apps login wispr`), directly: Google's own APIs and GitHub's, Maps' and Wispr's MCP servers, no broker. Known routine private edits run; sending, deleting, publishing and permission changes ask first. Unknown writes still ask. Apps load per turn as the message names them. Set up with `eve-bridge apps login google`; see [connected accounts](docs/apps.md). |
 | Composio (`EVE_COMPOSIO=1`) | Slack, Notion, Linear and the long tail by API (`composio_tools.py`), each change asked first. |
 | Camera (`EVE_OBSBOT`, on by default) | The OBSBOT webcam: the chat's and the voice's `camera_status` and `camera_control`, Eve Link's Camera screen and `eve-bridge obsbot`. Moves go over USB; OBSBOT's own features through OBSBOT Center while it runs. On while an OBSBOT camera is plugged in (or OBSBOT Center is installed); `EVE_OBSBOT=0` turns it off. See [OBSBOT](docs/obsbot.md). |

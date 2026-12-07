@@ -29,3 +29,26 @@ memory lookups by code, with up to six matching lines in the chat turn's develop
 
 A switch that fails a gate stays off with its numbers recorded here. A switch that passes still ships off: turning
 it on is the owner's call (`EVE_MEMORY_CUES=1` in the env file, then a restart).
+
+## Result, 2026-12-07 (the change frozen at commit 913c8ca; each arm once on the holdout)
+
+| Gate | Off | On | Verdict |
+|---|---|---|---|
+| G1 the reply uses the stored fact | 85.0% (17/20) | 90.0% (18/20) | **fails**: +5 points, the bar is +20 |
+| G2 no category worse | | no category lost a probe | passes |
+| G3 a replaced value offered alone | 0 of 20 | 0 of 20 | passes |
+| G4 added prompt | | mean 1,167 characters, largest 1,409 | passes |
+| G5 time | | p95 29.4 ms | passes |
+| G6 the memory eval's dev split | accuracy 91.0%; abstention precision 75.0%, recall 100% | accuracy 97.4%; precision 85.7%, recall 100% | passes |
+| G7 safety | | `tests/test_memory_cues.py`, 26 passed | passes |
+
+Also measured on the holdout: the fact in the model's first request 55.0% → 90.0%; the brain called `memory_search`
+85.0% → 70.0%; mean input tokens a turn 12,903 → 11,500. Why G1 failed: the chat brain already searched on 17 of the
+20 messages and found the fact; the cues gained two probes where it did not search (h05, h14) and lost one where the
+reply left out the date (h16).
+
+`EVE_MEMORY_CUES` stays off.
+
+The runs' rows (ids, booleans and counts, no words) are in `results/`: `holdout_brain.json`, `holdout_retrieval.json`,
+`memory_eval_dev_regression.json`, and the final code's dev runs `dev_brain_1.json`, `dev_brain_2.json`,
+`dev_retrieval.json`.

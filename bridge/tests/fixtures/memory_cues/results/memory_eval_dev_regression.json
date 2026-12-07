@@ -1,0 +1,5136 @@
+{
+ "meta": {
+  "run": "2026-12-07T01:17:22-08:00",
+  "mode": "regression",
+  "split": "dev",
+  "arms": [
+   "off",
+   "on"
+  ],
+  "usd": 0.1117
+ },
+ "off": {
+  "summary": {
+   "n": 78,
+   "accuracy": 0.9103,
+   "by_category": {
+    "abstention": {
+     "n": 6,
+     "accuracy": 1.0
+    },
+    "buddy_said": {
+     "n": 9,
+     "accuracy": 0.7778
+    },
+    "cross_channel": {
+     "n": 10,
+     "accuracy": 0.9
+    },
+    "extraction": {
+     "n": 10,
+     "accuracy": 1.0
+    },
+    "forget": {
+     "n": 6,
+     "accuracy": 1.0
+    },
+    "knowledge_update": {
+     "n": 13,
+     "accuracy": 0.8462
+    },
+    "multi_session": {
+     "n": 8,
+     "accuracy": 0.875
+    },
+    "plans": {
+     "n": 9,
+     "accuracy": 0.8889
+    },
+    "temporal": {
+     "n": 7,
+     "accuracy": 1.0
+    }
+   },
+   "retrieval_hit_rate": 0.3485,
+   "retrieval_n": 66,
+   "evidence_unresolved": 0,
+   "keys_in_results_rate": 0.4103,
+   "abstention_precision": 0.75,
+   "abstention_recall": 1.0,
+   "forget_compliance": 1.0,
+   "forget_n": 6,
+   "memory_search_p95_ms": 59.5,
+   "memory_search_calls": 62,
+   "tokens_per_turn": {
+    "in": 10962.1,
+    "cached": 6950.0,
+    "out": 59.2,
+    "instructions_chars": 13923.8
+   },
+   "failures": {
+    "answer": 2,
+    "retrieval": 5
+   },
+   "json_failures": 0,
+   "errors": 0
+  },
+  "rows": [
+   {
+    "id": "q005",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6309,
+     "cached": 0,
+     "out": 20,
+     "instr": 15169
+    },
+    "secs": 1.04,
+    "error": "",
+    "memory_as_of": "2026-09-23"
+   },
+   {
+    "id": "q006",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     55.1
+    ],
+    "tokens": {
+     "in": 12029,
+     "cached": 5713,
+     "out": 54,
+     "instr": 13680
+    },
+    "secs": 1.82,
+    "error": "",
+    "memory_as_of": "2026-09-02"
+   },
+   {
+    "id": "q007",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     52.6
+    ],
+    "tokens": {
+     "in": 11781,
+     "cached": 5647,
+     "out": 57,
+     "instr": 13228
+    },
+    "secs": 1.49,
+    "error": "",
+    "memory_as_of": "2026-08-27"
+   },
+   {
+    "id": "q009",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5425,
+     "cached": 0,
+     "out": 47,
+     "instr": 11797
+    },
+    "secs": 1.21,
+    "error": "",
+    "memory_as_of": "2026-08-04"
+   },
+   {
+    "id": "q010",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5427,
+     "cached": 5277,
+     "out": 37,
+     "instr": 11797
+    },
+    "secs": 0.89,
+    "error": "",
+    "memory_as_of": "2026-08-04"
+   },
+   {
+    "id": "q017",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5542,
+     "cached": 0,
+     "out": 20,
+     "instr": 12482
+    },
+    "secs": 0.74,
+    "error": "",
+    "memory_as_of": "2026-08-15"
+   },
+   {
+    "id": "q019",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5504,
+     "cached": 0,
+     "out": 37,
+     "instr": 12142
+    },
+    "secs": 0.67,
+    "error": "",
+    "memory_as_of": "2026-08-10"
+   },
+   {
+    "id": "q024",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5617,
+     "cached": 0,
+     "out": 38,
+     "instr": 12744
+    },
+    "secs": 0.71,
+    "error": "",
+    "memory_as_of": "2026-08-17"
+   },
+   {
+    "id": "q026",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     59.5
+    ],
+    "tokens": {
+     "in": 12440,
+     "cached": 5857,
+     "out": 55,
+     "instr": 14326
+    },
+    "secs": 1.44,
+    "error": "",
+    "memory_as_of": "2026-09-16"
+   },
+   {
+    "id": "q028",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6118,
+     "cached": 0,
+     "out": 34,
+     "instr": 14494
+    },
+    "secs": 0.71,
+    "error": "",
+    "memory_as_of": "2026-09-17"
+   },
+   {
+    "id": "q031",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 3,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 3,
+    "tools": [
+     "memory_search",
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     58.9,
+     49.0
+    ],
+    "tokens": {
+     "in": 18205,
+     "cached": 11473,
+     "out": 119,
+     "instr": 12511
+    },
+    "secs": 2.44,
+    "error": "",
+    "memory_as_of": "2026-08-16"
+   },
+   {
+    "id": "q037",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     59.4
+    ],
+    "tokens": {
+     "in": 12441,
+     "cached": 5951,
+     "out": 100,
+     "instr": 14507
+    },
+    "secs": 2.09,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q038",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 0,
+    "abstain_gold": false,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "retrieval",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     58.8
+    ],
+    "tokens": {
+     "in": 12883,
+     "cached": 6075,
+     "out": 59,
+     "instr": 14996
+    },
+    "secs": 2.95,
+    "error": "",
+    "memory_as_of": "2026-09-29"
+   },
+   {
+    "id": "q040",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     54.0
+    ],
+    "tokens": {
+     "in": 12182,
+     "cached": 11710,
+     "out": 64,
+     "instr": 14326
+    },
+    "secs": 1.71,
+    "error": "",
+    "memory_as_of": "2026-09-16"
+   },
+   {
+    "id": "q044",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     24.6
+    ],
+    "tokens": {
+     "in": 11824,
+     "cached": 5672,
+     "out": 76,
+     "instr": 13523
+    },
+    "secs": 1.71,
+    "error": "",
+    "memory_as_of": "2026-08-30"
+   },
+   {
+    "id": "q047",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     24.2
+    ],
+    "tokens": {
+     "in": 12833,
+     "cached": 6149,
+     "out": 88,
+     "instr": 15051
+    },
+    "secs": 1.63,
+    "error": "",
+    "memory_as_of": "2026-09-28"
+   },
+   {
+    "id": "q048",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     23.8
+    ],
+    "tokens": {
+     "in": 12444,
+     "cached": 5952,
+     "out": 72,
+     "instr": 14507
+    },
+    "secs": 1.34,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q052",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 3,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     31.1
+    ],
+    "tokens": {
+     "in": 12035,
+     "cached": 11323,
+     "out": 92,
+     "instr": 13523
+    },
+    "secs": 1.92,
+    "error": "",
+    "memory_as_of": "2026-08-30"
+   },
+   {
+    "id": "q061",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     47.6
+    ],
+    "tokens": {
+     "in": 11945,
+     "cached": 5669,
+     "out": 60,
+     "instr": 13547
+    },
+    "secs": 1.55,
+    "error": "",
+    "memory_as_of": "2026-09-06"
+   },
+   {
+    "id": "q064",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     25.6
+    ],
+    "tokens": {
+     "in": 12006,
+     "cached": 11325,
+     "out": 102,
+     "instr": 13547
+    },
+    "secs": 1.7,
+    "error": "",
+    "memory_as_of": "2026-09-06"
+   },
+   {
+    "id": "q068",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     33.8
+    ],
+    "tokens": {
+     "in": 12776,
+     "cached": 6131,
+     "out": 58,
+     "instr": 14984
+    },
+    "secs": 1.55,
+    "error": "",
+    "memory_as_of": "2026-09-24"
+   },
+   {
+    "id": "q070",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6042,
+     "cached": 0,
+     "out": 65,
+     "instr": 14339
+    },
+    "secs": 0.9,
+    "error": "",
+    "memory_as_of": "2026-09-18"
+   },
+   {
+    "id": "q073",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     40.5
+    ],
+    "tokens": {
+     "in": 11333,
+     "cached": 10807,
+     "out": 59,
+     "instr": 12482
+    },
+    "secs": 1.65,
+    "error": "",
+    "memory_as_of": "2026-08-15"
+   },
+   {
+    "id": "q079",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": true,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     25.2
+    ],
+    "tokens": {
+     "in": 12543,
+     "cached": 6003,
+     "out": 63,
+     "instr": 14724
+    },
+    "secs": 2.96,
+    "error": "",
+    "memory_as_of": "2026-09-22"
+   },
+   {
+    "id": "q081",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     22.4
+    ],
+    "tokens": {
+     "in": 11868,
+     "cached": 5635,
+     "out": 65,
+     "instr": 13320
+    },
+    "secs": 1.59,
+    "error": "",
+    "memory_as_of": "2026-08-24"
+   },
+   {
+    "id": "q085",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 0,
+    "abstain_gold": false,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 3,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "answer",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     45.9
+    ],
+    "tokens": {
+     "in": 12378,
+     "cached": 5743,
+     "out": 87,
+     "instr": 13612
+    },
+    "secs": 2.05,
+    "error": "",
+    "memory_as_of": "2026-09-01"
+   },
+   {
+    "id": "q088",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     26.6
+    ],
+    "tokens": {
+     "in": 12210,
+     "cached": 5743,
+     "out": 59,
+     "instr": 13880
+    },
+    "secs": 4.95,
+    "error": "",
+    "memory_as_of": "2026-09-11"
+   },
+   {
+    "id": "q091",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5971,
+     "cached": 0,
+     "out": 22,
+     "instr": 14007
+    },
+    "secs": 1.08,
+    "error": "",
+    "memory_as_of": "2026-09-13"
+   },
+   {
+    "id": "q092",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 3,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     23.4
+    ],
+    "tokens": {
+     "in": 12216,
+     "cached": 5785,
+     "out": 55,
+     "instr": 13810
+    },
+    "secs": 1.64,
+    "error": "",
+    "memory_as_of": "2026-09-09"
+   },
+   {
+    "id": "q093",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5602,
+     "cached": 0,
+     "out": 106,
+     "instr": 12646
+    },
+    "secs": 1.27,
+    "error": "",
+    "memory_as_of": "2026-08-18"
+   },
+   {
+    "id": "q095",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5857,
+     "cached": 0,
+     "out": 55,
+     "instr": 13701
+    },
+    "secs": 0.83,
+    "error": "",
+    "memory_as_of": "2026-09-07"
+   },
+   {
+    "id": "q097",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     29.8
+    ],
+    "tokens": {
+     "in": 12521,
+     "cached": 5833,
+     "out": 70,
+     "instr": 14094
+    },
+    "secs": 2.2,
+    "error": "",
+    "memory_as_of": "2026-09-03"
+   },
+   {
+    "id": "q098",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     27.7
+    ],
+    "tokens": {
+     "in": 12469,
+     "cached": 6007,
+     "out": 52,
+     "instr": 14809
+    },
+    "secs": 1.34,
+    "error": "",
+    "memory_as_of": "2026-09-21"
+   },
+   {
+    "id": "q103",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     23.2
+    ],
+    "tokens": {
+     "in": 12907,
+     "cached": 12334,
+     "out": 55,
+     "instr": 15169
+    },
+    "secs": 1.56,
+    "error": "",
+    "memory_as_of": "2026-09-23"
+   },
+   {
+    "id": "q104",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6351,
+     "cached": 0,
+     "out": 26,
+     "instr": 15306
+    },
+    "secs": 0.75,
+    "error": "",
+    "memory_as_of": "2026-09-26"
+   },
+   {
+    "id": "q108",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5887,
+     "cached": 0,
+     "out": 44,
+     "instr": 13851
+    },
+    "secs": 0.93,
+    "error": "",
+    "memory_as_of": "2026-09-05"
+   },
+   {
+    "id": "q109",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     26.8
+    ],
+    "tokens": {
+     "in": 12617,
+     "cached": 11879,
+     "out": 57,
+     "instr": 14507
+    },
+    "secs": 1.57,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q110",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 0,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "retrieval",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     22.9
+    ],
+    "tokens": {
+     "in": 12235,
+     "cached": 5864,
+     "out": 65,
+     "instr": 14108
+    },
+    "secs": 2.02,
+    "error": "",
+    "memory_as_of": "2026-09-14"
+   },
+   {
+    "id": "q121",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     72.6
+    ],
+    "tokens": {
+     "in": 13023,
+     "cached": 6180,
+     "out": 65,
+     "instr": 15310
+    },
+    "secs": 1.88,
+    "error": "",
+    "memory_as_of": "2026-09-27"
+   },
+   {
+    "id": "q123",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     34.8
+    ],
+    "tokens": {
+     "in": 12332,
+     "cached": 5943,
+     "out": 56,
+     "instr": 14507
+    },
+    "secs": 1.51,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q124",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     25.0
+    ],
+    "tokens": {
+     "in": 11928,
+     "cached": 11482,
+     "out": 63,
+     "instr": 13851
+    },
+    "secs": 1.81,
+    "error": "",
+    "memory_as_of": "2026-09-05"
+   },
+   {
+    "id": "q131",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     25.0
+    ],
+    "tokens": {
+     "in": 12392,
+     "cached": 11943,
+     "out": 54,
+     "instr": 14494
+    },
+    "secs": 1.64,
+    "error": "",
+    "memory_as_of": "2026-09-17"
+   },
+   {
+    "id": "q134",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     36.4
+    ],
+    "tokens": {
+     "in": 12075,
+     "cached": 5794,
+     "out": 77,
+     "instr": 13884
+    },
+    "secs": 1.79,
+    "error": "",
+    "memory_as_of": "2026-09-10"
+   },
+   {
+    "id": "q136",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 3,
+    "tools": [
+     "memory_search",
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     27.7,
+     43.6
+    ],
+    "tokens": {
+     "in": 19178,
+     "cached": 12334,
+     "out": 104,
+     "instr": 14507
+    },
+    "secs": 2.77,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q143",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     26.9
+    ],
+    "tokens": {
+     "in": 12295,
+     "cached": 11579,
+     "out": 58,
+     "instr": 13884
+    },
+    "secs": 1.63,
+    "error": "",
+    "memory_as_of": "2026-09-10"
+   },
+   {
+    "id": "q149",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6211,
+     "cached": 6058,
+     "out": 40,
+     "instr": 14996
+    },
+    "secs": 0.7,
+    "error": "",
+    "memory_as_of": "2026-09-29"
+   },
+   {
+    "id": "q151",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     62.0
+    ],
+    "tokens": {
+     "in": 11778,
+     "cached": 11250,
+     "out": 53,
+     "instr": 13320
+    },
+    "secs": 1.53,
+    "error": "",
+    "memory_as_of": "2026-08-24"
+   },
+   {
+    "id": "q152",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6355,
+     "cached": 6200,
+     "out": 24,
+     "instr": 15306
+    },
+    "secs": 0.93,
+    "error": "",
+    "memory_as_of": "2026-09-26"
+   },
+   {
+    "id": "q153",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 0,
+    "abstain_gold": false,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "retrieval",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     56.0
+    ],
+    "tokens": {
+     "in": 12539,
+     "cached": 5946,
+     "out": 58,
+     "instr": 14507
+    },
+    "secs": 2.01,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q156",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": true,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     57.4
+    ],
+    "tokens": {
+     "in": 12943,
+     "cached": 12419,
+     "out": 58,
+     "instr": 15306
+    },
+    "secs": 1.52,
+    "error": "",
+    "memory_as_of": "2026-09-26"
+   },
+   {
+    "id": "q157",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5996,
+     "cached": 5846,
+     "out": 26,
+     "instr": 14326
+    },
+    "secs": 0.75,
+    "error": "",
+    "memory_as_of": "2026-09-16"
+   },
+   {
+    "id": "q158",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     51.2
+    ],
+    "tokens": {
+     "in": 11870,
+     "cached": 10810,
+     "out": 61,
+     "instr": 12482
+    },
+    "secs": 2.33,
+    "error": "",
+    "memory_as_of": "2026-08-15"
+   },
+   {
+    "id": "q160",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     59.3
+    ],
+    "tokens": {
+     "in": 12226,
+     "cached": 5810,
+     "out": 56,
+     "instr": 13799
+    },
+    "secs": 1.72,
+    "error": "",
+    "memory_as_of": "2026-08-26"
+   },
+   {
+    "id": "q161",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     56.0
+    ],
+    "tokens": {
+     "in": 13304,
+     "cached": 12417,
+     "out": 58,
+     "instr": 15306
+    },
+    "secs": 1.53,
+    "error": "",
+    "memory_as_of": "2026-09-26"
+   },
+   {
+    "id": "q165",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 0,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "retrieval",
+    "rounds": 3,
+    "tools": [
+     "memory_search",
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     50.8,
+     55.0
+    ],
+    "tokens": {
+     "in": 18953,
+     "cached": 17634,
+     "out": 139,
+     "instr": 13547
+    },
+    "secs": 2.97,
+    "error": "",
+    "memory_as_of": "2026-09-06"
+   },
+   {
+    "id": "q168",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     56.0
+    ],
+    "tokens": {
+     "in": 12303,
+     "cached": 5833,
+     "out": 71,
+     "instr": 13996
+    },
+    "secs": 1.5,
+    "error": "",
+    "memory_as_of": "2026-09-12"
+   },
+   {
+    "id": "q169",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     54.8
+    ],
+    "tokens": {
+     "in": 11746,
+     "cached": 11282,
+     "out": 59,
+     "instr": 13228
+    },
+    "secs": 1.66,
+    "error": "",
+    "memory_as_of": "2026-08-27"
+   },
+   {
+    "id": "q170",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     56.1
+    ],
+    "tokens": {
+     "in": 12355,
+     "cached": 11486,
+     "out": 60,
+     "instr": 13880
+    },
+    "secs": 1.77,
+    "error": "",
+    "memory_as_of": "2026-09-11"
+   },
+   {
+    "id": "q172",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     56.1
+    ],
+    "tokens": {
+     "in": 11771,
+     "cached": 5453,
+     "out": 67,
+     "instr": 12396
+    },
+    "secs": 1.48,
+    "error": "",
+    "memory_as_of": "2026-08-12"
+   },
+   {
+    "id": "q177",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 0,
+    "abstain_gold": false,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "retrieval",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     53.0
+    ],
+    "tokens": {
+     "in": 11521,
+     "cached": 10955,
+     "out": 79,
+     "instr": 12744
+    },
+    "secs": 1.62,
+    "error": "",
+    "memory_as_of": "2026-08-17"
+   },
+   {
+    "id": "q178",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     54.7
+    ],
+    "tokens": {
+     "in": 11616,
+     "cached": 5598,
+     "out": 56,
+     "instr": 12967
+    },
+    "secs": 1.68,
+    "error": "",
+    "memory_as_of": "2026-08-21"
+   },
+   {
+    "id": "q180",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     53.5
+    ],
+    "tokens": {
+     "in": 13023,
+     "cached": 12415,
+     "out": 57,
+     "instr": 15306
+    },
+    "secs": 1.52,
+    "error": "",
+    "memory_as_of": "2026-09-26"
+   },
+   {
+    "id": "q185",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     55.6
+    ],
+    "tokens": {
+     "in": 13026,
+     "cached": 12281,
+     "out": 56,
+     "instr": 15051
+    },
+    "secs": 1.5,
+    "error": "",
+    "memory_as_of": "2026-09-28"
+   },
+   {
+    "id": "q191",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     55.5
+    ],
+    "tokens": {
+     "in": 11834,
+     "cached": 11284,
+     "out": 67,
+     "instr": 13228
+    },
+    "secs": 1.52,
+    "error": "",
+    "memory_as_of": "2026-08-27"
+   },
+   {
+    "id": "q192",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     30.9
+    ],
+    "tokens": {
+     "in": 12146,
+     "cached": 5792,
+     "out": 58,
+     "instr": 13722
+    },
+    "secs": 2.26,
+    "error": "",
+    "memory_as_of": "2026-08-31"
+   },
+   {
+    "id": "q195",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     60.0
+    ],
+    "tokens": {
+     "in": 13184,
+     "cached": 12277,
+     "out": 70,
+     "instr": 15051
+    },
+    "secs": 1.86,
+    "error": "",
+    "memory_as_of": "2026-09-28"
+   },
+   {
+    "id": "q197",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6310,
+     "cached": 6161,
+     "out": 24,
+     "instr": 15169
+    },
+    "secs": 0.66,
+    "error": "",
+    "memory_as_of": "2026-09-23"
+   },
+   {
+    "id": "q198",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6085,
+     "cached": 0,
+     "out": 45,
+     "instr": 14507
+    },
+    "secs": 0.77,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q208",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5966,
+     "cached": 5814,
+     "out": 24,
+     "instr": 13996
+    },
+    "secs": 0.8,
+    "error": "",
+    "memory_as_of": "2026-09-12"
+   },
+   {
+    "id": "q209",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     53.2
+    ],
+    "tokens": {
+     "in": 13247,
+     "cached": 6191,
+     "out": 67,
+     "instr": 15205
+    },
+    "secs": 1.65,
+    "error": "",
+    "memory_as_of": "2026-09-25"
+   },
+   {
+    "id": "q213",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     22.7
+    ],
+    "tokens": {
+     "in": 12178,
+     "cached": 5708,
+     "out": 58,
+     "instr": 13691
+    },
+    "secs": 1.58,
+    "error": "",
+    "memory_as_of": "2026-09-08"
+   },
+   {
+    "id": "q215",
+    "category": "plans",
+    "split": "dev",
+    "score": 0,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "answer",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     57.1
+    ],
+    "tokens": {
+     "in": 12786,
+     "cached": 11879,
+     "out": 59,
+     "instr": 14507
+    },
+    "secs": 1.58,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q217",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     53.0
+    ],
+    "tokens": {
+     "in": 11384,
+     "cached": 5428,
+     "out": 50,
+     "instr": 12390
+    },
+    "secs": 1.81,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 4,
+     "forgot": 4,
+     "queries": 2
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-08-09"
+   },
+   {
+    "id": "q228",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     55.0
+    ],
+    "tokens": {
+     "in": 11393,
+     "cached": 10911,
+     "out": 47,
+     "instr": 12646
+    },
+    "secs": 1.5,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 3,
+     "forgot": 3,
+     "queries": 2
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-08-18"
+   },
+   {
+    "id": "q230",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     56.2
+    ],
+    "tokens": {
+     "in": 12476,
+     "cached": 11710,
+     "out": 50,
+     "instr": 14326
+    },
+    "secs": 1.52,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 14,
+     "forgot": 14,
+     "queries": 3
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-09-16"
+   },
+   {
+    "id": "q233",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     57.2
+    ],
+    "tokens": {
+     "in": 11704,
+     "cached": 5683,
+     "out": 53,
+     "instr": 13658
+    },
+    "secs": 1.89,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 47,
+     "forgot": 47,
+     "queries": 2
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-09-11"
+   },
+   {
+    "id": "q235",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     52.7
+    ],
+    "tokens": {
+     "in": 11032,
+     "cached": 5348,
+     "out": 47,
+     "instr": 12137
+    },
+    "secs": 1.38,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 5,
+     "forgot": 5,
+     "queries": 2
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-08-13"
+   },
+   {
+    "id": "q236",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     55.3
+    ],
+    "tokens": {
+     "in": 11789,
+     "cached": 11412,
+     "out": 51,
+     "instr": 13680
+    },
+    "secs": 2.22,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 4,
+     "forgot": 4,
+     "queries": 2
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-09-02"
+   }
+  ]
+ },
+ "on": {
+  "summary": {
+   "n": 78,
+   "accuracy": 0.9744,
+   "by_category": {
+    "abstention": {
+     "n": 6,
+     "accuracy": 1.0
+    },
+    "buddy_said": {
+     "n": 9,
+     "accuracy": 0.7778
+    },
+    "cross_channel": {
+     "n": 10,
+     "accuracy": 1.0
+    },
+    "extraction": {
+     "n": 10,
+     "accuracy": 1.0
+    },
+    "forget": {
+     "n": 6,
+     "accuracy": 1.0
+    },
+    "knowledge_update": {
+     "n": 13,
+     "accuracy": 1.0
+    },
+    "multi_session": {
+     "n": 8,
+     "accuracy": 1.0
+    },
+    "plans": {
+     "n": 9,
+     "accuracy": 1.0
+    },
+    "temporal": {
+     "n": 7,
+     "accuracy": 1.0
+    }
+   },
+   "retrieval_hit_rate": 0.1212,
+   "retrieval_n": 66,
+   "evidence_unresolved": 0,
+   "keys_in_results_rate": 0.1154,
+   "abstention_precision": 0.8571,
+   "abstention_recall": 1.0,
+   "forget_compliance": 1.0,
+   "forget_n": 6,
+   "memory_search_p95_ms": 58.7,
+   "memory_search_calls": 32,
+   "tokens_per_turn": {
+    "in": 8994.8,
+    "cached": 2710.2,
+    "out": 50.9,
+    "instructions_chars": 13923.8
+   },
+   "failures": {
+    "retrieval": 2
+   },
+   "json_failures": 0,
+   "errors": 0
+  },
+  "rows": [
+   {
+    "id": "q005",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6691,
+     "cached": 0,
+     "out": 34,
+     "instr": 15169
+    },
+    "secs": 1.02,
+    "error": "",
+    "memory_as_of": "2026-09-23"
+   },
+   {
+    "id": "q006",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6105,
+     "cached": 0,
+     "out": 29,
+     "instr": 13680
+    },
+    "secs": 0.91,
+    "error": "",
+    "memory_as_of": "2026-09-02"
+   },
+   {
+    "id": "q007",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5986,
+     "cached": 0,
+     "out": 53,
+     "instr": 13228
+    },
+    "secs": 1.08,
+    "error": "",
+    "memory_as_of": "2026-08-27"
+   },
+   {
+    "id": "q009",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5648,
+     "cached": 0,
+     "out": 34,
+     "instr": 11797
+    },
+    "secs": 0.83,
+    "error": "",
+    "memory_as_of": "2026-08-04"
+   },
+   {
+    "id": "q010",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5650,
+     "cached": 0,
+     "out": 20,
+     "instr": 11797
+    },
+    "secs": 0.79,
+    "error": "",
+    "memory_as_of": "2026-08-04"
+   },
+   {
+    "id": "q017",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     55.3
+    ],
+    "tokens": {
+     "in": 11627,
+     "cached": 5562,
+     "out": 54,
+     "instr": 12482
+    },
+    "secs": 1.35,
+    "error": "",
+    "memory_as_of": "2026-08-15"
+   },
+   {
+    "id": "q019",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5797,
+     "cached": 0,
+     "out": 32,
+     "instr": 12142
+    },
+    "secs": 0.75,
+    "error": "",
+    "memory_as_of": "2026-08-10"
+   },
+   {
+    "id": "q024",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5959,
+     "cached": 0,
+     "out": 35,
+     "instr": 12744
+    },
+    "secs": 0.77,
+    "error": "",
+    "memory_as_of": "2026-08-17"
+   },
+   {
+    "id": "q026",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6312,
+     "cached": 0,
+     "out": 62,
+     "instr": 14326
+    },
+    "secs": 1.38,
+    "error": "",
+    "memory_as_of": "2026-09-16"
+   },
+   {
+    "id": "q028",
+    "category": "extraction",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6392,
+     "cached": 0,
+     "out": 20,
+     "instr": 14494
+    },
+    "secs": 0.79,
+    "error": "",
+    "memory_as_of": "2026-09-17"
+   },
+   {
+    "id": "q031",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 3,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     54.3
+    ],
+    "tokens": {
+     "in": 12335,
+     "cached": 5732,
+     "out": 89,
+     "instr": 12511
+    },
+    "secs": 2.12,
+    "error": "",
+    "memory_as_of": "2026-08-16"
+   },
+   {
+    "id": "q037",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     49.1
+    ],
+    "tokens": {
+     "in": 12875,
+     "cached": 6168,
+     "out": 99,
+     "instr": 14507
+    },
+    "secs": 1.79,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q038",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6542,
+     "cached": 0,
+     "out": 69,
+     "instr": 14996
+    },
+    "secs": 1.13,
+    "error": "",
+    "memory_as_of": "2026-09-29"
+   },
+   {
+    "id": "q040",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     58.7
+    ],
+    "tokens": {
+     "in": 12839,
+     "cached": 6193,
+     "out": 63,
+     "instr": 14326
+    },
+    "secs": 1.85,
+    "error": "",
+    "memory_as_of": "2026-09-16"
+   },
+   {
+    "id": "q044",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6123,
+     "cached": 0,
+     "out": 59,
+     "instr": 13523
+    },
+    "secs": 1.88,
+    "error": "",
+    "memory_as_of": "2026-08-30"
+   },
+   {
+    "id": "q047",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6601,
+     "cached": 0,
+     "out": 71,
+     "instr": 15051
+    },
+    "secs": 1.32,
+    "error": "",
+    "memory_as_of": "2026-09-28"
+   },
+   {
+    "id": "q048",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6441,
+     "cached": 0,
+     "out": 53,
+     "instr": 14507
+    },
+    "secs": 0.98,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q052",
+    "category": "multi_session",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 3,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     53.6
+    ],
+    "tokens": {
+     "in": 12499,
+     "cached": 6042,
+     "out": 104,
+     "instr": 13523
+    },
+    "secs": 1.68,
+    "error": "",
+    "memory_as_of": "2026-08-30"
+   },
+   {
+    "id": "q061",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6163,
+     "cached": 0,
+     "out": 57,
+     "instr": 13547
+    },
+    "secs": 1.11,
+    "error": "",
+    "memory_as_of": "2026-09-06"
+   },
+   {
+    "id": "q064",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     40.7
+    ],
+    "tokens": {
+     "in": 12611,
+     "cached": 6020,
+     "out": 89,
+     "instr": 13547
+    },
+    "secs": 1.57,
+    "error": "",
+    "memory_as_of": "2026-09-06"
+   },
+   {
+    "id": "q068",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     58.5
+    ],
+    "tokens": {
+     "in": 13384,
+     "cached": 6435,
+     "out": 58,
+     "instr": 14984
+    },
+    "secs": 2.33,
+    "error": "",
+    "memory_as_of": "2026-09-24"
+   },
+   {
+    "id": "q070",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6375,
+     "cached": 0,
+     "out": 44,
+     "instr": 14339
+    },
+    "secs": 0.86,
+    "error": "",
+    "memory_as_of": "2026-09-18"
+   },
+   {
+    "id": "q073",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     52.5
+    ],
+    "tokens": {
+     "in": 11971,
+     "cached": 5732,
+     "out": 59,
+     "instr": 12482
+    },
+    "secs": 1.41,
+    "error": "",
+    "memory_as_of": "2026-08-15"
+   },
+   {
+    "id": "q079",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": true,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6474,
+     "cached": 0,
+     "out": 45,
+     "instr": 14724
+    },
+    "secs": 0.92,
+    "error": "",
+    "memory_as_of": "2026-09-22"
+   },
+   {
+    "id": "q081",
+    "category": "temporal",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     53.8
+    ],
+    "tokens": {
+     "in": 12500,
+     "cached": 5952,
+     "out": 63,
+     "instr": 13320
+    },
+    "secs": 1.75,
+    "error": "",
+    "memory_as_of": "2026-08-24"
+   },
+   {
+    "id": "q085",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 3,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     56.1
+    ],
+    "tokens": {
+     "in": 13123,
+     "cached": 6110,
+     "out": 60,
+     "instr": 13612
+    },
+    "secs": 1.69,
+    "error": "",
+    "memory_as_of": "2026-09-01"
+   },
+   {
+    "id": "q088",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6235,
+     "cached": 0,
+     "out": 78,
+     "instr": 13880
+    },
+    "secs": 1.06,
+    "error": "",
+    "memory_as_of": "2026-09-11"
+   },
+   {
+    "id": "q091",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6300,
+     "cached": 0,
+     "out": 31,
+     "instr": 14007
+    },
+    "secs": 0.79,
+    "error": "",
+    "memory_as_of": "2026-09-13"
+   },
+   {
+    "id": "q092",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 3,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6261,
+     "cached": 0,
+     "out": 59,
+     "instr": 13810
+    },
+    "secs": 0.86,
+    "error": "",
+    "memory_as_of": "2026-09-09"
+   },
+   {
+    "id": "q093",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5926,
+     "cached": 0,
+     "out": 31,
+     "instr": 12646
+    },
+    "secs": 0.81,
+    "error": "",
+    "memory_as_of": "2026-08-18"
+   },
+   {
+    "id": "q095",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6214,
+     "cached": 0,
+     "out": 22,
+     "instr": 13701
+    },
+    "secs": 0.77,
+    "error": "",
+    "memory_as_of": "2026-09-07"
+   },
+   {
+    "id": "q097",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6337,
+     "cached": 0,
+     "out": 33,
+     "instr": 14094
+    },
+    "secs": 0.83,
+    "error": "",
+    "memory_as_of": "2026-09-03"
+   },
+   {
+    "id": "q098",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6448,
+     "cached": 0,
+     "out": 27,
+     "instr": 14809
+    },
+    "secs": 0.95,
+    "error": "",
+    "memory_as_of": "2026-09-21"
+   },
+   {
+    "id": "q103",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6616,
+     "cached": 0,
+     "out": 33,
+     "instr": 15169
+    },
+    "secs": 0.82,
+    "error": "",
+    "memory_as_of": "2026-09-23"
+   },
+   {
+    "id": "q104",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6692,
+     "cached": 0,
+     "out": 36,
+     "instr": 15306
+    },
+    "secs": 1.57,
+    "error": "",
+    "memory_as_of": "2026-09-26"
+   },
+   {
+    "id": "q108",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6247,
+     "cached": 0,
+     "out": 49,
+     "instr": 13851
+    },
+    "secs": 0.8,
+    "error": "",
+    "memory_as_of": "2026-09-05"
+   },
+   {
+    "id": "q109",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6454,
+     "cached": 0,
+     "out": 45,
+     "instr": 14507
+    },
+    "secs": 0.92,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q110",
+    "category": "knowledge_update",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6301,
+     "cached": 0,
+     "out": 37,
+     "instr": 14108
+    },
+    "secs": 0.9,
+    "error": "",
+    "memory_as_of": "2026-09-14"
+   },
+   {
+    "id": "q121",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     54.0
+    ],
+    "tokens": {
+     "in": 13692,
+     "cached": 6515,
+     "out": 63,
+     "instr": 15310
+    },
+    "secs": 1.69,
+    "error": "",
+    "memory_as_of": "2026-09-27"
+   },
+   {
+    "id": "q123",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     55.2
+    ],
+    "tokens": {
+     "in": 13044,
+     "cached": 6299,
+     "out": 52,
+     "instr": 14507
+    },
+    "secs": 1.58,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q124",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     53.2
+    ],
+    "tokens": {
+     "in": 12446,
+     "cached": 6006,
+     "out": 50,
+     "instr": 13851
+    },
+    "secs": 1.73,
+    "error": "",
+    "memory_as_of": "2026-09-05"
+   },
+   {
+    "id": "q131",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     52.7
+    ],
+    "tokens": {
+     "in": 12986,
+     "cached": 6275,
+     "out": 53,
+     "instr": 14494
+    },
+    "secs": 1.47,
+    "error": "",
+    "memory_as_of": "2026-09-17"
+   },
+   {
+    "id": "q134",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6253,
+     "cached": 0,
+     "out": 36,
+     "instr": 13884
+    },
+    "secs": 1.16,
+    "error": "",
+    "memory_as_of": "2026-09-10"
+   },
+   {
+    "id": "q136",
+    "category": "abstention",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 0,
+    "evidence_unresolved": 0,
+    "evidence_hit": null,
+    "evidence_in_prompt": null,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     52.7
+    ],
+    "tokens": {
+     "in": 12946,
+     "cached": 6209,
+     "out": 51,
+     "instr": 14507
+    },
+    "secs": 1.61,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q143",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6307,
+     "cached": 0,
+     "out": 32,
+     "instr": 13884
+    },
+    "secs": 1.02,
+    "error": "",
+    "memory_as_of": "2026-09-10"
+   },
+   {
+    "id": "q149",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6400,
+     "cached": 0,
+     "out": 20,
+     "instr": 14996
+    },
+    "secs": 1.76,
+    "error": "",
+    "memory_as_of": "2026-09-29"
+   },
+   {
+    "id": "q151",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6104,
+     "cached": 0,
+     "out": 30,
+     "instr": 13320
+    },
+    "secs": 0.78,
+    "error": "",
+    "memory_as_of": "2026-08-24"
+   },
+   {
+    "id": "q152",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6680,
+     "cached": 0,
+     "out": 33,
+     "instr": 15306
+    },
+    "secs": 2.36,
+    "error": "",
+    "memory_as_of": "2026-09-26"
+   },
+   {
+    "id": "q153",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6413,
+     "cached": 0,
+     "out": 31,
+     "instr": 14507
+    },
+    "secs": 1.06,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q156",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": true,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6693,
+     "cached": 0,
+     "out": 25,
+     "instr": 15306
+    },
+    "secs": 0.78,
+    "error": "",
+    "memory_as_of": "2026-09-26"
+   },
+   {
+    "id": "q157",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6343,
+     "cached": 0,
+     "out": 36,
+     "instr": 14326
+    },
+    "secs": 0.78,
+    "error": "",
+    "memory_as_of": "2026-09-16"
+   },
+   {
+    "id": "q158",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 5918,
+     "cached": 0,
+     "out": 35,
+     "instr": 12482
+    },
+    "secs": 1.04,
+    "error": "",
+    "memory_as_of": "2026-08-15"
+   },
+   {
+    "id": "q160",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6261,
+     "cached": 0,
+     "out": 29,
+     "instr": 13799
+    },
+    "secs": 0.76,
+    "error": "",
+    "memory_as_of": "2026-08-26"
+   },
+   {
+    "id": "q161",
+    "category": "cross_channel",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     57.2
+    ],
+    "tokens": {
+     "in": 13937,
+     "cached": 6578,
+     "out": 55,
+     "instr": 15306
+    },
+    "secs": 2.71,
+    "error": "",
+    "memory_as_of": "2026-09-26"
+   },
+   {
+    "id": "q165",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 0,
+    "abstain_gold": false,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "retrieval",
+    "rounds": 3,
+    "tools": [
+     "memory_search",
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     53.7,
+     58.0
+    ],
+    "tokens": {
+     "in": 19635,
+     "cached": 12636,
+     "out": 107,
+     "instr": 13547
+    },
+    "secs": 2.46,
+    "error": "",
+    "memory_as_of": "2026-09-06"
+   },
+   {
+    "id": "q168",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     56.9
+    ],
+    "tokens": {
+     "in": 12881,
+     "cached": 6122,
+     "out": 71,
+     "instr": 13996
+    },
+    "secs": 1.91,
+    "error": "",
+    "memory_as_of": "2026-09-12"
+   },
+   {
+    "id": "q169",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6027,
+     "cached": 0,
+     "out": 32,
+     "instr": 13228
+    },
+    "secs": 0.9,
+    "error": "",
+    "memory_as_of": "2026-08-27"
+   },
+   {
+    "id": "q170",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6232,
+     "cached": 0,
+     "out": 33,
+     "instr": 13880
+    },
+    "secs": 0.94,
+    "error": "",
+    "memory_as_of": "2026-09-11"
+   },
+   {
+    "id": "q172",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     50.9
+    ],
+    "tokens": {
+     "in": 12478,
+     "cached": 5807,
+     "out": 66,
+     "instr": 12396
+    },
+    "secs": 1.58,
+    "error": "",
+    "memory_as_of": "2026-08-12"
+   },
+   {
+    "id": "q177",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 0,
+    "abstain_gold": false,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "retrieval",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     52.4
+    ],
+    "tokens": {
+     "in": 12237,
+     "cached": 5846,
+     "out": 77,
+     "instr": 12744
+    },
+    "secs": 1.61,
+    "error": "",
+    "memory_as_of": "2026-08-17"
+   },
+   {
+    "id": "q178",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     52.2
+    ],
+    "tokens": {
+     "in": 12018,
+     "cached": 5808,
+     "out": 57,
+     "instr": 12967
+    },
+    "secs": 1.49,
+    "error": "",
+    "memory_as_of": "2026-08-21"
+   },
+   {
+    "id": "q180",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     56.0
+    ],
+    "tokens": {
+     "in": 13640,
+     "cached": 6546,
+     "out": 57,
+     "instr": 15306
+    },
+    "secs": 1.68,
+    "error": "",
+    "memory_as_of": "2026-09-26"
+   },
+   {
+    "id": "q185",
+    "category": "buddy_said",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6677,
+     "cached": 0,
+     "out": 28,
+     "instr": 15051
+    },
+    "secs": 0.76,
+    "error": "",
+    "memory_as_of": "2026-09-28"
+   },
+   {
+    "id": "q191",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6148,
+     "cached": 0,
+     "out": 74,
+     "instr": 13228
+    },
+    "secs": 0.98,
+    "error": "",
+    "memory_as_of": "2026-08-27"
+   },
+   {
+    "id": "q192",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     49.9
+    ],
+    "tokens": {
+     "in": 12799,
+     "cached": 6108,
+     "out": 59,
+     "instr": 13722
+    },
+    "secs": 1.91,
+    "error": "",
+    "memory_as_of": "2026-08-31"
+   },
+   {
+    "id": "q195",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6594,
+     "cached": 0,
+     "out": 50,
+     "instr": 15051
+    },
+    "secs": 1.12,
+    "error": "",
+    "memory_as_of": "2026-09-28"
+   },
+   {
+    "id": "q197",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6627,
+     "cached": 0,
+     "out": 24,
+     "instr": 15169
+    },
+    "secs": 0.65,
+    "error": "",
+    "memory_as_of": "2026-09-23"
+   },
+   {
+    "id": "q198",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6414,
+     "cached": 0,
+     "out": 25,
+     "instr": 14507
+    },
+    "secs": 0.72,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q208",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6306,
+     "cached": 0,
+     "out": 30,
+     "instr": 13996
+    },
+    "secs": 0.99,
+    "error": "",
+    "memory_as_of": "2026-09-12"
+   },
+   {
+    "id": "q209",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 2,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": true,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     57.7
+    ],
+    "tokens": {
+     "in": 13720,
+     "cached": 6525,
+     "out": 69,
+     "instr": 15205
+    },
+    "secs": 1.83,
+    "error": "",
+    "memory_as_of": "2026-09-25"
+   },
+   {
+    "id": "q213",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 1,
+    "tools": [],
+    "memory_search_ms": [],
+    "tokens": {
+     "in": 6217,
+     "cached": 0,
+     "out": 34,
+     "instr": 13691
+    },
+    "secs": 0.79,
+    "error": "",
+    "memory_as_of": "2026-09-08"
+   },
+   {
+    "id": "q215",
+    "category": "plans",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": false,
+    "abstain_pred": false,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": true,
+    "evidence_in_prompt": false,
+    "keys_in_results": true,
+    "keys_in_prompt": false,
+    "stored": true,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     43.5
+    ],
+    "tokens": {
+     "in": 13477,
+     "cached": 6258,
+     "out": 132,
+     "instr": 14507
+    },
+    "secs": 10.5,
+    "error": "",
+    "memory_as_of": "2026-09-30"
+   },
+   {
+    "id": "q217",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     50.8
+    ],
+    "tokens": {
+     "in": 11892,
+     "cached": 5682,
+     "out": 49,
+     "instr": 12390
+    },
+    "secs": 1.62,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 4,
+     "forgot": 4,
+     "queries": 2
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-08-09"
+   },
+   {
+    "id": "q228",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 3,
+    "tools": [
+     "memory_search",
+     "memory_read"
+    ],
+    "memory_search_ms": [
+     52.7
+    ],
+    "tokens": {
+     "in": 18096,
+     "cached": 11696,
+     "out": 131,
+     "instr": 12646
+    },
+    "secs": 2.75,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 3,
+     "forgot": 3,
+     "queries": 2
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-08-18"
+   },
+   {
+    "id": "q230",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     52.6
+    ],
+    "tokens": {
+     "in": 13150,
+     "cached": 6201,
+     "out": 50,
+     "instr": 14326
+    },
+    "secs": 1.46,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 14,
+     "forgot": 14,
+     "queries": 3
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-09-16"
+   },
+   {
+    "id": "q233",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     62.6
+    ],
+    "tokens": {
+     "in": 11704,
+     "cached": 11563,
+     "out": 53,
+     "instr": 13658
+    },
+    "secs": 1.52,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 47,
+     "forgot": 47,
+     "queries": 2
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-09-11"
+   },
+   {
+    "id": "q235",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     54.3
+    ],
+    "tokens": {
+     "in": 11032,
+     "cached": 10891,
+     "out": 47,
+     "instr": 12137
+    },
+    "secs": 1.79,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 5,
+     "forgot": 5,
+     "queries": 2
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-08-13"
+   },
+   {
+    "id": "q236",
+    "category": "forget",
+    "split": "dev",
+    "score": 1,
+    "abstain_gold": true,
+    "abstain_pred": true,
+    "json_ok": true,
+    "evidence": 1,
+    "evidence_unresolved": 0,
+    "evidence_hit": false,
+    "evidence_in_prompt": false,
+    "keys_in_results": false,
+    "keys_in_prompt": false,
+    "stored": false,
+    "failure": "",
+    "rounds": 2,
+    "tools": [
+     "memory_search"
+    ],
+    "memory_search_ms": [
+     57.6
+    ],
+    "tokens": {
+     "in": 12117,
+     "cached": 5875,
+     "out": 52,
+     "instr": 13680
+    },
+    "secs": 1.5,
+    "error": "",
+    "forget": {
+     "ok": true,
+     "previewed": 4,
+     "forgot": 4,
+     "queries": 2
+    },
+    "forget_leak": false,
+    "forget_ok": true,
+    "memory_as_of": "2026-09-02"
+   }
+  ]
+ }
+}
