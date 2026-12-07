@@ -109,6 +109,7 @@ from . import (
     grade_router,
     link_reactions,
     meet,
+    memory_cues,
     memory_sources,
     muse_pi,
     menu_tools,
@@ -5721,6 +5722,13 @@ class TelegramInlet:
         if line:                                        # the chief's open cards: after the history, cache-free
             note += "\n\n" + line
         lite = _lite()                           # eve lite (EVE_PROFILE=lite): fixed for the turn
+        # Memory cues (memory_cues.py, EVE_MEMORY_CUES): the owner's words turned into memory lookups by code, on a
+        # thread beside the rest of the turn's building. The lines ride the turn's note, after the history, so the
+        # cached prefix holds. Never in eve lite, never in a rundown; off, nothing here runs.
+        cueing: Optional[asyncio.Future[str]] = None
+        if (self._memory is not None and not daily and not lite and memory_cues.enabled()
+                and self._turn_said.strip()):
+            cueing = asyncio.ensure_future(asyncio.to_thread(self._memory.cues, self._turn_said))
         call_say = self._call_reader()           # fixed for the turn: it began on the call, or it did not
         if call_say is not None:
             note += "\n\n" + (CALL_NOTE_LITE if lite else CALL_NOTE)       # eve lite's calls are its web app's
@@ -5805,6 +5813,14 @@ class TelegramInlet:
         # ``claim_reason`` is the guard (the refusal's text while it stands, "" once it is spent or dropped);
         # ``claim_tools`` are the claimed device's own tools while the claim stands; ``base_note`` is the note
         # without the claim's line, put back when the claim is dropped.
+        if cueing is not None:
+            try:
+                cues = await asyncio.wait_for(cueing, memory_cues.WAIT_SECS)
+            except Exception as e:  # noqa: BLE001 — a timeout or an error is no cues: the turn as it was
+                log.info("telegram: memory cues: none (%s)", type(e).__name__)
+                cues = ""
+            if cues:
+                note += "\n\n" + cues
         claim, claim_reason, claim_tools, base_note = app_router.NO_CLAIM, "", (), note
         if claiming is not None:
             try:

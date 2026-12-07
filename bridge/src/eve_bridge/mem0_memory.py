@@ -441,7 +441,7 @@ class OwnerMemory:
 
     # -- reading -------------------------------------------------------------------------------
 
-    def _search_now(self, query: str, limit: int) -> list[dict[str, Any]]:
+    def _search_now(self, query: str, limit: int, scored: bool = False) -> list[dict[str, Any]]:
         with self._lock:
             mem = self._memory()
             if mem is None:
@@ -462,13 +462,17 @@ class OwnerMemory:
             hit = {"text": text, "day": _day_of(r), "channel": str(meta.get("channel") or "")}
             if _src_of(r):
                 hit["src"] = _src_of(r)
+            if scored:
+                hit["score"] = round(score, 4)
             out.append(hit)
         return out[:limit]
 
-    def search(self, query: str, limit: int = MAX_HITS) -> list[dict[str, Any]]:
+    def search(self, query: str, limit: int = MAX_HITS, *, scored: bool = False,
+               wait: Optional[float] = None) -> list[dict[str, Any]]:
         """The memories that mean what `query` asks, best first: [{"text", "day", "channel"[, "src"]}], at most
         `limit`, each scoring MIN_SCORE or more. [] when there are none, mem0 is off, or it took longer than
-        SEARCH_TIMEOUT_SECS (the call is abandoned, not waited for)."""
+        SEARCH_TIMEOUT_SECS (the call is abandoned, not waited for). ``scored``: each hit also carries mem0's
+        ``score`` (memory_cues.py ranks by it). ``wait``: a shorter wait than SEARCH_TIMEOUT_SECS (the cues')."""
         query = " ".join(str(query or "").split())
         if not query:
             return []
@@ -481,7 +485,7 @@ class OwnerMemory:
 
         def run() -> None:
             try:
-                box["rows"] = self._search_now(query, max(1, min(limit, MAX_HITS)))
+                box["rows"] = self._search_now(query, max(1, min(limit, MAX_HITS)), scored)
             except Exception as e:  # noqa: BLE001
                 box["error"] = e
             finally:
@@ -490,7 +494,8 @@ class OwnerMemory:
                 done.set()
 
         threading.Thread(target=run, name="mem0-search", daemon=True).start()
-        if not done.wait(SEARCH_TIMEOUT_SECS):
+        timeout = SEARCH_TIMEOUT_SECS if wait is None else max(0.0, min(float(wait), SEARCH_TIMEOUT_SECS))
+        if not done.wait(timeout):
             now = self._clock()
             if now - self._last_timeout_log >= TIMEOUT_LOG_EVERY_SECS:
                 self._last_timeout_log = now
@@ -584,7 +589,8 @@ class OwnerMemory:
         One ``add`` per CHUNK_MESSAGES messages, metadata {day, channel, conv}. With EVE_MEMORY_SOURCES on,
         one ``add`` per owner line instead (``line_units``), its metadata also carrying src, the line's date and
         time. A conversation is marked read only when every chunk went in; one that failed is tried again next
-        time (mem0's own update step and ``tidy`` absorb a chunk read twice). A conversation in which the owner
+        time (mem0 2.2.1 only adds: it skips what it judges a repeat and drops an exact one by hash, and ``tidy``
+        drops exact duplicates, so a chunk read twice adds little). A conversation in which the owner
         said nothing is marked read and not sent."""
         added = 0
         done = self._done()

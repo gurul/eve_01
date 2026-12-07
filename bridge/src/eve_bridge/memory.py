@@ -380,6 +380,13 @@ class Memory:
             log.warning("memory: today block unavailable (%s)", type(e).__name__)
             return ""
 
+    def cues(self, message: str) -> str:
+        """The memory cue block for the owner's newest message (memory_cues.py: matched by code, no model call),
+        "" when nothing matches or on any failure. The chat brain asks only with EVE_MEMORY_CUES on."""
+        from . import memory_cues
+
+        return memory_cues.block(self, message)
+
     def star(self, text: str) -> Optional[str]:
         """The owner said "remember that": into starred.md, on the profile from the next message."""
         try:

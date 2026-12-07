@@ -319,6 +319,8 @@ LITE_CLASSIFIED: dict[str, str] = {
            "(no sessions, a launcher that refuses) and offers no coding tool", "EVE_CLAUDE_CONFIG_DIRS",
            "EVE_CLAUDE_TERMINAL", "EVE_CODE_AREAS", "EVE_CODE_ROOT", "EVE_TELEGRAM_ASK"),
     **_why("not run in lite: the Claude Code hooks' audit log (lite installs no hooks)", "EVE_BRIDGE_AUDIT"),
+    **_why("not run in lite: memory cues in the chat turn's note (memory_cues.py); telegram._think asks "
+           "profile.is_lite() first and adds none", "EVE_MEMORY_CUES"),
     **_why("not run in lite: full eve's daemon options (the robot's serial port, saved camera frames), read as the "
            "CLI's defaults; lite's daemon takes neither", "EVE_SERIAL_PORT", "EVE_SAVE_FRAMES"),
     **_why(_FULL_DAEMON, "EVE_CJK_TARGET", "EVE_COMPUTER", "EVE_HEAD_MODEL", "EVE_OWNER_PRINTS", "EVE_OWNER_THRESHOLD",

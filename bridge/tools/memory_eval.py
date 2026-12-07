@@ -995,6 +995,7 @@ async def ask(inlet: Any, question: str, create: Any) -> Turn:
     inlet._tool = tool
     inlet._gate = _no_owner_to_ask
     inlet._create = recording
+    inlet._turn_said = question          # the owner's words, as _answer_turn sets them (read by EVE_MEMORY_CUES)
     items = [tg.message_item("user", question), tg.message_item("developer", EVAL_NOTE)]
     t0 = time.monotonic()
     try:
@@ -1160,6 +1161,9 @@ def run(ds: Dataset, questions: Sequence[dict[str, Any]], split: str, built: Pat
                 folder, snap = memory_as_of(built, tdir, ds.days, clock.now, run_root / f"q-{i}")
                 seed_index(folder, seed)
                 mem = open_memory(folder, clock)
+                if callable(getattr(mem.index, "warm", None)):
+                    # as the daemon does at start: the local embedder's first load (~3 s) is not a search's cost
+                    await asyncio.to_thread(mem.index.warm)
                 ranked = getattr(mem, "ranked", None)
                 if ranked is not None:
                     await asyncio.to_thread(ranked.ensure_built)
