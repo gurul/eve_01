@@ -516,12 +516,18 @@ record.
 
 | State | Compact island (right side) | Expanded island and Lock Screen |
 |---|---|---|
-| Connecting | radio waves, moving | "Connecting…", "Opening the microphone", a round **mic** and **×** |
-| Listening | a running timer | "Listening…", "Pause or press to send", a round **↑** (send) and **×** |
-| Thinking | a pulsing "…" | what eve heard, a round **mic** and **×** |
-| Speaking | an animated waveform | what eve heard, a round **■** (cut in) and **×** |
+| Connecting | radio waves | "Connecting…", "Opening the microphone", a round **mic** and **×** |
+| Listening | a microphone and a running timer | "Listening…", "Pause or press to send", a round **↑** (send) and **×** |
+| Thinking | "…" and a running timer | what eve heard, a round **mic** and **×** |
+| Speaking | a waveform and a running timer | what eve heard, a round **■** (cut in) and **×** |
 | Taking notes | a red dot and a running timer | "Taking notes", "Press to stop", a round **■** and **×** |
 | Resting | a quiet waveform, dim eyes | "eve", "Hold to talk", a round **mic** and **×** |
+
+The compact island's right side has one fixed width in every state (`CompactStatus`), so the island does not
+change size during a call. Until 2026-12-07 thinking and speaking showed one small symbol. The island then shrank
+to the bare pill, and the owner reported "i dont see an island when it replies".
+Each Live Activity update logs what iOS holds after it (`live activity: speaking sent; iOS has speaking`), and
+each state iOS reports (`live activity: iOS says active`).
 
 A press with the microphone off shows **Connecting** at once, in the same step that asks iOS for the Live
 Activity. **Listening** follows when the microphone is on (0.2 to 0.4 s later), and its timer counts from then.

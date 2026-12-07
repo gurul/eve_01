@@ -149,6 +149,12 @@ final class TalkActivity {
             }
             diag("live activity: up (\(phase.rawValue))")
             current = activity.id
+            // What iOS does with it afterwards (active, stale, ended, dismissed), for Diagnostics.
+            Task.detached {
+                for await state in activity.activityStateUpdates {
+                    await MainActor.run { diag("live activity: iOS says \(state)") }
+                }
+            }
             endStrays()
             return
         }
@@ -163,6 +169,8 @@ final class TalkActivity {
             } else {
                 await activity.update(content)
             }
+            let shown = activity.content.state.phase.rawValue
+            await MainActor.run { diag("live activity: \(phase.rawValue) sent; iOS has \(shown)") }
         }
     }
 
