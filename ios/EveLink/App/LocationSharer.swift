@@ -243,8 +243,12 @@ final class LocationSharer: NSObject, ObservableObject {
             manager.distanceFilter = mode == 1 ? 5 : (mode == 2 ? 20 : (mode == 3 ? 30 : 50))
             manager.pausesLocationUpdatesAutomatically = !wantTrack
             manager.allowsBackgroundLocationUpdates = wantTrack
-            manager.showsBackgroundLocationIndicator = wantTrack
         }
+        // The blue arrow at the island. With "Always" iOS lets the app leave it off, and tracking is always on, so
+        // it is off (owner, 2026-12-07: "why does blue arrow always appear on island"). With "While using the app"
+        // iOS shows it whatever this says.
+        let indicator = wantTrack && permission != .always
+        if manager.showsBackgroundLocationIndicator != indicator { manager.showsBackgroundLocationIndicator = indicator }
         // standard updates: the app on screen, or a tracking session
         let wantUpdates = share && (active || wantTrack)
         if wantUpdates != updating {

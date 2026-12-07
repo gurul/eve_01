@@ -29,7 +29,7 @@ keeps both in the [places](places.md) history.
   leaves with the next batch on the [track route](#the-track-route), so a dead spot leaves no hole in the day.
   A fix that the Mac refuses (400, 403, or a Mac too old to have the route) is not kept.
 - **Tracking** takes GPS fixes with the app closed too. It is always on unless you pause it in the
-  [Movement](movement.md#on-the-phone) sheet. iOS shows its location indicator for all of it. It works with
+  [Movement](movement.md#on-the-phone) sheet. With "While using the app" iOS shows its blue location indicator for all of it. With "Always" Eve Link turns that indicator off, and iOS shows only its small arrow in the status bar. It works with
   "While using the app" as well, because it starts with the app open, until iOS closes the app. When no point
   was a move for 3 minutes, GPS rests: the phone takes coarse fixes only, and a fix more than 40 m from the last
   point (and farther than its own doubt) starts GPS again. The phone keeps a fix
