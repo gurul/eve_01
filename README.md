@@ -219,7 +219,7 @@ The [Telegram door](docs/stackchan/telegram.md) is **off by default**. With it o
 - **Rides in your pocket.** Press the iPhone's Action Button, or hold to talk in the
   **Eve Link** app, and eve answers on the phone, even when it is locked. Each
   turn goes to the daemon as a call, and one transcription turn includes your pauses.
-  After eve answers, the call stays open for 3 minutes (Settings in the app changes it), so eve stays in the
+  After eve answers, the call stays open for 15 seconds (Settings in the app changes it), so eve stays in the
   Dynamic Island and the next press starts at once.
   `/stick` in Telegram pairs the app. You can also text eve in the app: replies stream
   in, with tables and charts where they help, and are not posted to Telegram. See

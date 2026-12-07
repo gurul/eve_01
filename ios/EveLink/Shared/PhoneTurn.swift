@@ -385,8 +385,10 @@ enum PhoneTurnError: Error, Equatable, CustomStringConvertible {
 enum CallWindow {
     static let key = "call.window"
     /// The choices Settings offers, in seconds.
-    static let choices: [TimeInterval] = [45, 180, 600]
-    static let standard: TimeInterval = 180
+    static let choices: [TimeInterval] = [15, 45, 180, 600]
+    /// Owner, 2026-12-07: "i want island to disappear if not in active use after 15s". The island is up as long as
+    /// the call, so the call ends 15 s after eve finishes.
+    static let standard: TimeInterval = 15
     /// A turn eve never answers, a notes write-up that never comes, and voice mode in the background wait this long.
     static let unanswered: TimeInterval = 45
 
@@ -402,7 +404,7 @@ enum CallWindow {
 
     /// How long the quiet timer waits. `resting`: eve has answered and no turn is open. Voice mode keeps its own 45 s.
     static func hangUpAfter(resting: Bool, handsFree: Bool, window: TimeInterval) -> TimeInterval {
-        resting && !handsFree ? max(window, unanswered) : unanswered
+        resting && !handsFree ? window : unanswered
     }
 
     static func title(_ seconds: TimeInterval) -> String {
@@ -410,12 +412,11 @@ enum CallWindow {
     }
 }
 
-/// How long the island stays after the call (owner, 2026-12-07: "proactive and constant unless it isn't used for a
-/// while… there should be an automatic sleep"). A call that ended leaves the island resting, with the microphone
-/// off, and the island sleeps after `sleepAfter` with no press. Only a running app can end a Live Activity, so the
-/// island rests only while something keeps the app running (movement tracking); else it leaves with the call.
+/// The island after the call. It does not rest: it leaves with the call, which ends CallWindow's time after eve
+/// finishes (owner, 2026-12-07: "i want island to disappear if not in active use after 15s"). A rest of
+/// `sleepAfter` with the microphone off exists in TalkActivity for a later choice, and `rests` keeps it off.
 enum IslandRule {
     static let sleepAfter: TimeInterval = 15 * 60
 
-    static func rests(appKeepsRunning: Bool) -> Bool { appKeepsRunning }
+    static func rests(appKeepsRunning: Bool) -> Bool { false }
 }

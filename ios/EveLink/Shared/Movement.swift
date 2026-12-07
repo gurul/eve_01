@@ -29,7 +29,7 @@ enum TrackRule {
     /// A fix vaguer than this is not a point of a path: GPS has not locked yet, or the phone is deep indoors.
     static let maxAccuracyM = 65.0
     /// Standing still, one point this often: the path then shows the stop, and eve's copy of "here" stays fresh.
-    static let heartbeat: TimeInterval = 60
+    static let heartbeat: TimeInterval = 300
     /// A fix older than this when it arrives is Core Location's cached one, not where the phone is now.
     static let maxAge: TimeInterval = 60
     /// Tracking is always on, so the battery is saved another way: with no move for this long the phone rests
@@ -40,23 +40,29 @@ enum TrackRule {
     static let batch = 200
     /// A send goes out when this many points wait, or when the oldest has waited this long.
     static let flushCount = 40
-    static let flushAfter: TimeInterval = 20
+    static let flushAfter: TimeInterval = 60
+    /// Light tracking (the default; owner, 2026-12-07: "a more lightweight tracker for gps so its not very battery
+    /// intensive") asks iOS for 100 m accuracy, which Wi-Fi and cell towers give with the GPS receiver off. Its
+    /// fixes are coarser, so a point may be this vague and must be this far from the last one.
+    static let lightMaxAccuracyM = 100.0
+    static let lightMinMove = 30.0
 
-    static func keep(_ fix: LocationFix, last: LocationFix?, now: Date) -> Bool {
-        guard fix.accuracyM <= maxAccuracyM, now.timeIntervalSince(fix.at) <= maxAge else { return false }
+    static func keep(_ fix: LocationFix, last: LocationFix?, now: Date, light: Bool = false) -> Bool {
+        guard fix.accuracyM <= (light ? lightMaxAccuracyM : maxAccuracyM),
+              now.timeIntervalSince(fix.at) <= maxAge else { return false }
         guard let last else { return true }
         let gap = fix.at.timeIntervalSince(last.at)
         if gap < minGap { return false }                 // also a fix older than the last one
         if gap >= heartbeat { return true }
         // A move counts when it is longer than the step and longer than half the fix's own doubt: a still phone's
         // fixes wander by a few metres, and that is not a walk.
-        return moved(fix, last: last)
+        return moved(fix, last: last, light: light)
     }
 
     /// `fix` is a move from `last`, not a still phone's wander and not a standing-still point.
-    static func moved(_ fix: LocationFix, last: LocationFix?) -> Bool {
+    static func moved(_ fix: LocationFix, last: LocationFix?, light: Bool = false) -> Bool {
         guard let last else { return true }
-        return fix.distance(to: last) >= max(minMove, fix.accuracyM / 2)
+        return fix.distance(to: last) >= max(light ? lightMinMove : minMove, fix.accuracyM / 2)
     }
 
     /// The phone did not move since `lastMove`: GPS may rest.

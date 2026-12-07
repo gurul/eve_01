@@ -24,7 +24,8 @@ TOKEN = "call-token-CANARY-NOT-A-KEY-7f3c"
 # lite branched from. If phone_call.py changes on purpose outside serve_socket, record the new file's hash here.
 # Re-recorded 2026-11-06: English locked (no EVE_CALL_LANGUAGE) and Kokoro as the call's voice.
 # Re-recorded 2026-11-07: deepgram/aura-2 is the default voice again; Kokoro only with EVE_CALL_TTS=kokoro.
-BASE_SHA256 = "147a326f8ce9121b266f51df0fa3f592e60faee2a019ae787a049f95f7ab26de"
+# Re-recorded 2026-12-07: speech_cost (a Gemini TTS model's cost is estimated by token; deepgram/aura-2 costs the same).
+BASE_SHA256 = "0705fab2334a93fc97fb25af62b92b0a48a61119f3a0f8ae240b99d5118bfa06"
 
 
 def without_serve_socket(text: str) -> str:

@@ -1426,7 +1426,15 @@ check(mvKeep(mvFix(1.1, at: 5), mvFirst), "12 m is a move")
 check(!mvKeep(mvFix(1.1, at: 5, acc: 40), mvFirst) && mvKeep(mvFix(2.3, at: 5, acc: 40), mvFirst),
       "a vague fix must move further than half its own doubt")
 check(!mvKeep(mvFix(0, at: 30), mvFirst) && mvKeep(mvFix(0, at: TrackRule.heartbeat), mvFirst),
-      "standing still: one point a minute")
+      "standing still: one point every five minutes")
+check(TrackRule.keep(mvFix(0, at: 0, acc: 80), last: nil, now: mvT0.addingTimeInterval(1), light: true)
+      && !TrackRule.keep(mvFix(0, at: 0, acc: 120), last: nil, now: mvT0.addingTimeInterval(1), light: true),
+      "light tracking takes a fix up to 100 m vague")
+check(!TrackRule.keep(mvFix(2, at: 5), last: mvFirst, now: mvT0.addingTimeInterval(6), light: true)
+      && TrackRule.keep(mvFix(3, at: 5), last: mvFirst, now: mvT0.addingTimeInterval(6), light: true)
+      && !TrackRule.moved(mvFix(5, at: 5, acc: 120), last: mvFirst, light: true),
+      "light tracking: a point is at least 30 m from the last one, and half its own doubt")
+check(TrackRule.heartbeat == 300 && TrackRule.flushAfter == 60, "a still phone and the sends are spaced to save the radio")
 check(!mvKeep(mvFix(3, at: -10), mvFirst), "a fix older than the last point is not a point")
 check(TrackRule.still(lastMove: mvT0, now: mvT0.addingTimeInterval(TrackRule.stillAfter))
       && !TrackRule.still(lastMove: mvT0, now: mvT0.addingTimeInterval(TrackRule.stillAfter - 1)),
@@ -1563,21 +1571,22 @@ check(!ControlsInfo(lights: [], spotify: true, firetv: false).available.contains
 print("MOVEMENT_OK")
 
 // ---- how long a call stays open (Shared/PhoneTurn.swift CallWindow, docs/action-button.md) --------------------------
-check(CallWindow.window(stored: nil) == 180 && CallWindow.window(stored: 45) == 45 && CallWindow.window(stored: 600) == 600
-      && CallWindow.window(stored: 7) == 180 && CallWindow.window(stored: 86_400) == 180,
+check(CallWindow.window(stored: nil) == 15 && CallWindow.window(stored: 45) == 45 && CallWindow.window(stored: 600) == 600
+      && CallWindow.window(stored: 7) == 15 && CallWindow.window(stored: 86_400) == 15,
       "the call window is one of the choices; anything else is 3 minutes")
-check(CallWindow.choices == [45, 180, 600] && CallWindow.choices.contains(CallWindow.standard), "the choices Settings offers")
+check(CallWindow.choices == [15, 45, 180, 600] && CallWindow.choices.contains(CallWindow.standard), "the choices Settings offers")
 check(CallWindow.hangUpAfter(resting: true, handsFree: false, window: 180) == 180
       && CallWindow.hangUpAfter(resting: true, handsFree: false, window: 600) == 600
-      && CallWindow.hangUpAfter(resting: true, handsFree: false, window: 45) == 45, "a resting call waits for the window")
+      && CallWindow.hangUpAfter(resting: true, handsFree: false, window: 45) == 45
+      && CallWindow.hangUpAfter(resting: true, handsFree: false, window: 15) == 15, "a resting call waits for the window")
 check(CallWindow.hangUpAfter(resting: false, handsFree: false, window: 600) == 45, "a turn eve has not answered keeps 45 s")
 check(CallWindow.hangUpAfter(resting: true, handsFree: true, window: 600) == 45
       && CallWindow.hangUpAfter(resting: false, handsFree: true, window: 600) == 45, "voice mode keeps its own 45 s")
-check(CallWindow.title(45) == "45 seconds" && CallWindow.title(60) == "1 minute" && CallWindow.title(180) == "3 minutes"
+check(CallWindow.title(15) == "15 seconds" && CallWindow.title(45) == "45 seconds" && CallWindow.title(60) == "1 minute" && CallWindow.title(180) == "3 minutes"
       && CallWindow.title(600) == "10 minutes", "the picker's words")
 let cwDefaults = UserDefaults(suiteName: "eve-link-tests-call-window")!
 cwDefaults.removePersistentDomain(forName: "eve-link-tests-call-window")
-check(CallWindow.chosen(cwDefaults) == 180, "nothing chosen: 3 minutes")
+check(CallWindow.chosen(cwDefaults) == 15, "nothing chosen: 15 seconds")
 cwDefaults.set(600.0, forKey: CallWindow.key)
 check(CallWindow.chosen(cwDefaults) == 600, "the chosen window is read back")
 cwDefaults.removePersistentDomain(forName: "eve-link-tests-call-window")
@@ -1586,8 +1595,8 @@ check(CallPhase.connecting.title == "Connecting…" && CallPhase.connecting.next
       "the island's Connecting and resting states have their words")
 check(CallPhase(rawValue: "connecting") == .connecting && CallPhase(rawValue: "ready") == .ready,
       "the widget decodes the new states by name")
-check(IslandRule.sleepAfter == 15 * 60 && IslandRule.rests(appKeepsRunning: true) && !IslandRule.rests(appKeepsRunning: false),
-      "the island rests for 15 minutes, and only while the app keeps running")
+check(!IslandRule.rests(appKeepsRunning: true) && !IslandRule.rests(appKeepsRunning: false),
+      "the island does not rest: it leaves with the call")
 print("CALL_WINDOW_OK")
 // eve's expressions in the voice-mode face (Shared/FaceExpression.swift, docs/voice-mode.md, Expressions).
 func expressionMessage(_ json: String) -> FaceExpressionRequest? {

@@ -111,8 +111,8 @@ from . import (
     meet,
     memory_cues,
     memory_sources,
-    muse_pi,
     menu_tools,
+    muse_pi,
     nyt,
     opentable,
     phone_location,
@@ -5736,7 +5736,8 @@ class TelegramInlet:
         app_block, after_tool = "", ""
         grade = _APP_GRADE.get() if _FROM_APP.get() is not None else "auto"   # the speed dial's (GRADES)
         if _FROM_APP.get() is not None:
-            from .link_chat import app_after_tool as _app_after_tool, app_block as _app_block
+            from .link_chat import app_after_tool as _app_after_tool
+            from .link_chat import app_block as _app_block
 
             app_block = _app_block()
             # After a tool's result the turn reads one more line on the reply's form (link_chat.APP_AFTER_TOOL: with

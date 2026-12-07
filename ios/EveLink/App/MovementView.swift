@@ -268,6 +268,12 @@ struct MovementControls: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(location.tracking ? "Stops recording until you resume it" : "Records your path again")
+            Picker("Tracking accuracy", selection: Binding(get: { location.trackLight },
+                                                           set: { location.setTrackLight($0) })) {
+                Text("Light").tag(true)
+                Text("Precise").tag(false)
+            }
+            .pickerStyle(.segmented)
             Text(trackLine).font(.footnote).foregroundStyle(.white.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -278,7 +284,8 @@ struct MovementControls: View {
             return location.trackPaused ? "Tracking is paused. eve records only what the phone sends while Eve Link is open."
                                         : "Tracking starts when Eve Link can use your location."
         }
-        let state = location.trackResting ? "Tracking · GPS rests while you are still" : "Tracking with GPS"
+        let state = location.trackLight ? "Light: Wi-Fi and cell towers, GPS off. Low battery use, a coarser path"
+            : (location.trackResting ? "Precise: GPS rests while you are still" : "Precise: GPS on. More battery use")
         return location.trackWaiting > 0 ? "\(state) · \(location.trackWaiting) points waiting to send" : state
     }
 

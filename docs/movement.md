@@ -131,8 +131,9 @@ The sheet is a map of one day (`ios/EveLink/App/MovementView.swift`), in Apple's
 - **Tracking is always on** (owner, 2026-12-07: "movement should always be tracking"). It starts at launch, when
   the app comes forward and when the permission arrives
   ([what tracking takes](phone-location.md#what-the-phone-sends-and-when)). **Pause tracking** turns it off
-  until you press **Resume tracking**. The line under the button says whether GPS runs or rests, and how many
-  points wait to be sent. The map follows the phone until you move it. While the sheet is open it reads today
+  until you press **Resume tracking**. **Light** / **Precise** under the button chooses between low battery use with
+  a coarser path and GPS ([the two modes](phone-location.md#battery)). The line under it says what runs, and
+  how many points wait to be sent. The map follows the phone until you move it. While the sheet is open it reads today
   again every 15 seconds while tracking, every minute otherwise.
 - With "While using the app", iOS stops tracking when it closes Eve Link, until you open it again. The card says
   so and has a **Settings** button. For the whole day, choose **Always** for Eve Link in iOS's location settings:

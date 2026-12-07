@@ -47,8 +47,12 @@ monitoring rides on the cell radio and is the cheapest location service iOS has.
 while the app is open, at 100 m accuracy (not GPS-precise), and iOS pauses them when the phone is still.
 Place lookups are rate-limited and cached. Turning sharing off stops every location service.
 
-Tracking is the exception. It runs the GPS while you move and rests it while you are still, so a day at a desk
-costs little and a day on the road costs the most. **Pause tracking** in the Movement sheet turns it off.
+Tracking has two modes, chosen in the Movement sheet. **Light** is the default (owner, 2026-12-07: "a more
+lightweight tracker for gps so its not very battery intensive"): the phone asks iOS for 100 m accuracy, which
+Wi-Fi and cell towers give with the GPS receiver off. A point may be up to 100 m vague and is at least 30 m from
+the last one, so the path is coarser, and thin where there is no Wi-Fi. **Precise** runs the GPS while you move
+and rests it while you are still. In both modes a still phone adds one point every 5 minutes, and points leave
+the phone at most once a minute, so the radio wakes less often. **Pause tracking** turns tracking off.
 
 ## The route
 

@@ -49,15 +49,11 @@ Other limits:
   turn is not hung up for silence: you end it by letting go.
 - Every phone turn is sent after 60 seconds, held or not.
 - A turn shorter than 0.35 s is a tap, and the daemon ignores it.
-- After eve answers, the call stays open for the next press: 3 minutes,
-  or what **Settings > Talk on this phone > Keep the call open** says
-  (45 seconds, 3 minutes or 10 minutes; `CallWindow`). eve stays in the
-  Dynamic Island for that time, and a press on an open call starts at once,
-  with no microphone start to wait for. The price: the microphone indicator
-  stays on while the call is open, because one audio engine records and
-  plays for the whole call, and other apps' sound stays paused. While the
-  call rests, eve reads nothing typed out on it; only work that a press on
-  this call began is spoken.
+- After eve answers, the call stays open for the next press for 15 seconds, then it ends and the island leaves
+  (owner, 2026-12-07: "i want island to disappear if not in active use after 15s"). Settings > **Keep the call
+  open** changes it (15 seconds, 45 seconds, 3 minutes or 10 minutes; `CallWindow`). A press inside that time
+  starts with no microphone start. The microphone indicator stays on and other apps' sound stays paused for that
+  time.
 - A turn that eve does not answer, and a notes write-up that does not come,
   still end the call after 45 quiet seconds.
 - If the audio route changes during a call (AirPods or a Bluetooth headset
@@ -538,14 +534,11 @@ the phone the island looked empty until the release.
 The round white button is a press (`TalkIntent`); its symbol is what a press does now.
 **×** hangs up the call (`EndCallIntent`).
 
-After the call ends the island **rests**: the microphone is off, and a press starts a turn. It sleeps after 15
-minutes with no press (`IslandRule.sleepAfter`), and **×** takes it away at once. Only a running app can end a
-Live Activity, so the island rests only while movement tracking keeps Eve Link running. Without tracking, the
-island leaves with the call, as before. If iOS ends the app during a rest, the island stays until iOS removes
-it or Eve Link next opens.
+The island does not rest after the call (`IslandRule.rests` is off). A rest state exists in `TalkActivity`
+(microphone off, "Hold to talk", a sleep after 15 minutes), and it needs a running app to end it.
 
-Without a rest, the Live Activity is up exactly as long as the call. It leaves when the call ends: after the time
-**Keep the call open** gives (3 minutes unless you change it), or when you press **×**. Until 2026-12-07 the call
+The Live Activity is up exactly as long as the call. It leaves when the call ends: after the time
+**Keep the call open** gives (15 seconds unless you change it), or when you press **×**. Until 2026-12-07 the call
 ended after 45 quiet seconds, so the island showed only briefly. iOS hides an app's own Live Activity from the
 island while that app is on screen. An app that iOS has suspended cannot end its Live Activity later, so the
 island cannot stay longer than the call.

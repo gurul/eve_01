@@ -65,6 +65,18 @@ final class LocationSharer: NSObject, ObservableObject {
     @Published private(set) var trackPaused = UserDefaults.standard.bool(forKey: "location.trackPaused")
     /// GPS rests: the phone did not move for TrackRule.stillAfter, so only coarse fixes come until it leaves.
     @Published private(set) var trackResting = false
+    /// Light tracking: 100 m accuracy with the GPS receiver off (TrackRule). The default; Precise is the owner's choice.
+    @Published private(set) var trackLight = UserDefaults.standard.object(forKey: "location.trackLight") as? Bool ?? true
+
+    func setTrackLight(_ on: Bool) {
+        guard on != trackLight else { return }
+        trackLight = on
+        UserDefaults.standard.set(on, forKey: "location.trackLight")
+        trackResting = false
+        lastMove = Date()
+        diag("location: tracking is \(on ? "light" : "precise")")
+        apply()
+    }
     @Published private(set) var trackStarted: Date?
     /// Points this session has kept, and points not on the Mac yet.
     @Published private(set) var trackPoints = 0
@@ -72,7 +84,7 @@ final class LocationSharer: NSObject, ObservableObject {
     @Published private(set) var trackProblem: String?
 
     private var manager: CLLocationManager?
-    private var trackMode = 0                 // what the manager is set up for: 0 no tracking, 1 GPS, 2 resting
+    private var trackMode = 0                 // what the manager is set up for: 0 no tracking, 1 GPS, 2 resting, 3 light
     private var lastMove = Date()             // when a point last was a move
     private var points = TrackQueue()
     private var waitingSince: Date?           // when the oldest waiting point was kept
@@ -224,11 +236,11 @@ final class LocationSharer: NSObject, ObservableObject {
         let share = enabled && permission.granted
         // a tracking session: GPS, every few metres, with the app closed too (iOS shows its blue indicator)
         let wantTrack = share && tracking
-        let mode = !wantTrack ? 0 : (trackResting ? 2 : 1)
+        let mode = !wantTrack ? 0 : (trackLight ? 3 : (trackResting ? 2 : 1))
         if mode != trackMode {
             trackMode = mode
             manager.desiredAccuracy = mode == 1 ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters
-            manager.distanceFilter = mode == 1 ? 5 : (mode == 2 ? 20 : 50)
+            manager.distanceFilter = mode == 1 ? 5 : (mode == 2 ? 20 : (mode == 3 ? 30 : 50))
             manager.pausesLocationUpdatesAutomatically = !wantTrack
             manager.allowsBackgroundLocationUpdates = wantTrack
             manager.showsBackgroundLocationIndicator = wantTrack
@@ -360,7 +372,7 @@ final class LocationSharer: NSObject, ObservableObject {
             MainActor.assumeIsolated {
                 let s = LocationSharer.shared
                 guard s.tracking else { return }
-                if !s.trackResting, TrackRule.still(lastMove: s.lastMove, now: Date()) {
+                if !s.trackLight, !s.trackResting, TrackRule.still(lastMove: s.lastMove, now: Date()) {
                     s.trackResting = true
                     diag("location: still, GPS rests")
                     s.apply()
@@ -386,8 +398,8 @@ final class LocationSharer: NSObject, ObservableObject {
             diag("location: moving, GPS on")
             apply()
         }
-        for fix in fixes where TrackRule.keep(fix, last: lastTrackFix, now: now) {
-            if TrackRule.moved(fix, last: lastTrackFix) { lastMove = now }
+        for fix in fixes where TrackRule.keep(fix, last: lastTrackFix, now: now, light: trackLight) {
+            if TrackRule.moved(fix, last: lastTrackFix, light: trackLight) { lastMove = now }
             lastTrackFix = fix
             if points.isEmpty { waitingSince = now }
             points.add(fix)
