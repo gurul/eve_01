@@ -153,7 +153,11 @@ final class PhoneAudio: PhoneVoice {
     private func setCategory() throws {
         let options: AVAudioSession.CategoryOptions = earpiece ? [.allowBluetoothHFP]
                                                                : [.defaultToSpeaker, .allowBluetoothHFP]
-        try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: options)
+        let session = AVAudioSession.sharedInstance()
+        // Already so (the launch's prewarm, or the call before): setting it again cost a press 160 ms of its 338 ms
+        // (measured on the phone, 2026-12-06), for nothing.
+        if session.category == .playAndRecord, session.mode == .voiceChat, session.categoryOptions == options { return }
+        try session.setCategory(.playAndRecord, mode: .voiceChat, options: options)
     }
 
     /// Tap the input in its current format and start the engine.

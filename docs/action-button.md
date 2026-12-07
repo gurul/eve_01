@@ -118,9 +118,11 @@ You need the daemon with the Telegram door and the Mini App on
   (`PCM16.sampleRate`). eve's reply plays on a player node. The audio session is
   `.playAndRecord` / `.voiceChat` with voice processing, so echo cancellation
   keeps eve's voice out of the microphone. At launch the app builds the
-  engine's graph once (`prewarm`), so the first press does not pay for it.
-  Each microphone start logs where its time went, for example
-  `mic: start took 412 ms (category 3, session 251, engine 158, wired before)`.
+  engine's graph once and sets the audio category (`prewarm`), so a press
+  does not pay for either. Each microphone start logs where its time went.
+  A press on the phone on 2026-12-06 logged
+  `mic: start took 338 ms (category 160, session 0, engine 178, wired before)`;
+  since then a category that is already set is not set again.
 - `Shared/Relay.swift`: `press()`, `holdBegan()` and `holdEnded()` send the
   call's `talk`, audio and `done` frames, and eve's reply plays on the
   phone's speaker.
