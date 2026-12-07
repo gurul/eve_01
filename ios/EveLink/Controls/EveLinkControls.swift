@@ -42,6 +42,8 @@ private enum Look {
     static func subtitle(_ state: TalkActivityAttributes.ContentState) -> String {
         if !state.heard.isEmpty, state.phase != .listening, state.phase != .notes { return "\u{201C}\(state.heard)\u{201D}" }
         switch state.phase {
+        case .connecting: return "Opening the microphone"
+        case .ready: return "Hold to talk"
         case .listening: return "Pause or press to send"
         case .thinking: return "Thinking"
         case .speaking: return "Press to cut in"
@@ -71,7 +73,7 @@ private struct Eyes: View {
             eye
             eye
         }
-        .opacity(phase == .waiting || phase == .ended ? 0.6 : 1)
+        .opacity(phase == .waiting || phase == .ended || phase == .ready ? 0.6 : 1)
         .accessibilityHidden(true)
     }
 
@@ -102,6 +104,10 @@ private struct Status: View {
                     .frame(width: state.phase == .notes ? timerWidth + 14 : timerWidth, alignment: .trailing)
             }
             .foregroundStyle(Look.ink)
+        case .connecting:
+            Image(systemName: "dot.radiowaves.left.and.right")
+                .symbolEffect(.variableColor.iterative, options: .repeating)
+                .foregroundStyle(Look.ink)
         case .thinking:
             Image(systemName: "ellipsis")
                 .symbolEffect(.variableColor.iterative, options: .repeating)
@@ -110,7 +116,7 @@ private struct Status: View {
             Image(systemName: "waveform")
                 .symbolEffect(.variableColor.iterative, options: .repeating)
                 .foregroundStyle(Look.ink)
-        case .waiting, .ended:
+        case .waiting, .ended, .ready:
             Image(systemName: "waveform").foregroundStyle(Look.quiet)
         }
     }

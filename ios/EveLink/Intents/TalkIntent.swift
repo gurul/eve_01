@@ -73,6 +73,7 @@ struct EndCallIntent: LiveActivityIntent {
         #if !WIDGET_EXTENSION
         diag("intent: end call")
         PhoneLink.relay.endPhoneCall()
+        TalkActivity.shared.dismiss()      // End takes the island away at once, with no rest
         #endif
         return .result()
     }

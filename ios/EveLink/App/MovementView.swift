@@ -255,15 +255,10 @@ struct MovementControls: View {
                 HStack(spacing: 8) {
                     if location.tracking {
                         Circle().fill(Color.red).frame(width: 8, height: 8)
-                        Text("Stop tracking")
-                        if let started = location.trackStarted {
-                            TimelineView(.periodic(from: started, by: 1)) { context in
-                                Text(MovementWords.clock(context.date.timeIntervalSince(started))).monospacedDigit()
-                            }
-                        }
+                        Text("Pause tracking")
                     } else {
                         Image(systemName: "location.fill")
-                        Text("Start tracking")
+                        Text("Resume tracking")
                     }
                 }
                 .font(.body.weight(.semibold))
@@ -272,7 +267,7 @@ struct MovementControls: View {
                 .background(Capsule().fill(location.tracking ? Color.white.opacity(0.14) : Color.white))
             }
             .buttonStyle(.plain)
-            .accessibilityHint(location.tracking ? "Ends the session" : "Records your path with GPS until you stop it")
+            .accessibilityHint(location.tracking ? "Stops recording until you resume it" : "Records your path again")
             Text(trackLine).font(.footnote).foregroundStyle(.white.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -280,10 +275,11 @@ struct MovementControls: View {
 
     private var trackLine: String {
         guard location.tracking else {
-            return "Records your path with GPS, with the app closed too. It stops by itself after 4 hours."
+            return location.trackPaused ? "Tracking is paused. eve records only what the phone sends while Eve Link is open."
+                                        : "Tracking starts when Eve Link can use your location."
         }
-        let kept = location.trackPoints == 1 ? "1 point" : "\(location.trackPoints) points"
-        return location.trackWaiting > 0 ? "\(kept) · \(location.trackWaiting) waiting to send" : kept
+        let state = location.trackResting ? "Tracking · GPS rests while you are still" : "Tracking with GPS"
+        return location.trackWaiting > 0 ? "\(state) · \(location.trackWaiting) points waiting to send" : state
     }
 
     /// Why the day may be thin, and where to change it. nil when eve sees the phone all day.
@@ -292,7 +288,7 @@ struct MovementControls: View {
         switch location.permission {
         case .always: return nil
         case .whileUsing:
-            return "eve sees where you go only while Eve Link is open or tracking. For the whole day, choose Always."
+            return "iOS stops tracking when it closes Eve Link, until you open it again. For the whole day, choose Always."
         case .notAsked: return "Eve Link has not asked for your location yet."
         case .denied, .restricted: return "Eve Link may not use your location."
         }

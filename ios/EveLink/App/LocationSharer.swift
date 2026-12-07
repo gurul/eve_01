@@ -58,8 +58,13 @@ final class LocationSharer: NSObject, ObservableObject {
     @Published private(set) var placesProblem: String?
     @Published private(set) var forgetting = false
 
-    /// A tracking session is running (the Movement sheet's switch).
+    /// Tracking is running. It is always on (owner, 2026-12-07: "movement should always be tracking") unless the
+    /// owner paused it in the Movement sheet: it starts at launch, when the app comes forward and when the
+    /// permission arrives.
     @Published private(set) var tracking = false
+    @Published private(set) var trackPaused = UserDefaults.standard.bool(forKey: "location.trackPaused")
+    /// GPS rests: the phone did not move for TrackRule.stillAfter, so only coarse fixes come until it leaves.
+    @Published private(set) var trackResting = false
     @Published private(set) var trackStarted: Date?
     /// Points this session has kept, and points not on the Mac yet.
     @Published private(set) var trackPoints = 0
@@ -67,7 +72,8 @@ final class LocationSharer: NSObject, ObservableObject {
     @Published private(set) var trackProblem: String?
 
     private var manager: CLLocationManager?
-    private var trackingApplied = false       // the manager is set up for a session (GPS, background updates)
+    private var trackMode = 0                 // what the manager is set up for: 0 no tracking, 1 GPS, 2 resting
+    private var lastMove = Date()             // when a point last was a move
     private var points = TrackQueue()
     private var waitingSince: Date?           // when the oldest waiting point was kept
     private var lastTrackFix: LocationFix?
@@ -101,7 +107,8 @@ final class LocationSharer: NSObject, ObservableObject {
         static let lastSentAt = "location.lastSentAt"
         static let place = "location.place"           // the last place name and where it was named
         static let visits = "location.visitQueue"     // visits not sent yet (VisitQueue), on this phone only
-        static let trackStarted = "location.trackStarted"   // a tracking session is running since then
+        static let trackStarted = "location.trackStarted"   // tracking runs since then
+        static let trackPaused = "location.trackPaused"     // the owner paused tracking in the Movement sheet
     }
 
     private override init() {
@@ -130,17 +137,6 @@ final class LocationSharer: NSObject, ObservableObject {
         points = Self.loadQueue()
         trackWaiting = points.count
         if !points.isEmpty { waitingSince = Date() }
-        // A session that was running when iOS ended the app carries on, unless its four hours are over.
-        if let started = UserDefaults.standard.object(forKey: Key.trackStarted) as? Date {
-            if TrackRule.expired(started: started, now: Date()) {
-                UserDefaults.standard.removeObject(forKey: Key.trackStarted)
-            } else {
-                tracking = true
-                trackStarted = started
-                startTrackTimer()
-                diag("location: tracking carries on after a relaunch")
-            }
-        }
         // The app's own active / background notifications as well as the scene's phase: SwiftUI's onChange does
         // not report the phase a scene starts in, and a launch straight to .active must start the updates.
         let center = NotificationCenter.default
@@ -152,6 +148,7 @@ final class LocationSharer: NSObject, ObservableObject {
         }
         if UIApplication.shared.applicationState == .active { active = true }
         apply()
+        autoTrack()
     }
 
     /// The scene's phase (EveLinkApp): standard updates only while the app is on screen.
@@ -164,6 +161,7 @@ final class LocationSharer: NSObject, ObservableObject {
         active = now
         if now { askIfNeeded() }
         apply()
+        if now { autoTrack() }
         if now { flushTrack() } else { saveQueue() }      // what waits is on disk before iOS can end the app
     }
 
@@ -182,6 +180,7 @@ final class LocationSharer: NSObject, ObservableObject {
             dropWaiting()        // off means nothing more leaves this phone, the points that waited too
         }
         apply()
+        if on { autoTrack() }
     }
 
     func openSettings() {
@@ -225,10 +224,11 @@ final class LocationSharer: NSObject, ObservableObject {
         let share = enabled && permission.granted
         // a tracking session: GPS, every few metres, with the app closed too (iOS shows its blue indicator)
         let wantTrack = share && tracking
-        if wantTrack != trackingApplied {
-            trackingApplied = wantTrack
-            manager.desiredAccuracy = wantTrack ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters
-            manager.distanceFilter = wantTrack ? 5 : 50
+        let mode = !wantTrack ? 0 : (trackResting ? 2 : 1)
+        if mode != trackMode {
+            trackMode = mode
+            manager.desiredAccuracy = mode == 1 ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters
+            manager.distanceFilter = mode == 1 ? 5 : (mode == 2 ? 20 : 50)
             manager.pausesLocationUpdatesAutomatically = !wantTrack
             manager.allowsBackgroundLocationUpdates = wantTrack
             manager.showsBackgroundLocationIndicator = wantTrack
@@ -298,13 +298,28 @@ final class LocationSharer: NSObject, ObservableObject {
 
     // ---- tracking ------------------------------------------------------------------------------------------
 
-    /// Start a session (the Movement sheet). Needs sharing on, a permission and a pairing; false when one is missing.
+    /// Start tracking unless the owner paused it. Called at launch, when the app comes forward, when the permission
+    /// or the sharing switch changes. With "While using the app" iOS starts it only with the app on screen.
+    private func autoTrack() {
+        if !trackPaused { start() }
+    }
+
+    /// The Movement sheet's Resume. Needs sharing on, a permission and a pairing; false when one is missing.
     @discardableResult
     func startTracking() -> Bool {
+        trackPaused = false
+        UserDefaults.standard.set(false, forKey: Key.trackPaused)
+        return start()
+    }
+
+    @discardableResult
+    private func start() -> Bool {
         guard enabled, permission.granted, endpoint() != nil else { return false }
         guard !tracking else { return true }
         let now = Date()
         tracking = true
+        trackResting = false
+        lastMove = now
         trackStarted = now
         trackPoints = 0
         trackProblem = nil
@@ -316,11 +331,17 @@ final class LocationSharer: NSObject, ObservableObject {
         return true
     }
 
-    func stopTracking() { endTracking(why: "stopped") }
+    /// The Movement sheet's Pause: off until the owner resumes it.
+    func stopTracking() {
+        trackPaused = true
+        UserDefaults.standard.set(true, forKey: Key.trackPaused)
+        endTracking(why: "paused")
+    }
 
     private func endTracking(why: String) {
         guard tracking else { return }
         tracking = false
+        trackResting = false
         trackStarted = nil
         lastTrackFix = nil
         UserDefaults.standard.removeObject(forKey: Key.trackStarted)
@@ -331,7 +352,7 @@ final class LocationSharer: NSObject, ObservableObject {
         flushTrack()
     }
 
-    /// While a session runs: every 10 s, send what waits when it is due, and end the session when its time is up.
+    /// While tracking runs: every 10 s, send what waits when it is due, and let GPS rest when the phone is still.
     /// A still phone gets no fixes, so the last points of a walk need this timer to leave the phone.
     private func startTrackTimer() {
         trackTimer?.invalidate()
@@ -339,9 +360,10 @@ final class LocationSharer: NSObject, ObservableObject {
             MainActor.assumeIsolated {
                 let s = LocationSharer.shared
                 guard s.tracking else { return }
-                if let started = s.trackStarted, TrackRule.expired(started: started, now: Date()) {
-                    s.endTracking(why: "four hours passed")
-                    return
+                if !s.trackResting, TrackRule.still(lastMove: s.lastMove, now: Date()) {
+                    s.trackResting = true
+                    diag("location: still, GPS rests")
+                    s.apply()
                 }
                 s.flushIfDue()
             }
@@ -355,7 +377,17 @@ final class LocationSharer: NSObject, ObservableObject {
     private func track(_ fixes: [LocationFix]) {
         guard enabled, permission.granted, endpoint() != nil else { return }
         let now = Date()
+        // Resting: a coarse fix far from the last point says the phone left. GPS starts again, and its fixes are
+        // the path's points.
+        if trackResting, let newest = fixes.last, now.timeIntervalSince(newest.at) <= TrackRule.maxAge,
+           TrackRule.woke(newest, last: lastTrackFix) {
+            trackResting = false
+            lastMove = now
+            diag("location: moving, GPS on")
+            apply()
+        }
         for fix in fixes where TrackRule.keep(fix, last: lastTrackFix, now: now) {
+            if TrackRule.moved(fix, last: lastTrackFix) { lastMove = now }
             lastTrackFix = fix
             if points.isEmpty { waitingSince = now }
             points.add(fix)
@@ -835,6 +867,7 @@ extension LocationSharer: CLLocationManagerDelegate {
             if !self.permission.granted, self.permission != .notAsked { self.problem = nil }
             if !self.permission.granted { self.endTracking(why: "the permission went away") }
             self.apply()
+            self.autoTrack()
         }
     }
 

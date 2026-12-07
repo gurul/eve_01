@@ -245,13 +245,15 @@ enum VoiceStatus {
         case .thinking: return "\(who) is thinking…"
         case .speaking: return "\(who) is speaking"
         case .notes: return "Taking notes"
-        case .ended: return "Connecting…"
+        case .ended, .connecting, .ready: return "Connecting…"
         }
     }
 }
 
 /// Where a phone call is, for the Live Activity and the app's Talk section.
 enum CallPhase: String, Codable, Hashable, Sendable {
+    case connecting     // a press came and the microphone is starting: the island answers the press at once
+    case ready          // no call, but the island rests for a while (IslandRule); only the Live Activity shows it
     case listening      // the phone's microphone is open
     case thinking       // the turn was sent; eve has not started to answer
     case speaking       // eve's reply is playing on the phone
@@ -264,6 +266,8 @@ enum CallPhase: String, Codable, Hashable, Sendable {
     /// The title with who answers named: "Muse" while the chat is switched to Muse, else "eve".
     func title(who: String) -> String {
         switch self {
+        case .connecting: "Connecting…"
+        case .ready: who
         case .listening: "Listening…"
         case .thinking: "\(who) is thinking…"
         case .speaking: "\(who) is speaking"
@@ -404,4 +408,14 @@ enum CallWindow {
     static func title(_ seconds: TimeInterval) -> String {
         seconds < 60 ? "\(Int(seconds)) seconds" : seconds < 120 ? "1 minute" : "\(Int(seconds / 60)) minutes"
     }
+}
+
+/// How long the island stays after the call (owner, 2026-12-07: "proactive and constant unless it isn't used for a
+/// while… there should be an automatic sleep"). A call that ended leaves the island resting, with the microphone
+/// off, and the island sleeps after `sleepAfter` with no press. Only a running app can end a Live Activity, so the
+/// island rests only while something keeps the app running (movement tracking); else it leaves with the call.
+enum IslandRule {
+    static let sleepAfter: TimeInterval = 15 * 60
+
+    static func rests(appKeepsRunning: Bool) -> Bool { appKeepsRunning }
 }

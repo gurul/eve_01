@@ -28,9 +28,11 @@ keeps both in the [places](places.md) history.
 - **A fix that cannot be sent waits.** When the Mac is not reachable, the fix goes into a queue on the phone and
   leaves with the next batch on the [track route](#the-track-route), so a dead spot leaves no hole in the day.
   A fix that the Mac refuses (400, 403, or a Mac too old to have the route) is not kept.
-- **A tracking session** (the [Movement](movement.md#on-the-phone) sheet's **Start tracking**) takes GPS fixes
-  with the app closed too, until you stop it or 4 hours pass. iOS shows its location indicator for all of it. It
-  works with "While using the app" as well, because the session starts with the app open. The phone keeps a fix
+- **Tracking** takes GPS fixes with the app closed too. It is always on unless you pause it in the
+  [Movement](movement.md#on-the-phone) sheet. iOS shows its location indicator for all of it. It works with
+  "While using the app" as well, because it starts with the app open, until iOS closes the app. When no point
+  was a move for 3 minutes, GPS rests: the phone takes coarse fixes only, and a fix more than 40 m from the last
+  point (and farther than its own doubt) starts GPS again. The phone keeps a fix
   as a point when it is at most 65 m accurate, at least 2 s after the last point, and at least 10 m from it (and
   more than half its own accuracy); a phone that stands still adds one point a minute. Points leave in batches
   of up to 200, when 40 wait or the oldest has waited 20 s. At most 5000 points wait on the phone; past that the
@@ -45,8 +47,8 @@ monitoring rides on the cell radio and is the cheapest location service iOS has.
 while the app is open, at 100 m accuracy (not GPS-precise), and iOS pauses them when the phone is still.
 Place lookups are rate-limited and cached. Turning sharing off stops every location service.
 
-A tracking session is the exception, and it is yours to start: it runs the GPS until you stop it, and it stops by
-itself after 4 hours. Use it for a walk or a drive, not for the whole day.
+Tracking is the exception. It runs the GPS while you move and rests it while you are still, so a day at a desk
+costs little and a day on the road costs the most. **Pause tracking** in the Movement sheet turns it off.
 
 ## The route
 

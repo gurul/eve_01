@@ -1428,10 +1428,16 @@ check(!mvKeep(mvFix(1.1, at: 5, acc: 40), mvFirst) && mvKeep(mvFix(2.3, at: 5, a
 check(!mvKeep(mvFix(0, at: 30), mvFirst) && mvKeep(mvFix(0, at: TrackRule.heartbeat), mvFirst),
       "standing still: one point a minute")
 check(!mvKeep(mvFix(3, at: -10), mvFirst), "a fix older than the last point is not a point")
-check(TrackRule.expired(started: mvT0, now: mvT0.addingTimeInterval(TrackRule.maxSession))
-      && !TrackRule.expired(started: mvT0, now: mvT0.addingTimeInterval(TrackRule.maxSession - 1)),
-      "a session ends by itself after four hours")
-check(TrackRule.maxSession == 4 * 3600 && TrackRule.batch == 200, "the session's limits are the documented ones")
+check(TrackRule.still(lastMove: mvT0, now: mvT0.addingTimeInterval(TrackRule.stillAfter))
+      && !TrackRule.still(lastMove: mvT0, now: mvT0.addingTimeInterval(TrackRule.stillAfter - 1)),
+      "three minutes with no move: GPS may rest")
+check(TrackRule.moved(mvFix(1.1, at: 5), last: mvFirst) && !TrackRule.moved(mvFix(0, at: 90), last: mvFirst)
+      && TrackRule.moved(mvFirst, last: nil), "a standing-still point is not a move")
+check(TrackRule.woke(mvFix(5, at: 600, acc: 30), last: mvFirst) && !TrackRule.woke(mvFix(3, at: 600, acc: 30), last: mvFirst)
+      && !TrackRule.woke(mvFix(5, at: 600, acc: 100), last: mvFirst) && TrackRule.woke(mvFix(0, at: 600, acc: 100), last: nil),
+      "a coarse fix wakes GPS only from farther than 40 m and than its own doubt")
+check(TrackRule.stillAfter == 180 && TrackRule.wakeMove == 40 && TrackRule.batch == 200,
+      "the tracking limits are the documented ones")
 check(!TrackRule.shouldFlush(waiting: 0, oldestWaitingSince: nil, now: mvT0), "nothing waits: nothing to send")
 check(TrackRule.shouldFlush(waiting: TrackRule.flushCount, oldestWaitingSince: mvT0, now: mvT0), "enough points wait: send")
 check(!TrackRule.shouldFlush(waiting: 3, oldestWaitingSince: mvT0, now: mvT0.addingTimeInterval(5))
@@ -1575,6 +1581,13 @@ check(CallWindow.chosen(cwDefaults) == 180, "nothing chosen: 3 minutes")
 cwDefaults.set(600.0, forKey: CallWindow.key)
 check(CallWindow.chosen(cwDefaults) == 600, "the chosen window is read back")
 cwDefaults.removePersistentDomain(forName: "eve-link-tests-call-window")
+check(CallPhase.connecting.title == "Connecting…" && CallPhase.connecting.nextPress == "Talk"
+      && CallPhase.ready.title(who: "eve") == "eve" && CallPhase.ready.nextPress == "Talk",
+      "the island's Connecting and resting states have their words")
+check(CallPhase(rawValue: "connecting") == .connecting && CallPhase(rawValue: "ready") == .ready,
+      "the widget decodes the new states by name")
+check(IslandRule.sleepAfter == 15 * 60 && IslandRule.rests(appKeepsRunning: true) && !IslandRule.rests(appKeepsRunning: false),
+      "the island rests for 15 minutes, and only while the app keeps running")
 print("CALL_WINDOW_OK")
 // eve's expressions in the voice-mode face (Shared/FaceExpression.swift, docs/voice-mode.md, Expressions).
 func expressionMessage(_ json: String) -> FaceExpressionRequest? {

@@ -30,7 +30,10 @@ struct EveLinkApp: App {
                     diag("app: \(now)")
                     chat.scene(now)
                     LocationSharer.shared.scene(now)
-                    if now == .active { HomeWidget.reload() }
+                    if now == .active {
+                        HomeWidget.reload()
+                        TalkActivity.shared.wake()
+                    }
                 }
                 #if DEBUG && targetEnvironment(simulator)
                 .task {

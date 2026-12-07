@@ -128,12 +128,15 @@ The sheet is a map of one day (`ios/EveLink/App/MovementView.swift`), in Apple's
 - **The card** at the bottom has the distance (miles or kilometers, as the phone is set), the time moving, the
   places with their times, a button that shows the whole day again, and a satellite / streets switch. The map
   keeps Apple's logo and the Legal link visible above the card.
-- **Start tracking** starts a session, and the button then shows its clock, the points it kept and how many wait
-  to be sent ([what a session takes](phone-location.md#what-the-phone-sends-and-when)). The map follows the phone
-  until you move it. While the sheet is open it reads today again every 15 seconds in a session, every minute
-  otherwise.
-- When eve sees the phone only while the app is open, the card says so and has a **Settings** button. For a full
-  day without a session, choose **Always** for Eve Link in iOS's location settings.
+- **Tracking is always on** (owner, 2026-12-07: "movement should always be tracking"). It starts at launch, when
+  the app comes forward and when the permission arrives
+  ([what tracking takes](phone-location.md#what-the-phone-sends-and-when)). **Pause tracking** turns it off
+  until you press **Resume tracking**. The line under the button says whether GPS runs or rests, and how many
+  points wait to be sent. The map follows the phone until you move it. While the sheet is open it reads today
+  again every 15 seconds while tracking, every minute otherwise.
+- With "While using the app", iOS stops tracking when it closes Eve Link, until you open it again. The card says
+  so and has a **Settings** button. For the whole day, choose **Always** for Eve Link in iOS's location settings:
+  iOS then starts the app again after a move, and tracking with it.
 
 The look follows the owner's two other maps: the photographed earth with no map controls and nothing that moves
 by itself, and a dark casing under the line.
