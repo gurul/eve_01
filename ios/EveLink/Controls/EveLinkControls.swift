@@ -122,6 +122,48 @@ private struct Status: View {
     }
 }
 
+/// The compact island's right side: one symbol and, while a turn runs, its timer, in one fixed width. The island
+/// then has the same width in every state. Before 2026-12-07 thinking and speaking showed one small symbol, the
+/// island shrank to the bare pill, and on the phone it looked gone while eve replied.
+private struct CompactStatus: View {
+    let state: TalkActivityAttributes.ContentState
+
+    private var symbol: String {
+        switch state.phase {
+        case .connecting: "dot.radiowaves.left.and.right"
+        case .listening: "mic.fill"
+        case .thinking: "ellipsis"
+        case .speaking, .waiting, .ready, .ended: "waveform"
+        case .notes: "circle.fill"
+        }
+    }
+    private var timed: Bool {
+        switch state.phase {
+        case .listening, .thinking, .speaking, .notes: true
+        default: false
+        }
+    }
+    private var quiet: Bool { state.phase == .waiting || state.phase == .ready || state.phase == .ended }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol)
+                .font(.system(size: state.phase == .notes ? 7 : 12, weight: .semibold))
+                .foregroundStyle(state.phase == .notes ? Look.recording : (quiet ? Look.quiet : Look.ink))
+            if timed {
+                Text(timerInterval: state.since...Date.distantFuture, countsDown: false)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 32, alignment: .trailing)
+                    .foregroundStyle(Look.ink)
+            }
+        }
+        .frame(width: 52, alignment: .trailing)
+    }
+}
+
 /// One round button: what a press does now (talk, send, stop).
 private struct PressButton: View {
     let phase: CallPhase
@@ -219,10 +261,10 @@ struct TalkLiveActivity: Widget {
                     .padding(.top, 2)
                 }
             } compactLeading: {
-                Eyes(phase: state.phase, size: 8)
+                Eyes(phase: state.phase, size: 11)
                     .padding(.leading, 4)
             } compactTrailing: {
-                Status(state: state, timerWidth: 34)
+                CompactStatus(state: state)
                     .font(.system(size: 13, weight: .semibold))
                     .padding(.trailing, 2)
             } minimal: {
