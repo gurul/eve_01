@@ -10,12 +10,18 @@
 // within 60 m from Apple Maps, which already names the place) and sent to the Mac's places (POST /api/link/visit). A
 // visit that cannot be sent waits in a small queue on this phone (VisitQueue, 50 at most) and goes with the next send.
 //
-// Tracking (owner, 2026-12-06: "allowe me to track my movement through an app in the apps section"): the Movement
-// sheet starts and stops a session. While one runs, the phone takes GPS fixes with the app closed too (iOS shows its
-// blue location indicator), keeps the ones that say something new (TrackRule) and sends them in batches (POST
-// /api/link/track). It works with "While using the app" as well, because the session starts with the app open. A
-// session ends by itself after four hours. Points that cannot be sent wait in a file on this phone (TrackQueue, 5000
-// at most) and go with the next batch; a fix the ordinary send could not deliver waits there too.
+// Tracking (owner, 2026-12-06: "allowe me to track my movement through an app in the apps section"): the phone keeps
+// the fixes that say something new (TrackRule) and sends them in batches (POST /api/link/track). Light, the default
+// (owner, 2026-12-07: "a lightweight form of tracking, so it's not very battery-intensive and it still kind of does
+// the job"), records the path only while the app is on screen; with the app closed nothing runs but iOS's own move
+// and visit reports above (TrackPlan). Precise records with the app closed too, with GPS. Points that cannot be sent
+// wait in a file on this phone (TrackQueue, 5000 at most) and go with the next batch; a fix the ordinary send could
+// not deliver waits there too.
+//
+// Pins and sharp fixes (owner, 2026-12-07: "this entire system of pinning locations"): `pin` takes one sharp fix
+// (GPS for a few seconds, SharpFix), names it and sends it as a pin (the Movement sheet's "pin" action); a pin the
+// Mac could not take waits on this phone (PinQueue). `freshen` takes the same sharp fix when a turn starts, so eve
+// pins where the owner is when they ask her to.
 //
 // Threading: the manager is made on the main thread, so its delegate calls arrive there; each one turns the
 // CLLocation into a Sendable LocationFix first and then runs on the main actor. Diagnostics never carry a coordinate
@@ -58,14 +64,20 @@ final class LocationSharer: NSObject, ObservableObject {
     @Published private(set) var placesProblem: String?
     @Published private(set) var forgetting = false
 
-    /// Tracking is running. It is always on (owner, 2026-12-07: "movement should always be tracking") unless the
+    /// Tracking is on. It is always on (owner, 2026-12-07: "movement should always be tracking") unless the
     /// owner paused it in the Movement sheet: it starts at launch, when the app comes forward and when the
-    /// permission arrives.
+    /// permission arrives. What runs for it is `plan`: in Light, a session only while the app is on screen.
     @Published private(set) var tracking = false
+    /// iOS keeps the app running for a session with the app closed (Precise only).
+    var keepsRunning: Bool { tracking && !trackLight }
+    /// A pin is being taken (the Movement sheet's button waits on it), and pins that wait for the Mac.
+    @Published private(set) var pinning = false
+    @Published private(set) var pinsWaiting = 0
     @Published private(set) var trackPaused = UserDefaults.standard.bool(forKey: "location.trackPaused")
     /// GPS rests: the phone did not move for TrackRule.stillAfter, so only coarse fixes come until it leaves.
     @Published private(set) var trackResting = false
-    /// Light tracking: 100 m accuracy with the GPS receiver off (TrackRule). The default; Precise is the owner's choice.
+    /// Light tracking: the path while the app is on screen, at 100 m accuracy with the GPS receiver off (TrackRule,
+    /// TrackPlan). The default; Precise is the owner's choice.
     @Published private(set) var trackLight = UserDefaults.standard.object(forKey: "location.trackLight") as? Bool ?? true
 
     func setTrackLight(_ on: Bool) {
@@ -84,7 +96,13 @@ final class LocationSharer: NSObject, ObservableObject {
     @Published private(set) var trackProblem: String?
 
     private var manager: CLLocationManager?
-    private var trackMode = 0                 // what the manager is set up for: 0 no tracking, 1 GPS, 2 resting, 3 light
+    private var plan = TrackPlan.off          // what runs for tracking now
+    private var setUp: String?                // what the manager is set up for (the plan, or a sharp fix)
+    private var sharpWaiters: [CheckedContinuation<LocationFix?, Never>] = []
+    private var sharpBest: LocationFix?
+    private var sharpRun = 0                  // one run of GPS for a sharp fix; a late timer of an old run does nothing
+    private var lastFreshen: Date?
+    private var sendingPins = false
     private var lastMove = Date()             // when a point last was a move
     private var points = TrackQueue()
     private var waitingSince: Date?           // when the oldest waiting point was kept
@@ -121,6 +139,7 @@ final class LocationSharer: NSObject, ObservableObject {
         static let visits = "location.visitQueue"     // visits not sent yet (VisitQueue), on this phone only
         static let trackStarted = "location.trackStarted"   // tracking runs since then
         static let trackPaused = "location.trackPaused"     // the owner paused tracking in the Movement sheet
+        static let pins = "location.pinQueue"               // pins the Mac does not have yet (PinQueue)
     }
 
     private override init() {
@@ -149,6 +168,7 @@ final class LocationSharer: NSObject, ObservableObject {
         points = Self.loadQueue()
         trackWaiting = points.count
         if !points.isEmpty { waitingSince = Date() }
+        pinsWaiting = Self.loadPins().count
         // The app's own active / background notifications as well as the scene's phase: SwiftUI's onChange does
         // not report the phase a scene starts in, and a launch straight to .active must start the updates.
         let center = NotificationCenter.default
@@ -174,7 +194,14 @@ final class LocationSharer: NSObject, ObservableObject {
         if now { askIfNeeded() }
         apply()
         if now { autoTrack() }
-        if now { flushTrack() } else { saveQueue() }      // what waits is on disk before iOS can end the app
+        if now {
+            flushTrack()
+            flushPins()
+        } else {
+            saveQueue()                // what waits is on disk before iOS can end the app
+            // Light: the session ended with the screen, so its last points go now, not at the next opening.
+            if plan == .off { flushTrack() }
+        }
     }
 
     func setEnabled(_ on: Bool) {
@@ -189,7 +216,10 @@ final class LocationSharer: NSObject, ObservableObject {
         } else {
             problem = nil
             endTracking(why: "sharing was turned off")
-            dropWaiting()        // off means nothing more leaves this phone, the points that waited too
+            endSharp()
+            dropWaiting()        // off means nothing more leaves this phone, the points and the pins that waited too
+            Self.savePins(PinQueue())
+            pinsWaiting = 0
         }
         apply()
         if on { autoTrack() }
@@ -234,23 +264,26 @@ final class LocationSharer: NSObject, ObservableObject {
     private func apply() {
         guard let manager else { return }
         let share = enabled && permission.granted
-        // a tracking session: GPS, every few metres, with the app closed too (iOS shows its blue indicator)
-        let wantTrack = share && tracking
-        let mode = !wantTrack ? 0 : (trackLight ? 3 : (trackResting ? 2 : 1))
-        if mode != trackMode {
-            trackMode = mode
-            manager.desiredAccuracy = mode == 1 ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters
-            manager.distanceFilter = mode == 1 ? 5 : (mode == 2 ? 20 : (mode == 3 ? 30 : 50))
-            manager.pausesLocationUpdatesAutomatically = !wantTrack
-            manager.allowsBackgroundLocationUpdates = wantTrack
+        // Light: a session only with the app on screen. Precise: GPS, every few metres, with the app closed too.
+        plan = TrackPlan.plan(tracking: share && tracking, light: trackLight, active: active, resting: trackResting)
+        // a sharp fix (a pin, a turn): GPS for a few seconds, whatever the plan, from the background as well
+        let sharp = share && !sharpWaiters.isEmpty
+        let background = plan.background || sharp
+        let want = sharp ? "sharp" : "\(plan)"
+        if want != setUp {
+            setUp = want
+            manager.desiredAccuracy = sharp || plan == .gps ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters
+            manager.distanceFilter = sharp ? kCLDistanceFilterNone
+                : (plan == .gps ? 5 : (plan == .resting ? 20 : (plan == .light ? 30 : 50)))
+            manager.pausesLocationUpdatesAutomatically = !background
+            manager.allowsBackgroundLocationUpdates = background
         }
-        // The blue arrow at the island. With "Always" iOS lets the app leave it off, and tracking is always on, so
-        // it is off (owner, 2026-12-07: "why does blue arrow always appear on island"). With "While using the app"
-        // iOS shows it whatever this says.
-        let indicator = wantTrack && permission != .always
+        // The blue arrow at the island. With "Always" iOS lets the app leave it off (owner, 2026-12-07: "why does
+        // blue arrow always appear on island"). With "While using the app" iOS shows it whatever this says.
+        let indicator = plan.background && permission != .always
         if manager.showsBackgroundLocationIndicator != indicator { manager.showsBackgroundLocationIndicator = indicator }
-        // standard updates: the app on screen, or a tracking session
-        let wantUpdates = share && (active || wantTrack)
+        // standard updates: the app on screen, a session with the app closed, or a sharp fix
+        let wantUpdates = share && (active || background)
         if wantUpdates != updating {
             updating = wantUpdates
             if wantUpdates {
@@ -259,8 +292,9 @@ final class LocationSharer: NSObject, ObservableObject {
                 manager.stopUpdatingLocation()
             }
         }
-        // the 10-minute refresh is for a still phone with the app open; a session has its own points
-        let wantHeartbeat = wantUpdates && !wantTrack
+        // the 10-minute refresh is for a still phone with the app open; a session with the app closed has its own
+        // points
+        let wantHeartbeat = wantUpdates && !plan.background
         if wantHeartbeat != (heartbeat != nil) {
             if wantHeartbeat {
                 startHeartbeat()
@@ -490,11 +524,153 @@ final class LocationSharer: NSObject, ObservableObject {
 
     // ---- fixes --------------------------------------------------------------------------------------------
 
-    /// One delivery from Core Location, oldest first: every fix is a point of a tracking session; without one, the
-    /// newest is the fix to send.
+    /// One delivery from Core Location, oldest first: every fix is a point of a tracking session; without one (the
+    /// app is closed in Light, or tracking is paused), the newest is the fix to send.
     fileprivate func received(batch fixes: [LocationFix]) {
         guard let newest = fixes.last else { return }
-        if tracking { track(fixes) } else { received(newest) }
+        if !sharpWaiters.isEmpty { offerSharp(fixes) }
+        if plan != .off { track(fixes) } else { received(newest) }
+    }
+
+    // ---- a sharp fix, pins ----------------------------------------------------------------------------------
+
+    /// One sharp fix: GPS runs until a fix is good enough (SharpFix) or `timeout` passes, then stops. The sharpest
+    /// fresh fix seen, or nil when there was none (no permission, indoors with no signal, or the app is in the
+    /// background without "Always"). Callers that overlap share one run.
+    func sharpFix(timeout: TimeInterval) async -> LocationFix? {
+        guard enabled, permission.granted, let manager else { return nil }
+        let first = sharpWaiters.isEmpty
+        return await withCheckedContinuation { waiter in
+            sharpWaiters.append(waiter)
+            guard first else { return }
+            sharpBest = nil
+            sharpRun += 1
+            let run = sharpRun
+            apply()
+            // the updates start again, so Core Location hands over a fix now at the new accuracy
+            manager.stopUpdatingLocation()
+            manager.startUpdatingLocation()
+            Task {
+                try? await Task.sleep(for: .seconds(timeout))
+                if run == self.sharpRun { self.endSharp() }
+            }
+        }
+    }
+
+    private func offerSharp(_ fixes: [LocationFix]) {
+        let now = Date()
+        for fix in fixes where SharpFix.usable(fix, now: now) && SharpFix.better(fix, than: sharpBest) { sharpBest = fix }
+        if SharpFix.done(sharpBest) { endSharp() }
+    }
+
+    private func endSharp() {
+        guard !sharpWaiters.isEmpty else { return }
+        let waiters = sharpWaiters
+        let best = sharpBest
+        sharpWaiters = []
+        sharpBest = nil
+        sharpRun += 1
+        apply()                              // GPS off again, unless the plan wants it
+        for waiter in waiters { waiter.resume(returning: best) }
+    }
+
+    /// A turn starts (the Action Button, a chat message): the Mac gets a sharp fix now, so eve can pin "this place"
+    /// and say where the owner is. At most one every SharpFix.turnGap.
+    func freshen() {
+        guard enabled, permission.granted, endpoint() != nil else { return }
+        let now = Date()
+        guard SharpFix.due(last: lastFreshen, now: now) else { return }
+        lastFreshen = now
+        Task {
+            let background = BackgroundRun(name: "eve fresh fix")
+            defer { background.end() }
+            guard let fix = await sharpFix(timeout: SharpFix.turnTimeout) else {
+                diag("location: no sharp fix for the turn")
+                return
+            }
+            if sending {
+                waiting = fix
+                return
+            }
+            sending = true
+            await send(fix, reason: .asked)
+        }
+    }
+
+    enum PinResult: Equatable, Sendable {
+        case saved(String)        // on the Mac, under this name
+        case waiting              // on this phone until the Mac is reachable
+        case failed(String)
+    }
+
+    /// The Movement sheet's Pin: one sharp fix, named (the owner's name, else the point of interest the phone is at,
+    /// else the Mac names it by its address), sent to the Mac as a pin.
+    func pin(name: String) async -> PinResult {
+        guard enabled, permission.granted else { return .failed("Turn on Share location in Eve Link's settings first.") }
+        guard endpoint() != nil else { return .failed("Eve Link isn't paired.") }
+        guard !pinning else { return .failed("A pin is already being taken.") }
+        pinning = true
+        defer { pinning = false }
+        let background = BackgroundRun(name: "eve pin")
+        defer { background.end() }
+        guard let fix = await sharpFix(timeout: SharpFix.pinTimeout) else {
+            return .failed("The phone could not find where it is. Try again in a moment.")
+        }
+        let place = await placeName(for: fix, always: true)
+        var name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty, fix.accuracyM <= PlaceRule.streetAccuracy { name = await Self.nearestPOI(fix).name ?? "" }
+        let body = PhonePinBody(fix: PhoneLocationBody(fix, place: place), name: name)
+        switch await post(pin: body) {
+        case .saved(let kept):
+            Self.saveLastFix(fix)
+            diag("location: pin kept (±\(Int(fix.accuracyM)) m)")
+            flushPins()
+            return .saved(kept)
+        case .refused(let why):
+            diag("location: pin refused")
+            return .failed(why)
+        case .retry:
+            var q = Self.loadPins()
+            q.add(body)
+            Self.savePins(q)
+            pinsWaiting = q.count
+            diag("location: pin kept on the phone for later (\(q.count) waiting)")
+            return .waiting
+        }
+    }
+
+    /// One pin to the Mac, tried once more at eve's new address when the tunnel is gone.
+    private func post(pin body: PhonePinBody) async -> PinReply {
+        guard let ep = endpoint() else { return .retry }
+        var (status, data) = await Self.raw(PinRequests.pin(ep, body), session: session)
+        if [0, 502, 530].contains(status), await refresh(), let ep2 = endpoint() {
+            (status, data) = await Self.raw(PinRequests.pin(ep2, body), session: session)
+        }
+        return PinReply.from(status: status, body: data)
+    }
+
+    /// The pins that waited, oldest first, until the queue is empty or the Mac is not reachable. One sender at a time.
+    private func flushPins() {
+        guard !sendingPins, !Self.loadPins().isEmpty else { return }
+        sendingPins = true
+        Task {
+            defer { sendingPins = false }
+            let background = BackgroundRun(name: "eve pins")
+            defer { background.end() }
+            while enabled, let body = Self.loadPins().first {
+                let reply = await post(pin: body)
+                if reply == .retry { return }
+                var q = Self.loadPins()
+                q.sent(body)
+                Self.savePins(q)
+                pinsWaiting = q.count
+                if case .saved = reply {
+                    diag("location: a waiting pin was sent (\(q.count) waiting)")
+                } else {
+                    diag("location: a waiting pin was refused by the Mac and dropped (\(q.count) waiting)")
+                }
+            }
+        }
     }
 
     fileprivate func received(_ fix: LocationFix) {
@@ -547,6 +723,7 @@ final class LocationSharer: NSObject, ObservableObject {
         if reply == .ok {                     // the Mac is reachable now: what waited goes too
             flushVisits()
             flushTrack()
+            flushPins()
         }
         if let next = waiting {
             waiting = nil
@@ -696,6 +873,8 @@ final class LocationSharer: NSObject, ObservableObject {
         forgetting = true
         defer { forgetting = false }
         Self.saveVisits(VisitQueue())
+        Self.savePins(PinQueue())
+        pinsWaiting = 0
         dropWaiting()
         let (status, _) = await Self.raw(LocationRequests.forgetPlaces(ep), session: session)
         if status == 200 {
@@ -716,11 +895,12 @@ final class LocationSharer: NSObject, ObservableObject {
     // ---- the place name -----------------------------------------------------------------------------------
 
     /// The cached name within 200 m, else a reverse geocode (at most one a minute, 6 s at most), else none.
-    private func placeName(for fix: LocationFix) async -> String? {
+    /// `always`: a pin looks its place up whatever the minute's limit, because the address is the pin's name.
+    private func placeName(for fix: LocationFix, always: Bool = false) async -> String? {
         let cached = Self.loadPlace()
         if let reused = PlaceRule.reuse(cached, for: fix) { return reused }
         let now = Date()
-        guard PlaceRule.mayLookUp(last: lastLookup, now: now) else { return nil }
+        guard always || PlaceRule.mayLookUp(last: lastLookup, now: now) else { return nil }
         lastLookup = now
         let named = await Self.lookUp(fix)
         guard let line = PlaceRule.line(name: named?.name, city: named?.city, accuracyM: fix.accuracyM) else { return nil }
@@ -819,6 +999,18 @@ final class LocationSharer: NSObject, ObservableObject {
         try? kept.setResourceValues(values)
     }
 
+    private static func loadPins() -> PinQueue {
+        UserDefaults.standard.data(forKey: Key.pins).flatMap { try? JSONDecoder().decode(PinQueue.self, from: $0) } ?? PinQueue()
+    }
+
+    private static func savePins(_ q: PinQueue) {
+        if q.isEmpty {
+            UserDefaults.standard.removeObject(forKey: Key.pins)
+        } else if let data = try? JSONEncoder().encode(q) {
+            UserDefaults.standard.set(data, forKey: Key.pins)
+        }
+    }
+
     private static func loadVisits() -> VisitQueue {
         UserDefaults.standard.data(forKey: Key.visits).flatMap { try? JSONDecoder().decode(VisitQueue.self, from: $0) } ?? VisitQueue()
     }
@@ -881,7 +1073,10 @@ extension LocationSharer: CLLocationManagerDelegate {
             self.readPermission()
             if self.permission == .whileUsing { self.askIfNeeded() }     // the second question, once
             if !self.permission.granted, self.permission != .notAsked { self.problem = nil }
-            if !self.permission.granted { self.endTracking(why: "the permission went away") }
+            if !self.permission.granted {
+                self.endTracking(why: "the permission went away")
+                self.endSharp()
+            }
             self.apply()
             self.autoTrack()
         }

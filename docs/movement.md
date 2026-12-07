@@ -2,10 +2,11 @@
 
 Movement is an app in Eve Link's **Apps** tab. It shows the path the phone moved along today on a map, with how
 far it went, how long it was moving and the places it stopped. It can also show any other day of the last month.
+**Pin this spot** saves where you are right now, and the map shows every pin ([pins](places.md#pins)).
 
 The phone sends its path to the Mac as a track. The Mac keeps every point in the [places](places.md) history and
-answers the sheet from it. No model reads anything from this app: it has no tools, and the chat and the voice
-see nothing new.
+answers the sheet from it. No model reads anything from this app: it has no tools. eve's own pin tool,
+`place_pin`, is in [places](places.md#pins).
 
 The Mac's side is `bridge/src/eve_bridge/movement.py` (the sheet), `bridge/src/eve_bridge/places.py` (the
 history, the distance and the day's query) and `bridge/src/eve_bridge/link_chat.py` (the track route). The phone's
@@ -74,6 +75,14 @@ The phone opens the sheet with `POST /api/link/controls/movement`:
 
 - `{"action": "status"}`: today.
 - `{"action": "day", "day": "YYYY-MM-DD"}`: that local day. A missing or malformed `day` means today.
+- `{"action": "pin", "fix": {...}, "name": "the overlook", "note": ""}`: pin the spot. `fix` follows the rules of
+  a fix on `POST /api/link/location` ([phone location](phone-location.md#the-route)): the phone took it for this
+  pin. It also becomes the latest fix and a point of the history. `name` may be empty
+  ([how a pin is named](places.md#pins)). The answer is today, with `"pinned": {"id": 4, "name": "the overlook"}`.
+  A pin the Mac gets twice (the phone sent it again after a lost answer) is kept once. A body with no valid
+  fix answers `{"ok": false, "ui": 1, "line": "The pin was not kept: <reason>."}` and keeps nothing.
+- `{"action": "unpin", "id": 4}`: remove that pin. The answer is today, with `"unpinned": true`, or `false` when
+  there was no such pin.
 - Any other action answers as `status`.
 
 The answer:
@@ -93,7 +102,9 @@ The answer:
    "points": [[40.78580, -73.96240, 1765000000, 8]],
    "stays": [{"name": "Home", "lat": 40.78580, "lon": -73.96240, "from": 1765000000, "to": 1765003600,
               "label": "home"}],
-   "last_fix_age_s": 120
+   "last_fix_age_s": 120,
+   "pins": [{"id": 4, "name": "the overlook", "note": "go at sunset", "address": "5 Lake St",
+             "lat": 40.785812, "lon": -73.962431, "at": 1765000000}]
  }}
 ```
 
@@ -111,6 +122,7 @@ The answer:
 | `movement.points` | `[lat, lon, unix seconds, accuracy in m]`, oldest first. Latitude and longitude have 5 decimals; the time and the accuracy are integers. Points with accuracy worse than 200 m are dropped, unless no other point is left. Past 1500 points, an even stride keeps 1500, always with the first and the last. |
 | `movement.stays` | the visits that overlap the day, clipped to the day, in time order: `name` (the place's name as eve says it: your name for it, Home or Work, its point of interest, its address), the place's `lat` and `lon` (5 decimals), `from` and `to` in unix seconds (`to` is null while the visit is still open and the day is today), `label` (`"home"`, `"work"` or null) |
 | `movement.last_fix_age_s` | how many whole seconds old the newest point in the history is (any day), or null when there is none |
+| `movement.pins` | every pin, newest first, at most 200, whatever the day: `id`, `name`, `note` (or null), `address` (the phone's name for the spot, or null), `lat` and `lon` (6 decimals), `at` in unix seconds |
 
 A day with no data answers `ok: true` with empty lists. When the history cannot be read, the answer is
 `{"ok": false, "ui": 1, "line": "The Mac could not read the movement history."}`.
@@ -128,22 +140,30 @@ The sheet is a map of one day (`ios/EveLink/App/MovementView.swift`), in Apple's
 - **The card** at the bottom has the distance (miles or kilometers, as the phone is set), the time moving, the
   places with their times, a button that shows the whole day again, and a satellite / streets switch. The map
   keeps Apple's logo and the Legal link visible above the card.
-- **Tracking is always on** (owner, 2026-12-07: "movement should always be tracking"). It starts at launch, when
-  the app comes forward and when the permission arrives
-  ([what tracking takes](phone-location.md#what-the-phone-sends-and-when)). **Pause tracking** turns it off
-  until you press **Resume tracking**. **Light** / **Precise** under the button chooses between low battery use with
-  a coarser path and GPS ([the two modes](phone-location.md#battery)). The line under it says what runs, and
-  how many points wait to be sent. The map follows the phone until you move it. While the sheet is open it reads today
-  again every 15 seconds while tracking, every minute otherwise.
-- With "While using the app", iOS stops tracking when it closes Eve Link, until you open it again. The card says
-  so and has a **Settings** button. For the whole day, choose **Always** for Eve Link in iOS's location settings:
-  iOS then starts the app again after a move, and tracking with it.
+- **Pin this spot** is the card's main button. It asks for a name (optional), takes one sharp fix (GPS for up to
+  8 seconds) and sends the pin. The new pin is chosen on the map. When the Mac is not reachable, the pin waits
+  on the phone (20 at most) and goes with the next send; the card says so.
+- **The pins** are white drop marks, on every day. Touch one, or pick it from the pins menu at the top of the
+  card, and the card shows its row: the name, when you pinned it, the address, your note, **Open in Maps** and
+  **Delete** (after a confirmation).
+- **Tracking is on unless you pause it** (owner, 2026-12-07: "movement should always be tracking"). It starts at
+  launch, when the app comes forward and when the permission arrives. **Light** / **Precise** chooses what runs
+  ([the two modes](phone-location.md#battery)). **Light**, the default, records your path only while Eve Link is
+  open; with the app closed the phone sends only the moves and stops iOS reports. **Precise** records the whole
+  path with GPS, with the app closed too. The round button beside the switch pauses and resumes tracking. The
+  line under it says what runs, and how many points and pins wait to be sent. The map follows the phone until
+  you move it. While the sheet is open it reads today again every 15 seconds while tracking, every minute
+  otherwise.
+- With "While using the app", iOS tells eve nothing while Eve Link is closed. The card says so and has a
+  **Settings** button. For the moves and stops of the whole day, choose **Always** for Eve Link in iOS's location
+  settings: iOS then wakes the app after a move of about 500 m, and the app sends that fix.
 
 The look follows the owner's two other maps: the photographed earth with no map controls and nothing that moves
 by itself, and a dark casing under the line.
 
 To look at it in the simulator with no Mac daemon, `python3 ios/EveLink/tools/fake_link.py` answers the sheet with
-a made-up walk, and `-eveScreen apps -eveControl movement` opens it (`-eveTrack YES` also starts a session;
+a made-up walk and two pins, and `-eveScreen apps -eveControl movement` opens it (`-eveTrack YES` also starts a
+session, `-evePin YES` opens the newest pin's row;
 [the design hook](app-chat.md#design-hook-simulator-only)).
 
 ## Privacy
@@ -155,8 +175,10 @@ a made-up walk, and `-eveScreen apps -eveControl movement` opens it (`-eveTrack 
   ([places](places.md#turning-it-off-and-forgetting)).
 - On the phone, the points that wait to be sent are in one file in the app's own storage, kept out of backups
   and deleted when sharing goes off or the history is forgotten. The app's diagnostics say counts only.
-- No log line has a coordinate or a place name. The track route logs counts, age and accuracy. The sheet logs
-  the action and counts: `movement: status, 812 fixes, 812 points, 3 stays`.
+- A pin that waits for the Mac is in the app's own storage, with its fix. It is deleted when it is sent, when
+  sharing goes off and when the history is forgotten.
+- No log line has a coordinate, a place name or a pin's name. The track route logs counts, age and accuracy. The
+  sheet logs the action and counts: `movement: status, 812 fixes, 812 points, 3 stays, 2 pins`.
 
 ## How to test
 
@@ -168,7 +190,8 @@ uv run --project bridge --extra dev pytest -q -p no:cacheprovider -c bridge/pypr
 Run it from the repository root, in a worktree. `bridge/tests/test_movement.py` covers the sheet with a lent
 clock and made-up points: a dense walk within 5% of its real length, a sparse day, a still phone with jitter at
 0 m, an empty day, the days list, the 1500-point cap, stays clipped to the day, the three switches, the registry
-line and the sheet contract. `bridge/tests/test_places.py` covers `path_stats`, `record_fixes` (one transaction,
+line, the sheet contract, and the pin and unpin actions (a pin kept with its fix, a pin sent twice, a body with no
+valid fix, the log's words). `bridge/tests/test_places.py` covers `path_stats`, `record_fixes` (one transaction,
 the same stays as one fix at a time, a resent point not counted twice) and the digest's distance.
 `bridge/tests/test_link_chat.py` covers the track route: 200 with `kept`, the latest fix, an older batch, a resent
 batch, each 400, 403, 413, 500 and the log's words. The suite never touches the real files: `bridge/tests/conftest.py` points

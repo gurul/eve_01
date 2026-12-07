@@ -3,6 +3,10 @@
 // a drive closely. The Mac keeps the history and answers one day at a time (Shared/Movement.swift has the wire and
 // the words; App/LocationSharer.swift runs a tracking session).
 //
+// Pins (owner, 2026-12-07: "maybe I'm at a cool place, and I don't really know the location. I don't want to go
+// through Google Maps and save it to Notes"): Pin this spot keeps where the phone is right now, with a name or
+// without one. Every pin is on the map whatever the day; a pin's row opens it in Maps or deletes it.
+//
 // The look follows the owner's two other maps. From the Circles globe: the photographed earth on true black, no map
 // controls, Apple's logo and Legal left uncovered above the card, and nothing that moves by itself. From harborline:
 // a satellite / streets switch, and a dark casing under the line so it reads over imagery.
@@ -18,6 +22,12 @@ struct MovementControls: View {
     @State private var problem: String?
     @State private var position: MapCameraPosition = .automatic
     @State private var framed: String?              // the day the camera was last fitted to
+    @State private var chosen: MovementDay.Pin?     // the pin whose row the card shows
+    @State private var naming = false               // the name question is up
+    @State private var pinName = ""
+    @State private var pinSaid: String?             // what the last pin did, in words
+    @State private var pinned = 0                   // counts pins kept, for the haptic
+    @State private var deleting: MovementDay.Pin?
     @AppStorage("movement.satellite") private var satellite = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -56,6 +66,20 @@ struct MovementControls: View {
         }
         .sensoryFeedback(.selection, trigger: day?.day)
         .sensoryFeedback(.impact(weight: .medium), trigger: location.tracking)
+        .sensoryFeedback(.success, trigger: pinned)
+        .alert("Pin this spot", isPresented: $naming) {
+            TextField("Name (optional)", text: $pinName)
+            Button("Save") { Task { await savePin() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("eve keeps where you are right now. With no name, the pin gets the place's name or its address.")
+        }
+        .confirmationDialog("Delete this pin?", isPresented: Binding(get: { deleting != nil },
+                                                                     set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible, presenting: deleting) { pin in
+            Button("Delete \(pin.name)", role: .destructive) { Task { await delete(pin) } }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 
     // ---- the map ---------------------------------------------------------------------------------------------------
@@ -90,6 +114,15 @@ struct MovementControls: View {
                     StayMark(label: stay.label)
                 }
             }
+            // The pins: every one, whatever the day. A pin is a button: its row comes up in the card.
+            ForEach(day?.pins ?? []) { pin in
+                Annotation(pin.name, coordinate: CLLocationCoordinate2D(latitude: pin.lat, longitude: pin.lon),
+                           anchor: .bottom) {
+                    Button { choose(pin) } label: { PinMark(chosen: chosen?.id == pin.id) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Pin: \(pin.name)")
+                }
+            }
             if location.permission.granted { UserAnnotation() }
         }
         .mapStyle(satellite ? .hybrid(elevation: .realistic, pointsOfInterest: .excludingAll, showsTraffic: false)
@@ -121,6 +154,14 @@ struct MovementControls: View {
         if rect.size.height < least { rect = rect.insetBy(dx: 0, dy: -(least - rect.size.height) / 2) }
         rect = rect.insetBy(dx: -rect.size.width * 0.2, dy: -rect.size.height * 0.2)
         move(to: .rect(rect))
+    }
+
+    /// Show a pin's row and bring the map to it, about 600 m across.
+    private func choose(_ pin: MovementDay.Pin) {
+        chosen = pin
+        pinSaid = nil
+        move(to: .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: pin.lat, longitude: pin.lon),
+                                            latitudinalMeters: 600, longitudinalMeters: 600)))
     }
 
     // ---- the day bar -----------------------------------------------------------------------------------------------
@@ -171,6 +212,15 @@ struct MovementControls: View {
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 8)
+                if let pins = day?.pins, !pins.isEmpty {
+                    Menu {
+                        ForEach(pins.prefix(30)) { pin in
+                            Button(pin.name, systemImage: "mappin") { choose(pin) }
+                        }
+                    } label: { Image(systemName: "mappin.and.ellipse") }
+                        .buttonStyle(MapButtonStyle())
+                        .accessibilityLabel("Your pins, \(pins.count)")
+                }
                 Button { if let day { frame(day) } } label: { Image(systemName: "scope") }
                     .buttonStyle(MapButtonStyle())
                     .disabled(day?.box == nil)
@@ -179,7 +229,11 @@ struct MovementControls: View {
                     .buttonStyle(MapButtonStyle())
                     .accessibilityLabel(satellite ? "Show streets" : "Show satellite")
             }
-            if let day, !day.stays.isEmpty { stays(day) }
+            if let chosen {
+                pinRow(chosen)
+            } else if let day, !day.stays.isEmpty {
+                stays(day)
+            }
             trackRow
             if let note = permissionNote {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -190,6 +244,10 @@ struct MovementControls: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.white)
                 }
+            }
+            if let pinSaid {
+                Text(pinSaid).font(.footnote).foregroundStyle(.white.opacity(0.6))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let line = problem ?? location.trackProblem {
                 Text(line).font(.footnote).foregroundStyle(.red)
@@ -239,41 +297,103 @@ struct MovementControls: View {
         return "\(from) – \(to.formatted(date: .omitted, time: .shortened))"
     }
 
-    /// Start or stop a session. While one runs: its clock, the points it kept, and how many still wait to be sent.
+    /// A chosen pin: its name, when it was pinned and its address, the owner's note, and what to do with it.
+    private func pinRow(_ pin: MovementDay.Pin) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                PinMark(chosen: false, size: 22).padding(.top, 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(pin.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2)
+                    Text(pinLine(pin)).font(.footnote).foregroundStyle(.white.opacity(0.6))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let note = pin.note {
+                        Text(note).font(.footnote).foregroundStyle(.white.opacity(0.8))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 8)
+                Button { chosen = nil } label: { Image(systemName: "xmark") }
+                    .buttonStyle(MapButtonStyle())
+                    .accessibilityLabel("Close the pin")
+            }
+            HStack(spacing: 8) {
+                Button { openInMaps(pin) } label: {
+                    Label("Open in Maps", systemImage: "arrow.triangle.turn.up.right.circle")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .foregroundStyle(.white)
+                .background(Capsule().fill(Color.white.opacity(0.14)))
+                Button { deleting = pin } label: {
+                    Label("Delete", systemImage: "trash").frame(minWidth: 96, minHeight: 44)
+                }
+                .foregroundStyle(.red)
+                .background(Capsule().fill(Color.white.opacity(0.14)))
+            }
+            .font(.subheadline.weight(.semibold))
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func pinLine(_ pin: MovementDay.Pin) -> String {
+        let when = pin.at.formatted(date: .abbreviated, time: .shortened)
+        return pin.detail.map { "\(when) · \($0)" } ?? when
+    }
+
+    private func openInMaps(_ pin: MovementDay.Pin) {
+        var parts = URLComponents(string: "https://maps.apple.com/")
+        parts?.queryItems = [URLQueryItem(name: "ll", value: String(format: "%.6f,%.6f", pin.lat, pin.lon)),
+                             URLQueryItem(name: "q", value: pin.name)]
+        if let url = parts?.url { UIApplication.shared.open(url) }
+    }
+
+    /// Pin this spot, then how tracking runs: Light or Precise, and its pause.
     private var trackRow: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
-                if location.tracking {
-                    location.stopTracking()
-                    Task { await load(day?.today) }
-                } else if !location.startTracking() {
-                    problem = "Turn on Share location in Eve Link's settings first."
-                } else {
-                    problem = nil
-                }
+                pinName = ""
+                naming = true
             } label: {
                 HStack(spacing: 8) {
-                    if location.tracking {
-                        Circle().fill(Color.red).frame(width: 8, height: 8)
-                        Text("Pause tracking")
+                    if location.pinning {
+                        ProgressView().tint(.black)
+                        Text("Finding where you are…")
                     } else {
-                        Image(systemName: "location.fill")
-                        Text("Resume tracking")
+                        Image(systemName: "mappin.and.ellipse")
+                        Text("Pin this spot")
                     }
                 }
                 .font(.body.weight(.semibold))
-                .foregroundStyle(location.tracking ? Color.white : Color.black)
+                .foregroundStyle(Color.black)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(Capsule().fill(location.tracking ? Color.white.opacity(0.14) : Color.white))
+                .background(Capsule().fill(Color.white))
             }
             .buttonStyle(.plain)
-            .accessibilityHint(location.tracking ? "Stops recording until you resume it" : "Records your path again")
-            Picker("Tracking accuracy", selection: Binding(get: { location.trackLight },
-                                                           set: { location.setTrackLight($0) })) {
-                Text("Light").tag(true)
-                Text("Precise").tag(false)
+            .disabled(location.pinning)
+            .accessibilityHint("Saves where you are right now")
+            HStack(spacing: 8) {
+                Picker("Tracking accuracy", selection: Binding(get: { location.trackLight },
+                                                               set: { location.setTrackLight($0) })) {
+                    Text("Light").tag(true)
+                    Text("Precise").tag(false)
+                }
+                .pickerStyle(.segmented)
+                .disabled(!location.tracking)
+                Button {
+                    if location.tracking {
+                        location.stopTracking()
+                        Task { await load(day?.today) }
+                    } else if !location.startTracking() {
+                        problem = "Turn on Share location in Eve Link's settings first."
+                    } else {
+                        problem = nil
+                    }
+                } label: { Image(systemName: location.tracking ? "pause.fill" : "play.fill") }
+                    .buttonStyle(MapButtonStyle())
+                    .accessibilityLabel(location.tracking ? "Pause tracking" : "Resume tracking")
+                    .accessibilityHint(location.tracking ? "Stops recording your path until you resume it"
+                                                         : "Records your path again")
             }
-            .pickerStyle(.segmented)
             Text(trackLine).font(.footnote).foregroundStyle(.white.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -281,23 +401,73 @@ struct MovementControls: View {
 
     private var trackLine: String {
         guard location.tracking else {
-            return location.trackPaused ? "Tracking is paused. eve records only what the phone sends while Eve Link is open."
+            return location.trackPaused ? "Tracking is paused: eve records no path. Pins still work."
                                         : "Tracking starts when Eve Link can use your location."
         }
-        let state = location.trackLight ? "Light: Wi-Fi and cell towers, GPS off. Low battery use, a coarser path"
-            : (location.trackResting ? "Precise: GPS rests while you are still" : "Precise: GPS on. More battery use")
-        return location.trackWaiting > 0 ? "\(state) · \(location.trackWaiting) points waiting to send" : state
+        let state = location.trackLight
+            ? "Light: your path while Eve Link is open. Closed, only the moves and stops iOS reports. Low battery use"
+            : (location.trackResting ? "Precise: your whole path. GPS rests while you are still"
+                                     : "Precise: your whole path, with GPS. More battery use")
+        var parts = [state]
+        if location.trackWaiting > 0 {
+            parts.append(location.trackWaiting == 1 ? "1 point waiting to send" : "\(location.trackWaiting) points waiting to send")
+        }
+        if location.pinsWaiting > 0 {
+            parts.append(location.pinsWaiting == 1 ? "1 pin waiting to send" : "\(location.pinsWaiting) pins waiting to send")
+        }
+        return parts.joined(separator: " · ")
     }
 
     /// Why the day may be thin, and where to change it. nil when eve sees the phone all day.
     private var permissionNote: String? {
-        if !location.enabled { return "Share location is off, so eve records nothing." }
+        if !location.enabled { return "Share location is off, so eve records nothing and cannot pin." }
         switch location.permission {
         case .always: return nil
         case .whileUsing:
-            return "iOS stops tracking when it closes Eve Link, until you open it again. For the whole day, choose Always."
+            return "iOS tells eve nothing while Eve Link is closed. For the moves and stops of the whole day, choose Always."
         case .notAsked: return "Eve Link has not asked for your location yet."
         case .denied, .restricted: return "Eve Link may not use your location."
+        }
+    }
+
+    // ---- pins ------------------------------------------------------------------------------------------------------
+
+    /// The name question's Save: one sharp fix, then the pin. The new pin is chosen, so the map shows where it went.
+    private func savePin() async {
+        problem = nil
+        pinSaid = nil
+        switch await location.pin(name: pinName) {
+        case .saved(let name):
+            pinned += 1
+            await load(day?.day, quiet: true)
+            if let pin = day?.pins.first(where: { $0.name == name }) ?? day?.pins.first {
+                choose(pin)
+            } else {
+                pinSaid = "Pinned: \(name)"
+            }
+        case .waiting:
+            pinned += 1
+            pinSaid = "Pinned on this phone. It goes to eve when the Mac is reachable."
+        case .failed(let why):
+            problem = why
+        }
+    }
+
+    private func delete(_ pin: MovementDay.Pin) async {
+        deleting = nil
+        switch await client.movementUnpin(id: pin.id) {
+        case .success(.day(let d)):
+            // the answer is today: keep the day that is shown, with the pins that are left
+            if var shown = day, shown.day != d.day {
+                shown.pins = d.pins
+                day = shown
+            } else {
+                day = d
+            }
+            if chosen?.id == pin.id { chosen = nil }
+            problem = nil
+        case .success(.refused(let line)): problem = line
+        case .failure(let f): problem = f.message
         }
     }
 
@@ -313,6 +483,11 @@ struct MovementControls: View {
         case .success(.day(let d)):
             day = d
             problem = nil
+            // a chosen pin follows the answer: gone when it was deleted elsewhere (eve was asked to forget it)
+            if let id = chosen?.id { chosen = d.pins.first { $0.id == id } }
+            #if DEBUG && targetEnvironment(simulator)
+            if DesignHook.pin, chosen == nil, framed == nil, let pin = d.pins.first { chosen = pin }
+            #endif
             // Fit the camera when the day changes, or when a day that was empty gets its first point. A poll of the
             // same day leaves the map where the owner put it.
             let key = d.box == nil ? "\(d.day)-empty" : d.day
@@ -390,6 +565,24 @@ private struct PathDot: View {
             .fill(filled ? Color.white : Color.black)
             .frame(width: 10, height: 10)
             .overlay(Circle().strokeBorder(filled ? Color.black.opacity(0.7) : Color.white, lineWidth: 2))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A pin: a white drop with a dark dot, standing on its spot. A shape of its own, so it reads as neither a point of the
+/// path (a dot) nor a place the phone stayed at (a square). The chosen one is larger.
+private struct PinMark: View {
+    let chosen: Bool
+    var size: CGFloat = 30
+
+    var body: some View {
+        Image(systemName: "mappin.circle.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(Color.black, Color.white)
+            .font(.system(size: chosen ? size * 1.3 : size, weight: .semibold))
+            .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+            .frame(minWidth: size > 24 ? 44 : size, minHeight: size > 24 ? 44 : size, alignment: .bottom)
+            .contentShape(Rectangle())
             .accessibilityHidden(true)
     }
 }

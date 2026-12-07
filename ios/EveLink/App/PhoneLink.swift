@@ -37,6 +37,7 @@ enum PhoneLink {
             throw TalkNeedsForeground()
         }
         do {
+            LocationSharer.shared.freshen()      // a sharp fix for this turn ("save this place")
             try relay.press()
             diag("press: done")
         } catch let error as PhoneTurnError {
@@ -52,6 +53,7 @@ extension PhoneLink {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(400))
             do {
+                LocationSharer.shared.freshen()
                 try relay.press()
             } catch {
                 diag("press after intent: \(error.localizedDescription)")
@@ -110,7 +112,7 @@ final class TalkActivity {
         }
         // The call ended: the island rests, and sleeps after IslandRule.sleepAfter with no press.
         if phase == .ended, !dismissing, Self.isLive(current),
-           IslandRule.rests(appKeepsRunning: LocationSharer.shared.tracking) {
+           IslandRule.rests(appKeepsRunning: LocationSharer.shared.keepsRunning) {
             phase = .ready
             sleepAt = Date().addingTimeInterval(IslandRule.sleepAfter)
             let t = Timer(timeInterval: IslandRule.sleepAfter, repeats: false) { _ in

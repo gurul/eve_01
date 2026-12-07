@@ -28,15 +28,27 @@ keeps both in the [places](places.md) history.
 - **A fix that cannot be sent waits.** When the Mac is not reachable, the fix goes into a queue on the phone and
   leaves with the next batch on the [track route](#the-track-route), so a dead spot leaves no hole in the day.
   A fix that the Mac refuses (400, 403, or a Mac too old to have the route) is not kept.
-- **Tracking** takes GPS fixes with the app closed too. It is always on unless you pause it in the
-  [Movement](movement.md#on-the-phone) sheet. With "While using the app" iOS shows its blue location indicator for all of it. With "Always" Eve Link turns that indicator off, and iOS shows only its small arrow in the status bar. It works with
-  "While using the app" as well, because it starts with the app open, until iOS closes the app. When no point
-  was a move for 3 minutes, GPS rests: the phone takes coarse fixes only, and a fix more than 40 m from the last
-  point (and farther than its own doubt) starts GPS again. The phone keeps a fix
-  as a point when it is at most 65 m accurate, at least 2 s after the last point, and at least 10 m from it (and
-  more than half its own accuracy); a phone that stands still adds one point a minute. Points leave in batches
-  of up to 200, when 40 wait or the oldest has waited 20 s. At most 5000 points wait on the phone; past that the
-  oldest go.
+- **Tracking** is on unless you pause it in the [Movement](movement.md#on-the-phone) sheet. It has two modes
+  ([battery](#battery)).
+  **Light**, the default (owner, 2026-12-07: "a lightweight form of tracking, so it's not very
+  battery-intensive and it still kind of does the job when it needs to"), records the path only while Eve Link is
+  open. With the app closed it runs no location session: the significant-change fixes and the visits above are
+  all the phone takes, and the last points of the open app leave as it closes. A point is at most 100 m vague
+  and at least 30 m from the last one.
+  **Precise** takes GPS fixes with the app closed too. With "While using the app" iOS shows its blue location
+  indicator for all of it. With "Always" Eve Link turns that indicator off, and iOS shows only its small arrow
+  in the status bar. When no point was a move for 3 minutes, GPS rests: the phone takes coarse fixes only, and a
+  fix more than 40 m from the last point (and farther than its own doubt) starts GPS again. A point is at most
+  65 m accurate, at least 2 s after the last point, and at least 10 m from it (and more than half its own
+  accuracy).
+  In both modes a phone that stands still adds one point every 5 minutes. Points leave in batches of up to 200,
+  when 40 wait or the oldest has waited 60 s. At most 5000 points wait on the phone; past that the oldest go.
+- **A sharp fix when a turn starts.** When you press the Action Button or send a chat message, the phone runs
+  GPS for up to 6 seconds, stops at a fix sharp to 25 m, and sends the sharpest fix it got, whatever the rules
+  above say. So "save this place" pins where you are ([`place_pin`](places.md#pins)) and "where am I" is
+  current. At most one every 45 seconds. From the background it needs "Always".
+- **A pin** from the Movement sheet takes the same sharp fix, for up to 8 seconds, and sends it with the pin
+  ([the sheet's pin action](movement.md#the-sheet)).
 - **The place name** comes from the phone's reverse geocoder (Apple's), at most once a minute and reused within
   200 m: a street for a sharp fix (100 m or better), the town otherwise.
 
@@ -47,12 +59,18 @@ monitoring rides on the cell radio and is the cheapest location service iOS has.
 while the app is open, at 100 m accuracy (not GPS-precise), and iOS pauses them when the phone is still.
 Place lookups are rate-limited and cached. Turning sharing off stops every location service.
 
-Tracking has two modes, chosen in the Movement sheet. **Light** is the default (owner, 2026-12-07: "a more
-lightweight tracker for gps so its not very battery intensive"): the phone asks iOS for 100 m accuracy, which
-Wi-Fi and cell towers give with the GPS receiver off. A point may be up to 100 m vague and is at least 30 m from
-the last one, so the path is coarser, and thin where there is no Wi-Fi. **Precise** runs the GPS while you move
-and rests it while you are still. In both modes a still phone adds one point every 5 minutes, and points leave
-the phone at most once a minute, so the radio wakes less often. **Pause tracking** turns tracking off.
+Tracking has two modes, chosen in the Movement sheet. **Light** is the default (owner, 2026-12-07: "a
+lightweight form of tracking, so it's not very battery-intensive and it still kind of does the job when it needs
+to"). It records the path only while Eve Link is open, at 100 m accuracy, which Wi-Fi and cell towers give with
+the GPS receiver off. With the app closed it runs nothing of its own: iOS keeps the app asleep and wakes it for a
+move of about 500 m or a visit, so the day still shows where you went and where you stopped, as a few points
+and not a path. **Precise** runs the GPS while you move and rests it while you are still, with the app closed
+too: iOS keeps the app running for it, which is what costs the battery. In both modes a still phone adds one
+point every 5 minutes, and points leave the phone at most once a minute, so the radio wakes less often. The
+pause button turns tracking off.
+
+A sharp fix (a turn's, a pin's) runs GPS for a few seconds and stops. The battery share of each mode was not
+measured.
 
 ## The route
 
@@ -165,7 +183,8 @@ before. A place the owner names ("weather in Tokyo") always wins.
 - The phone keeps the last fix it sent and the last place name, in the app's own storage, to decide when
   to send next. It also keeps the points that wait to be sent, in one file in the app's own storage
   (`track-queue.json`, kept out of iCloud and computer backups). The file is deleted when the queue is empty,
-  when you turn sharing off, and when you forget the location history. None of it leaves the phone except as
+  when you turn sharing off, and when you forget the location history. Pins that wait for the Mac are kept
+  the same way and deleted on the same three occasions. None of it leaves the phone except as
   the next send.
 - Neither side logs where the phone is. The Mac's log and the app's diagnostics say only how old and how
   accurate a fix was.

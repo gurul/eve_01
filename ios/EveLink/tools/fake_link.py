@@ -154,13 +154,42 @@ class Chat:
 CHAT = Chat()
 
 
+# The Movement sheet's pins (made-up spots by the walk), newest first; "pin" and "unpin" change them until the stand-in stops.
+PINS: list[dict[str, Any]] = [
+    {"id": 2, "name": "Rowboat dock", "note": "bring coffee", "address": "East Dr", "lat": 40.78412, "lon": -73.96035,
+     "at": int(time.time()) - 1500},
+    {"id": 1, "name": "W 86th St", "note": None, "address": "W 86th St", "lat": 40.78795, "lon": -73.96655,
+     "at": int(time.time()) - 2 * 86400},
+]
+
+
+def movement_act(body: dict[str, Any]) -> dict[str, Any]:
+    """The sheet's pin and unpin (bridge movement.py's shape): today, with ``pinned`` or ``unpinned``."""
+    extra: dict[str, Any] = {}
+    if body.get("action") == "pin":
+        fix = body.get("fix") if isinstance(body.get("fix"), dict) else {}
+        if not isinstance(fix.get("lat"), (int, float)) or not isinstance(fix.get("lon"), (int, float)):
+            return {"ok": False, "ui": 1, "line": "The pin was not kept: lat must be a number."}
+        pin = {"id": max((p["id"] for p in PINS), default=0) + 1,
+               "name": str(body.get("name") or fix.get("place") or time.strftime("Pin, %b %d %H:%M"))[:60],
+               "note": None, "address": fix.get("place"), "lat": fix["lat"], "lon": fix["lon"], "at": int(time.time())}
+        PINS.insert(0, pin)
+        extra["pinned"] = {"id": pin["id"], "name": pin["name"]}
+    else:
+        before = len(PINS)
+        PINS[:] = [p for p in PINS if p["id"] != body.get("id")]
+        extra["unpinned"] = len(PINS) < before
+    return {**movement(None), **extra}
+
+
 def movement(day: str | None) -> dict[str, Any]:
-    """The Movement sheet's answer for one day (bridge movement.py's shape). Today has the walk; other days are empty."""
+    """The Movement sheet's answer for one day (bridge movement.py's shape). Today has the walk; other days are empty.
+    Every day carries the pins."""
     today = time.strftime("%Y-%m-%d")
     earlier = [time.strftime("%Y-%m-%d", time.localtime(time.time() - d * 86400)) for d in (1, 3)]
     day = day if day and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else today
     out: dict[str, Any] = {"day": day, "today": today, "days": [today, *earlier], "distance_m": 0, "moving_s": 0,
-                           "fixes": 0, "points": [], "stays": [], "last_fix_age_s": None}
+                           "fixes": 0, "points": [], "stays": [], "last_fix_age_s": None, "pins": list(PINS)}
     if day != today:
         return {"ok": True, "ui": 1, "status": "No movement recorded", "line": "", "controls": [], "movement": out}
     start = int(time.time()) - 3600
@@ -241,6 +270,9 @@ class Door(BaseHTTPRequestHandler):
             points = body.get("points") if isinstance(body, dict) else None
             self.answer(200, {"ok": True, "kept": len(points) if isinstance(points, list) else 0})
         elif url.path == "/api/link/controls/movement":
+            if isinstance(body, dict) and body.get("action") in ("pin", "unpin"):
+                self.answer(200, movement_act(body))
+                return
             asked = body.get("day") if isinstance(body, dict) and body.get("action") == "day" else None
             self.answer(200, movement(asked if isinstance(asked, str) else None))
         else:

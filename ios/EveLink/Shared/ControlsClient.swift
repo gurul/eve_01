@@ -689,6 +689,13 @@ extension WorkClient {
         }
     }
 
+    /// Remove one pin (Shared/Movement.swift); the answer is today, with the pins that are left.
+    func movementUnpin(id: Int) async -> Result<MovementAnswer, ChatFailure> {
+        await call(.controls, { ControlsRequests.press($0, .movement, body: ["action": "unpin", "id": id]) }) { data, _ in
+            MovementAnswer.decode(data)
+        }
+    }
+
     func notes(_ body: [String: Any]) async -> Result<NotesReply, ChatFailure> {
         await call(.controls, { ControlsRequests.press($0, .notes, body: body) }) { data, _ in NotesReply.decode(data) }
     }

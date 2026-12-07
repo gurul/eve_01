@@ -107,7 +107,7 @@ Eve Link sends the phone's location fixes and, with Always permission, iOS's vis
 keeps them in one owner-only SQLite file and turns them into places, home and work,
 habits, day and week digests, and remembered things. The brain reads place names
 and times from it, not coordinates: each turn's system context says where the owner
-is, and three tools answer the rest. See [places](places.md).
+is, and four tools answer the rest (the fourth keeps the spots the owner pins). See [places](places.md).
 
 Storage is on the Mac, but model requests and
 enabled external integrations send the relevant inputs to their providers.

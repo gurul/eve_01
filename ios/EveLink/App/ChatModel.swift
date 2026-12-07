@@ -75,6 +75,7 @@ final class ChatModel: NSObject, ObservableObject {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ready, !text.isEmpty || !attachments.isEmpty, !ChatLimits.tooLong(text),
               ChatAttachments.valid(attachments.map(\.id)) else { return }
+        LocationSharer.shared.freshen()          // a sharp fix for this turn ("save this place")
         engine.send(text, attachments: attachments.map {
             ChatAttachment(id: $0.id, name: $0.name, kind: ChatAttachment.Kind(rawValue: $0.kind) ?? .file,
                            thumb: $0.thumb.flatMap { ChatAttachment.isThumb($0) ? $0 : nil })

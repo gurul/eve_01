@@ -27,7 +27,8 @@ NOW = datetime(2026, 10, 22, 12, 0, tzinfo=PT)       # a Thursday noon
 TODAY = NOW.date()
 M_PER_DEG = 2 * math.pi * 6_371_008.8 / 360           # places.distance_m's earth, along a meridian
 KEYS = {"ok", "ui", "status", "line", "controls", "movement"}
-TRACK_KEYS = {"day", "today", "days", "distance_m", "moving_s", "fixes", "points", "stays", "last_fix_age_s"}
+TRACK_KEYS = {"day", "today", "days", "distance_m", "moving_s", "fixes", "points", "stays", "last_fix_age_s",
+              "pins"}
 
 
 def t(d: date, hh: int, mm: int = 0, ss: float = 0) -> datetime:
@@ -52,8 +53,15 @@ def store(tmp_path: Path) -> places.Places:
 def sheet(tmp_path: Path, body: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     out = asyncio.run(movement.Movement(env(tmp_path), now=clock).panel(body or {"action": "status"}))
     assert app_registry.check_panel(out) == []
-    assert set(out) == KEYS and set(out["movement"]) == TRACK_KEYS
+    assert set(out) - {"pinned", "unpinned"} == KEYS and set(out["movement"]) == TRACK_KEYS
     return out
+
+
+def pin_body(where: tuple[float, float] = GYM, name: str = "the overlook", **over: Any) -> dict[str, Any]:
+    """The sheet's pin as the phone sends it: one sharp fix, taken now, and the name the owner typed."""
+    fix = {"lat": where[0], "lon": where[1], "accuracy_m": 6.0, "at": datetime.now(timezone.utc).isoformat(),
+           "place": "5 Lake St", "speed_mps": None}
+    return {"action": "pin", "fix": {**fix, **over}, "name": name, "note": ""}
 
 
 def offset(origin: tuple[float, float], north_m: float, east_m: float) -> tuple[float, float]:
@@ -137,7 +145,8 @@ def test_an_empty_history_answers_empty_and_creates_no_file(tmp_path: Path) -> N
     assert out["ok"] is True and out["ui"] == 1 and out["controls"] == []
     assert out["status"] == movement.NO_MOVEMENT and out["line"] == ""
     assert out["movement"] == {"day": "2026-10-22", "today": "2026-10-22", "days": [], "distance_m": 0,
-                               "moving_s": 0, "fixes": 0, "points": [], "stays": [], "last_fix_age_s": None}
+                               "moving_s": 0, "fixes": 0, "points": [], "stays": [], "last_fix_age_s": None,
+                               "pins": []}
     assert not (tmp_path / "places.db").exists()
 
 
@@ -281,6 +290,51 @@ def test_the_answer_meets_the_generic_sheet_contract(tmp_path: Path) -> None:
         assert out["ok"] is True and out["ui"] == app_registry.UI_VERSION and out["controls"] == []
         assert isinstance(out["status"], str) and out["status"] and isinstance(out["line"], str)
         json.dumps(out, allow_nan=False)                                       # plain JSON for the phone's decoder
+
+
+def test_the_sheet_pins_the_fix_the_phone_took_and_shows_every_pin_on_any_day(tmp_path: Path) -> None:
+    out = sheet(tmp_path, pin_body())
+    assert out["pinned"] == {"id": 1, "name": "the overlook"}
+    pins = out["movement"]["pins"]
+    assert [(p["id"], p["name"], p["address"], p["lat"], p["lon"]) for p in pins] \
+        == [(1, "the overlook", "5 Lake St", GYM[0], GYM[1])]
+    assert sheet(tmp_path, {"action": "day", "day": "2026-10-01"})["movement"]["pins"] == pins   # not the day's alone
+    # the fix is also the phone's latest fix and a point of the history
+    kept = phone_location.load(Path(env(tmp_path)["EVE_PHONE_LOCATION_FILE"]))
+    assert kept is not None and (kept.lat, kept.lon) == GYM
+    with store(tmp_path)._db() as con:
+        assert con.execute("select count(*) from fixes").fetchone()[0] == 1
+
+
+def test_a_pin_sent_twice_is_one_pin_and_a_pin_with_no_name_gets_the_address(tmp_path: Path) -> None:
+    body = pin_body(name="")
+    assert sheet(tmp_path, body)["pinned"] == {"id": 1, "name": "5 Lake St"}
+    again = sheet(tmp_path, body)
+    assert again["pinned"]["id"] == 1 and len(again["movement"]["pins"]) == 1
+
+
+@pytest.mark.parametrize("body", [{"action": "pin"}, {"action": "pin", "fix": "here"},
+                                  {"action": "pin", "fix": {"lat": 91, "lon": 0, "accuracy_m": 5, "at": "x"}}])
+def test_a_pin_without_a_valid_fix_is_refused_and_keeps_nothing(tmp_path: Path, body: dict[str, Any]) -> None:
+    out = asyncio.run(movement.Movement(env(tmp_path), now=clock).panel(body))
+    assert out["ok"] is False and out["line"].startswith("The pin was not kept: ") and app_registry.check_panel(out) == []
+    assert sheet(tmp_path)["movement"]["pins"] == []
+
+
+def test_unpin_removes_one_pin_by_its_id(tmp_path: Path) -> None:
+    sheet(tmp_path, pin_body())
+    sheet(tmp_path, pin_body(HOME, "the bakery"))
+    out = sheet(tmp_path, {"action": "unpin", "id": 1})
+    assert out["unpinned"] is True and [p["name"] for p in out["movement"]["pins"]] == ["the bakery"]
+    assert sheet(tmp_path, {"action": "unpin", "id": 1})["unpinned"] is False
+    assert sheet(tmp_path, {"action": "unpin"})["unpinned"] is False
+
+
+def test_the_pin_log_says_counts_never_the_name_or_where(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.DEBUG):
+        sheet(tmp_path, pin_body(name="the secret overlook"))
+    said = " ".join(r.getMessage() for r in caplog.records)
+    assert "1 pins" in said and "overlook" not in said and "Lake" not in said and str(GYM[0]) not in said
 
 
 def test_a_history_that_cannot_be_read_is_a_line_not_a_crash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

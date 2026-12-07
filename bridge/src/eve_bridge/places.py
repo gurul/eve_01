@@ -40,9 +40,14 @@ nothing. ``day_track`` is one day's fixes and stays for the Movement app's map.
 **Where things are.** ``remember_thing``: "my car is here", "I left my jacket at Sam's" keeps the thing at where the
 owner is now (or a named place); ``find_thing`` says where and how far from here.
 
+**Pins.** ``save_pin``: "save this place", "pin this spot" keeps where the owner is now as a pin with a name, an
+address and a map link (the owner, 2026-12-07: "this entire system of pinning locations"). The fix is the one the
+phone sends with the pin (the Movement sheet's button), or the phone's latest when eve is asked, which must be at
+most PIN_FRESH_S old: a pin at a stale position is worse than none.
+
 **Privacy.** Everything is one SQLite file on this Mac (``DEFAULT_FILE``, ``EVE_PLACES_FILE`` moves it), owner-only
 (0600). Nothing here sends anything anywhere; the brain's tools answer with place names and times. Raw fixes are kept
-FIX_DAYS days, visits and places ``EVE_PLACES_DAYS`` (KEEP_DAYS by default), things until forgotten. ``forget``
+FIX_DAYS days, visits and places ``EVE_PLACES_DAYS`` (KEEP_DAYS by default), things and pins until forgotten. ``forget``
 wipes all of it, with the latest fix (the app's Settings, ``eve-bridge places forget``). Logs carry counts, never a
 place or a coordinate. ``EVE_PLACES=0`` turns all of it off: nothing is kept and no tool is offered.
 """
@@ -58,9 +63,11 @@ import re
 import sqlite3
 import statistics
 import threading
+import urllib.parse
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from pathlib import Path
+from time import monotonic, sleep
 from typing import Any, Callable, Iterable, Mapping, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -89,6 +96,12 @@ WORK_MIN_HOURS = 10.0              # in LABEL_DAYS
 PATTERN_WEEKS = 8
 MAX_TIMELINE = 60
 MAX_THINGS = 200
+MAX_PINS = 500
+PIN_FRESH_S = 120.0                # eve pins only a fix this new: older is where the owner was, not where they are
+PIN_SETTLE_S = 20.0                # a fix older than this may be replaced by the sharp one the phone is taking now,
+PIN_WAIT_S = 8.0                   # so eve waits this long for it (the phone sends one when a turn starts)
+PIN_ROUGH_M = 100.0                # a pin vaguer than this is said to be rough
+PHONE_PINS = 200                   # the most pins the Movement sheet gets
 MAX_NAME_CHARS = 60
 MAX_NOTE_CHARS = 200
 PATH_MAX_ACC_M = 200.0             # path_stats: a fix vaguer than this says nothing about the path
@@ -101,6 +114,8 @@ WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 OFF_REASON = "Places are off on this Mac (EVE_PLACES=0)."
 NO_HERE = "the phone has not shared where it is in the last hour"
+NO_PIN_FIX = ("the phone has not said where it is in the last two minutes, so nothing was pinned. Open Eve Link "
+              "and ask again, or press Pin this spot in Movement")
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f  ]")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -316,6 +331,9 @@ create index if not exists visits_arrived on visits (arrived);
 create table if not exists things (
     id integer primary key, thing text not null, key text not null unique, note text,
     lat real, lon real, acc real, place_id integer, at real not null);
+create table if not exists pins (
+    id integer primary key, name text not null, key text not null, note text, lat real not null,
+    lon real not null, acc real, address text, at real not null);
 create table if not exists meta (key text primary key, value text);
 """
 
@@ -1021,6 +1039,120 @@ class Places:
             n = con.execute("delete from things where key = ?", (key,)).rowcount
         return {"ok": bool(n), **({} if n else {"reason": "eve was not keeping that"})}
 
+    # ---- pins ------------------------------------------------------------------------------------------------
+
+    def _pin_fix(self, wait_s: float) -> Optional[phone_location.Fix]:
+        """The phone's latest fix when it is at most PIN_FRESH_S old, else None. The phone takes a sharp fix when a
+        turn starts (docs/phone-location.md), so a fix older than PIN_SETTLE_S, or none, is waited on for up to
+        ``wait_s``: the new one is usually seconds away."""
+        deadline = monotonic() + max(0.0, wait_s)
+        while True:
+            fix = phone_location.fresh(self.env, max_age_min=PIN_FRESH_S / 60)
+            late = monotonic() >= deadline
+            if fix is not None and (late or fix.age_secs() <= PIN_SETTLE_S):
+                return fix
+            if late:
+                return None
+            sleep(0.25)
+
+    def _pin_out(self, r: sqlite3.Row) -> dict[str, Any]:
+        out: dict[str, Any] = {"pin": r["name"], "id": int(r["id"]),
+                               "saved": self._local(r["at"]).strftime("%a %Y-%m-%d %H:%M")}
+        if r["note"]:
+            out["note"] = r["note"]
+        if r["address"] and r["address"] != r["name"]:
+            out["address"] = r["address"]
+        if (r["acc"] or 0) > PIN_ROUGH_M:
+            out["rough"] = f"the phone was only sure to within {distance_words(r['acc']).removeprefix('about ')}"
+        fix = phone_location.fresh(self.env)
+        if fix is not None:
+            d = distance_m(fix.lat, fix.lon, r["lat"], r["lon"])
+            out["from_here"] = "right here" if d <= max(60.0, r["acc"] or 0) else distance_words(d)
+        out["map"] = (f"https://maps.apple.com/?ll={r['lat']:.5f},{r['lon']:.5f}"
+                      f"&q={urllib.parse.quote(str(r['name']))}")
+        return out
+
+    def save_pin(self, name: str = "", note: str = "", fix: Optional[phone_location.Fix] = None,
+                 wait_s: Optional[float] = None) -> dict[str, Any]:
+        """Pin a spot. ``fix`` is the one the phone took for this pin (the Movement sheet); without it the pin is
+        where the phone's latest fix says the owner is now (``_pin_fix``). With no name the pin is called by the
+        known place it is at, else by the phone's address for it, else by its time. A fix already pinned (the phone
+        sent it twice) answers with the pin it made."""
+        try:
+            given = clean(name, MAX_NAME_CHARS)
+            note_text = clean(note, MAX_NOTE_CHARS)
+        except ValueError as e:
+            return {"ok": False, "reason": f"name and note: {e}"}
+        if fix is None:
+            fix = self._pin_fix(PIN_WAIT_S if wait_s is None else wait_s)
+            if fix is None:
+                return {"ok": False, "reason": NO_PIN_FIX}
+        at = fix.at.timestamp()
+        with self._db() as con:
+            row = con.execute("select * from pins where at = ? and lat = ? and lon = ?",
+                              (at, fix.lat, fix.lon)).fetchone()
+            if row is None:
+                if con.execute("select count(*) from pins").fetchone()[0] >= MAX_PINS:
+                    return {"ok": False, "reason": f"eve keeps at most {MAX_PINS} pins; forget one first"}
+                known = self._match(con, fix.lat, fix.lon, min(fix.accuracy_m, PLACE_RADIUS_M), None)
+                known_name = self.title(known) if known is not None and (
+                    known["name"] or known["label"] in LABEL_TITLES or known["poi"]) else None
+                address = fix.place or (known["address"] if known is not None else None)
+                title = given or known_name or address or f"Pin, {self._local(at).strftime('%b %d %H:%M')}"
+                title = title[:MAX_NAME_CHARS]
+                cur = con.execute("insert into pins (name, key, note, lat, lon, acc, address, at) "
+                                  "values (?, ?, ?, ?, ?, ?, ?, ?)",
+                                  (title, self._key(title), note_text, fix.lat, fix.lon, fix.accuracy_m, address, at))
+                row = con.execute("select * from pins where id = ?", (cur.lastrowid,)).fetchone()
+        return {"ok": True, **self._pin_out(row)}
+
+    def _pin_named(self, con: sqlite3.Connection, name: str) -> Optional[sqlite3.Row]:
+        """A pin by its name: the exact one, else the newest whose name holds the words (or is held by them)."""
+        key = self._key(name or "")
+        if not key:
+            return None
+        rows = con.execute("select * from pins order by at desc").fetchall()
+        return next((r for r in rows if r["key"] == key), None) or next(
+            (r for r in rows if r["key"] and (key in r["key"] or r["key"] in key)), None)
+
+    def find_pin(self, name: str) -> dict[str, Any]:
+        with self._db() as con:
+            hit = self._pin_named(con, name)
+            if hit is None:
+                rows = con.execute("select name from pins order by at desc limit 20").fetchall()
+                return {"ok": False, "reason": "no pin goes by that name", "pins": [r["name"] for r in rows]}
+        return {"ok": True, **self._pin_out(hit)}
+
+    def list_pins(self) -> dict[str, Any]:
+        with self._db() as con:
+            rows = con.execute("select * from pins order by at desc limit 50").fetchall()
+        return {"ok": True, "pins": [self._pin_out(r) for r in rows]}
+
+    def forget_pin(self, name: str) -> dict[str, Any]:
+        with self._db() as con:
+            hit = self._pin_named(con, name)
+            if hit is None:
+                return {"ok": False, "reason": "no pin goes by that name"}
+            con.execute("delete from pins where id = ?", (hit["id"],))
+        return {"ok": True, "forgot": hit["name"]}
+
+    def remove_pin(self, pin_id: Any) -> bool:
+        """The Movement sheet's delete: the pin with this id. False when there is none."""
+        if isinstance(pin_id, bool) or not isinstance(pin_id, int):
+            return False
+        with self._db() as con:
+            return bool(con.execute("delete from pins where id = ?", (pin_id,)).rowcount)
+
+    def phone_pins(self, limit: int = PHONE_PINS) -> list[dict[str, Any]]:
+        """The pins for the Movement sheet's map, newest first. Coordinates are in it: it goes only to the paired
+        phone, never to a log. With no history file it creates none and answers empty."""
+        if not self.path.exists():
+            return []
+        with self._db() as con:
+            rows = con.execute("select * from pins order by at desc limit ?", (limit,)).fetchall()
+        return [{"id": int(r["id"]), "name": r["name"], "note": r["note"], "address": r["address"],
+                 "lat": round(r["lat"], 6), "lon": round(r["lon"], 6), "at": int(r["at"])} for r in rows]
+
     # ---- upkeep ----------------------------------------------------------------------------------------------
 
     def prune(self) -> dict[str, int]:
@@ -1037,15 +1169,15 @@ class Places:
     def summary(self) -> dict[str, Any]:
         with self._db() as con:
             count = {t: con.execute(f"select count(*) from {t}").fetchone()[0]       # noqa: S608 — fixed names
-                     for t in ("places", "visits", "things")}
+                     for t in ("places", "visits", "things", "pins")}
             first = con.execute("select min(arrived) from visits").fetchone()[0]
         return {**count, "since": self._local(first).date().isoformat() if first else None}
 
     def forget(self) -> dict[str, int]:
-        """Everything: the history, the places, the things, and the phone's latest fix."""
+        """Everything: the history, the places, the things, the pins, and the phone's latest fix."""
         with self._db() as con:
             counts = {t: con.execute(f"delete from {t}").rowcount                     # noqa: S608 — fixed names
-                      for t in ("places", "visits", "fixes", "things")}
+                      for t in ("places", "visits", "fixes", "things", "pins")}
             con.execute("delete from meta")
         with contextlib.suppress(OSError):
             phone_location.state_path(self.env).unlink()
@@ -1058,7 +1190,8 @@ class Places:
 RECALL = "places_recall"
 NAME = "place_name"
 THING = "thing_place"
-TOOL_NAMES = (RECALL, NAME, THING)
+PIN = "place_pin"
+TOOL_NAMES = (RECALL, NAME, THING, PIN)
 
 TOOLS: list[dict[str, Any]] = [
     {"type": "function", "name": RECALL, "strict": True,
@@ -1099,6 +1232,20 @@ TOOLS: list[dict[str, Any]] = [
                         "note": {"type": "string", "description": "A detail the owner gave to keep with it, in "
                                                                   "their words; empty for none."},
                         "place": {"type": "string", "description": "A known place's name; empty for here."}}}},
+    {"type": "function", "name": PIN, "strict": True,
+     "description": ("Pins: spots the owner saves so they can come back to them. save pins where the owner is right "
+                     "now (\"save this place\", \"pin this spot\", \"remember this location\", \"drop a pin "
+                     "here\"); their phone finds the spot, so save at once and never ask them for an address. find "
+                     "answers one pin with how far it is from here and a map link, list answers every pin, forget "
+                     "removes one. After save, say the name the pin got; when the answer has rough, say the spot is "
+                     "approximate."),
+     "parameters": {"type": "object", "additionalProperties": False, "required": ["action", "name", "note"],
+                    "properties": {
+                        "action": {"type": "string", "enum": ["save", "find", "list", "forget"]},
+                        "name": {"type": "string", "description": "The pin's name in the owner's words; empty for "
+                                                                  "list, or to save a pin they gave no name."},
+                        "note": {"type": "string", "description": "For save: a detail the owner gave to keep with "
+                                                                  "it, in their words; empty for none."}}}},
 ]
 
 
@@ -1165,6 +1312,18 @@ def call(name: str, args: Mapping[str, Any], store: Optional[Places] = None,
             if action == "forget":
                 return s.forget_thing(thing)
             return {"ok": False, "reason": "action is remember, find, list or forget"}
+        if name == PIN:
+            action = str(args.get("action") or "")
+            pin = str(args.get("name") or "")
+            if action == "save":
+                return s.save_pin(pin, str(args.get("note") or ""))
+            if action == "find":
+                return s.find_pin(pin)
+            if action == "list":
+                return s.list_pins()
+            if action == "forget":
+                return s.forget_pin(pin)
+            return {"ok": False, "reason": "action is save, find, list or forget"}
         return {"ok": False, "reason": f"{name} is not a places tool"}
     except ValueError as e:
         return {"ok": False, "reason": str(e)}

@@ -2100,7 +2100,7 @@ def test_visits_and_fixes_build_the_history_and_the_log_never_says_where(
 
     with caplog.at_level(logging.DEBUG):
         asyncio.run(go())
-    assert places.Places().summary() == {"places": 0, "visits": 0, "things": 0, "since": None}
+    assert places.Places().summary() == {"places": 0, "visits": 0, "things": 0, "pins": 0, "since": None}
     said = "\n".join(r.getMessage() for r in caplog.records)
     assert "places: visit arrival" in said and "places: visit departure" in said
     for secret in ("41.87", "87.64", "Equinox", "Somewhere St"):

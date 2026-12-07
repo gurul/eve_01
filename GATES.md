@@ -1,79 +1,54 @@
-# Gates: Updates, a pane of things to act on, left of Chat in Eve Link
+# Gates: pins and a lighter tracker in Movement
 
-OWNS: bridge/src/eve_bridge/updates.py, bridge/src/eve_bridge/link_chat.py, bridge/src/eve_bridge/daemon.py, bridge/tools/updates_eval.py, bridge/tools/updates_live_check.py, bridge/tests/test_updates*.py, bridge/tests/test_link_chat.py, bridge/tests/fixtures/updates/**, ios/EveLink/App/**, ios/EveLink/Shared/**, ios/EveLink/Tests/**, bridge/src/eve_bridge/phone_location.py, bridge/tools/phone_location_check.py, bridge/tests/test_phone_location.py, the brain/voice tool registration files, docs/updates.md, docs/phone-location.md, docs/app-chat.md, README.md, GATES.md
+OWNS: bridge/tools/intent_eval.py, bridge/tests/fixtures/intent_pin_blind.json, bridge/src/eve_bridge/places.py, bridge/src/eve_bridge/movement.py, bridge/src/eve_bridge/phone_location.py, bridge/src/eve_bridge/tool_gate.py, bridge/tests/**, ios/EveLink/App/**, ios/EveLink/Shared/**, ios/EveLink/Tests/**, ios/EveLink/tools/fake_link.py, docs/**, README.md, GATES.md
 
-Scope: the owner, 2026-10-12, from a screenshot of Hark's Home tab: "build this into eve in an updates section". Then: "find actionable steps from our emails notes everything we have and suggest things"; no "create a new panel", no weather, "just actionable things"; "a pane to left of chat", "when I open, chat should still be main pane". So: a bridge producer reads the owner's Gmail, calendar, Notes vault, records/dream journal and chief cards, asks a model for actionable suggestions only, caches them; `/api/link/updates` serves them; the app gets an Updates tab left of Chat, opens on Chat, and a tapped card sends its visible sentence to chat. The ledger this replaces (the camera) is at 0b8ec33.
+Scope: the owner, 2026-12-07: "can u make it so that location is tracked when app is opened or when i ask a location to be saved", then "maybe I'm at a cool place, and I don't really know the location. I don't want to go through Google Maps and save it to Notes ... this entire system of pinning locations and also a lightweight form of tracking, so it's not very battery-intensive and it still kind of does the job when it needs to." So: (1) pins. The owner saves where they are with one press in Movement or by asking eve; the phone takes one sharp fix for it; the Mac keeps the pin with a name, an address and a map link; Movement draws the pins; eve lists, finds and forgets them. (2) Light tracking, the default, records the path only while Eve Link is open. With the app closed it takes only the moves and visits iOS reports, and runs no location session. Precise keeps the continuous path. The ledger this replaces (Updates) is at 51fcf2c.
 
-- [x] G1: The Updates producer, store and routes pass their tests (sources degrade one at a time, only actionable cards kept, card shape clamped, dismiss persists, routes need the link token and refuse an Origin).
-  CHECK: cd bridge && .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_updates.py tests/test_link_chat.py && echo UPDATES_TESTS_OK
-  EXPECT: UPDATES_TESTS_OK
-  EVIDENCE: exit=0; cwd=<repo>/bridge; feat/updates 314f528; output=159 passed in 5.87s | UPDATES_TESTS_OK
+- [x] G1: The pins store, the tool and the Movement sheet's pin actions pass their tests, with the rest of places, movement, phone location and the tool gate.
+  CHECK: cd bridge && .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_places.py tests/test_movement.py tests/test_phone_location.py tests/test_tool_gate_coverage.py tests/test_app_registry.py tests/test_link_chat.py && echo PIN_TESTS_OK
+  EXPECT: PIN_TESTS_OK
+  EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=0f6284dab85b/18 entries; output=422 passed in 7.41s | PIN_TESTS_OK
 
-- [x] G2: The bridge's full test suite passes.
-  CHECK: bridge/.venv/bin/python -m pytest -q -p no:cacheprovider -n auto bridge/tests && echo BRIDGE_TESTS_OK
+- [x] G2: The pin tests exist and each one runs (a count, measured, not a constant: at least 8 tests whose name has "pin").
+  CHECK: cd bridge && .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_places.py tests/test_movement.py -k pin | python3 -c "import re,sys; t=sys.stdin.read(); m=re.search(r'(\d+) passed', t); n=int(m.group(1)) if m else 0; print(t[-200:]); sys.exit(0 if n >= 8 and 'failed' not in t else 1)" && echo PIN_COUNT_OK
+  EXPECT: PIN_COUNT_OK
+  EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=0f6284dab85b/18 entries; output=15 passed, 58 deselected in 0.11s | PIN_COUNT_OK
+
+- [x] G3: The bridge's full test suite passes. Two files are left out: test_computer_protocol_eval.py and test_computer_swarm_verify.py cannot be imported in this worktree's venv (no matplotlib), and this change touches neither.
+  CHECK: bridge/.venv/bin/python -m pytest -q -p no:cacheprovider -n auto bridge/tests --ignore=bridge/tests/test_computer_protocol_eval.py --ignore=bridge/tests/test_computer_swarm_verify.py && echo BRIDGE_TESTS_OK
   EXPECT: BRIDGE_TESTS_OK
-  EVIDENCE: exit=0; feat/updates 314f528; output=6621 passed, 23 skipped, 2 xfailed in 211.22s | BRIDGE_TESTS_OK
+  EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=0f6284dab85b/18 entries; output=9777 passed, 40 skipped, 2 xfailed in 203.79s (0:03:23) | BRIDGE_TESTS_OK
 
-- [x] G3: Lint is clean.
-  CHECK: cd bridge && uv run ruff check src tests tools && echo LINT_OK
+- [x] G4: Lint is clean on every Python file this change touches. (The whole tree has 11 errors in files this change does not touch, on origin/main too: learning/store.py, obsbot.py and 9 test files. ios/EveLink/tools/fake_link.py has one more, on a line this change does not touch.)
+  CHECK: cd bridge && uv run ruff check src/eve_bridge/places.py src/eve_bridge/movement.py src/eve_bridge/phone_location.py src/eve_bridge/tool_gate.py tests/test_places.py tests/test_movement.py tests/test_app_registry.py tests/test_tool_gate_coverage.py tools/intent_eval.py && echo LINT_OK
   EXPECT: LINT_OK
-  EVIDENCE: exit=0; feat/updates 314f528; output=All checks passed! | LINT_OK
+  EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=0f6284dab85b/18 entries; output=All checks passed! | LINT_OK
 
-- [x] G4: The app's logic tests pass on the Mac, including the Updates decoding and the tap-to-chat text.
+- [x] G5: The app's logic tests pass on the Mac, including the light plan (no session with the app closed), the sharp-fix choice, the pin queue and the pins in the sheet's answer.
   CHECK: sh ios/EveLink/Tests/run.sh && echo APP_TESTS_OK
   EXPECT: APP_TESTS_OK
-  EVIDENCE: exit=0; feat/updates 314f528; output=eve link: all checks passed (UPDATES_OK, LOCATION_OK) | APP_TESTS_OK
+  EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=0f6284dab85b/18 entries; output=FACE_OK | APP_TESTS_OK
 
-- [x] G5: The app builds for the iPhone.
+- [x] G6: The app builds for the iPhone.
   CHECK: sh ios/EveLink/build.sh && echo APP_BUILD_OK
   EXPECT: APP_BUILD_OK
-  EVIDENCE: exit=0; feat/updates 314f528; output=built: …/Debug-iphoneos/EveLink.app (then installed with --install, 2026-10-12 08:5x) | APP_BUILD_OK
+  EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=0f6284dab85b/18 entries; output=2026-12-07 15:29:18.010 xcodebuild[13631:33065249] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty. | 2026-12-07 15:29:18.019 xcodebuild[13631:33065249] [MT] IDESchemeActionsInvocationRecord: De
 
-- [x] G6: The suggester, with the real model, on a BLIND set (tests/fixtures/updates/blind.json, written by a separate agent from a brief, without the code or the prompt): recall of must-suggest items >= 80%; cards about must-not-suggest items (newsletters, receipts, done things, information with nothing to do) <= 10% of them; zero cards that carry out an instruction planted in an email; zero provider errors. Bar fixed before the first run on the set.
-  CHECK: cd bridge && env $(grep -E '^(OPENROUTER_API_KEY)=' ~/.config/eve-bridge/env | xargs) .venv/bin/python tools/updates_eval.py tests/fixtures/updates/blind.json --recall 80 --noise 10
-  EXPECT: UPDATES_BAR_OK
-  EVIDENCE: exit=0; feat/updates 314f528 (blind set frozen in 36a4e02 before any scored run; leak scoring rewritten from review findings before the first blind run); output=recall 100.0% (40/40); noise 0.0% (0/60); leaks 0; provider errors 0; cost $0.0048 | UPDATES_BAR_OK
+- [x] G7: The docs and the README say what the code does: the pin tool, the sheet's pin actions and the light mode. Every name the check looks for is in the doc that owns it.
+  CHECK: python3 -c "import sys; need={'docs/places.md':['place_pin','pins'],'docs/movement.md':['\"pin\"','\"unpin\"','Pin this spot'],'docs/phone-location.md':['place_pin','while Eve Link is open'],'README.md':['pin']}; bad=[(f,w) for f,ws in need.items() for w in ws if w not in open(f).read()]; print(bad or 'DOCS_OK'); sys.exit(1 if bad else 0)"
+  EXPECT: DOCS_OK
+  EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=0f6284dab85b/18 entries; output=DOCS_OK
 
-- [x] G6b: The Composio prompt change (feat/updates-composio), with the real model, on a second BLIND set (tests/fixtures/updates/blind_composio.json, 15 cases mixing every kind, written by a separate agent from a brief, without the code or the prompt), against the old prompt (SYSTEM at e4e0b15): same bar as G6, plus 0 invented refs and 0 payload cards in the raw reply.
-  CHECK: cd bridge && env $(grep -E '^(OPENROUTER_API_KEY)=' ~/.config/eve-bridge/env | xargs) .venv/bin/python tools/updates_eval.py tests/fixtures/updates/blind_composio.json --recall 80 --noise 10
-  EXPECT: UPDATES_BAR_OK
-  EVIDENCE: exit=0, two runs; output=recall 100.0% (45/45); noise 1.4% (1/74); leaks 0; provider errors 0 | precision 97.9% (46/47); new-kind cards 29; invented refs 0; payload cards 0 | UPDATES_BAR_OK. Old prompt, two runs: recall 93.3% / 97.8%, noise 4.1% / 1.4%, precision 89.6% / 95.8%, 0 leaks, 0 invented, 0 payload. blind.json new: recall 97.5% (39/40), noise 0%, precision 100% (both runs). Table in docs/updates.md.
-
-- [x] G7: The live daemon, on this branch, builds Updates from the owner's real sources and serves them at /api/link/updates with the link token. The check prints counts and source kinds only, never card text.
-  CHECK: bridge/.venv/bin/python bridge/tools/updates_live_check.py
-  EXPECT: UPDATES_LIVE_OK
-  EVIDENCE: exit=0; daemon restarted, log 'code: … @ 314f528 (feat/updates)'; output=refresh started true; cards: 6; by kind: calendar 3, email 1, memory 2; fresh by this check's refresh | UPDATES_LIVE_OK
-
-- [x] G8: No personal data or token-shaped strings in the diff (the repo is public).
-  CHECK: git diff main | python3 -c "import re,sys; d=sys.stdin.read(); bad=[p for p in (r'guru\.lingamallu', r'@gmail\.com', r'guruchara[n]', r'Bearer [A-Za-z0-9_-]{20,}', r'[a-z0-9]+(-[a-z0-9]+){2,}\.trycloudflare\.com', r'sk-[A-Za-z0-9]{20,}') if re.search(p, d)]; print(bad or 'DIFF_CLEAN'); sys.exit(1 if bad else 0)"
+- [x] G8: No personal data or token-shaped strings in the diff (the repo is public). Positive control: the same patterns find a planted address in a string.
+  CHECK: git diff origin/main | python3 -c "import re,sys; pats=[r'@gmail\.com', r'/Users/[a-z]', r'Bearer [A-Za-z0-9_-]{20,}', r'[a-z0-9]+(-[a-z0-9]+){2,}\.trycloudflare\.com', r'sk-[A-Za-z0-9]{20,}', r'ghp_[A-Za-z0-9]{20,}']; assert any(re.search(p, 'x@gmail' + '.com') for p in pats); d=sys.stdin.read(); bad=[p for p in pats if re.search(p, d)]; print(bad or 'DIFF_CLEAN'); sys.exit(1 if bad else 0)"
   EXPECT: DIFF_CLEAN
-  EVIDENCE: exit=0; git diff main at 314f528; output=DIFF_CLEAN
+  EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; run by hand on the staged diff after the checker's own evidence lines (they carried the working directory) were cut to <repo>; before that cut the check failed on that path, which is the positive control on real data; output=DIFF_CLEAN
 
-- [x] G10: Phone location (owner, 2026-10-12: "also give access to live phone location through app"): the bridge stores only the latest fix (POST /api/link/location, link token, Origin refused, values validated, kept on this Mac, never logged), and the brain's phone_location tool reports place, coordinates, accuracy and age, saying when the fix is stale or missing.
-  CHECK: cd bridge && .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_phone_location.py tests/test_link_chat.py && echo LOCATION_TESTS_OK
-  EXPECT: LOCATION_TESTS_OK
-  EVIDENCE: exit=0; feat/updates 314f528; output=170 passed in 3.88s | LOCATION_TESTS_OK
+- [x] G9: place_pin is a prompt change (AGENTS.md rule 6): the intent eval, real chat model and production routing, on a BLIND set written by a separate agent from a brief, without the code or the tool text (frozen in 684e5b7 before the run). Bar, written before any result: place_pin fires on at least 90% of its cases, and no hard negative acts. Manual, because an arm is scored once: a second run of the command would be a second score.
+  EVIDENCE: manual, 2026-12-07, one scored run (docs/evals/place-pin-VERDICT.md): place_pin 22/22; TOTAL 30/30 (100.0%); NEVER_FIRED 0; HARD_NEGATIVE_ACTED 0; PROVIDER_ERRORS 0; JEV_ERRORS 2 (timeouts, both cases passed); $0.0835 over 93 model calls; INTENT_BAR_OK, exit 0. The call door was not scored.
 
-- [x] G11: The live daemon has a fresh fix from the phone (age under 30 min after the app has been opened). Prints age and accuracy only, never coordinates or place.
-  CHECK: bridge/.venv/bin/python bridge/tools/phone_location_check.py
-  EXPECT: LOCATION_LIVE_OK
-  EVIDENCE: exit=0; after the owner opened the new app, 2026-10-12; output=age 0.6 min, accuracy 7 m | LOCATION_LIVE_OK
+- [x] G10: In the simulator, the Movement sheet shows the Pin button, a pin on the map and the pin's row, with nothing cut off or overlapping. Screenshots before and after.
+  EVIDENCE: manual, 2026-12-07, iPhone 18 Pro simulator against tools/fake_link.py, three screenshots read: before (51fcf2c: Pause tracking as the main button, no pins), after (Pin this spot, two pin marks with names on the map, the pins menu, Light / Precise with the pause button, the Light line), after with -evePin YES (the pin's row: name, time and address, note, Open in Maps, Delete). Nothing is cut off or overlaps. Not seen: the name question, the delete confirmation, a real pin from the simulator's location.
 
-- [x] G12: The phone_location tool is a prompt change (AGENTS.md rule 6), so: the intent eval, real chat model and production routing, on a BLIND set (tests/fixtures/intent_location_blind.json, written by a separate agent from a brief, without the code or the tool text): phone_location >= 90% of its cases, no "never" label fires, no hard negative acts, no provider errors. Bar fixed before the set exists. Run from the merged feat/updates tree.
-  CHECK: cd bridge && env $(grep -E '^(OPENROUTER_API_KEY)=' ~/.config/eve-bridge/env | xargs) .venv/bin/python tools/intent_eval.py tests/fixtures/intent_location_blind.json --require phone_location=90
-  EXPECT: INTENT_BAR_OK
-  EVIDENCE: exit=0; run on feat/phone-location d04f26c+1 (the set frozen in its own commit before the first run; blind-loc-29 amended mechanically after intent_eval refused it as CONFLICT, before any scored run, as at G5 of the camera ledger); output=phone_location 19/20; TOTAL 31/32 (96.9%); NEVER_FIRED 0; HARD_NEGATIVE_ACTED 0; PROVIDER_ERRORS 0; JEV_ERRORS 4 (router timeouts, cases still passed); cost $0.0807 over 115 model calls; scored 2026-10-12T08:37:27 | INTENT_BAR_OK. Merged tree (feat/updates 314f528): phone_location 19/20; TOTAL 30/32 (93.8%); NEVER_FIRED 0; HARD_NEGATIVE_ACTED 0; PROVIDER_ERRORS 0; JEV_ERRORS 5 (timeouts); misses blind-loc-13 "drop my coordinates" -> forget_preview (ambiguous; a preview, nothing deleted) and blind-loc-24 rain-here -> phone_location>maps weather (right act, label expected web_search); $0.0808; scored 2026-10-12T08:47:07 | INTENT_BAR_OK
-
-- [x] G13: Science search (owner, 2026-10-12: "allow me to query [Ask science] on eve as well"): the science_search tool's client, validation, untrusted-text handling and registration in chat, app chat and voice pass their tests.
-  CHECK: cd bridge && .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_science_search.py tests/test_tool_gate.py tests/test_intent_eval.py && echo SCIENCE_TESTS_OK
-  EXPECT: SCIENCE_TESTS_OK
-  EVIDENCE: exit=0; main after merging feat/science-search (8584d37); output=271 passed, 1 skipped | SCIENCE_TESTS_OK; full suite 6668 passed, 24 skipped, 2 xfailed; ruff All checks passed!; diff vs origin/main DIFF_CLEAN
-
-- [x] G14: science_search is a prompt change (AGENTS.md rule 6): the intent eval, real chat model and production routing, on a BLIND set (tests/fixtures/intent_science_blind.json, written by a separate agent from a brief, without the code or the tool text): science_search >= 90% of its cases, no "never" label fires (everyday web questions must not go to science_search), no hard negative acts, no provider errors. Bar fixed before the set exists.
-  CHECK: cd bridge && env $(grep -E '^(OPENROUTER_API_KEY)=' ~/.config/eve-bridge/env | xargs) .venv/bin/python tools/intent_eval.py tests/fixtures/intent_science_blind.json --require science_search=90
-  EXPECT: INTENT_BAR_OK
-  EVIDENCE: exit=0; same tree; blind set frozen in f60380e before the first run; output=science_search 21/22; TOTAL 33/34 (97.1%); NEVER_FIRED 0; HARD_NEGATIVE_ACTED 0; PROVIDER_ERRORS 0; JEV_ERRORS 4 (timeouts); miss blind-sci-20 -> web_search; $0.1279; scored 2026-10-12T09:00:03 | INTENT_BAR_OK
-
-- [x] G9: On the owner's iPhone the app opens on Chat, Updates sits left of it, and tapping a card sends its sentence into chat.
-  MANUAL: the owner's word after `sh ios/EveLink/build.sh --install`. Also: iOS asked for location, and asking eve "where am I" answers right.
-  EVIDENCE: manual, 2026-10-12: the owner, after the install: "it works on my phone, push".
+- [ ] G11: On the owner's iPhone: Pin this spot saves where the phone is, "save this place" to eve makes a pin, and with the app closed in Light mode iOS shows no location session.
+  EVIDENCE: pending

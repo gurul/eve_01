@@ -70,6 +70,7 @@ struct EveLinkApp: App {
     private func talkFromLink() async {
         if relay.phone?.micAllowed == nil { _ = await relay.phone?.requestMic() }
         do {
+            LocationSharer.shared.freshen()
             try relay.press()
             talkError = nil
         } catch {
@@ -123,6 +124,8 @@ enum DesignHook {
     static var control: String? { UserDefaults.standard.string(forKey: "eveControl") }
     /// -eveTrack YES (with -eveControl movement): starts a tracking session when the sheet opens, for screenshots.
     static var track: Bool { UserDefaults.standard.bool(forKey: "eveTrack") }
+    /// -evePin YES (with -eveControl movement): the sheet opens with its newest pin chosen, for screenshots.
+    static var pin: Bool { UserDefaults.standard.bool(forKey: "evePin") }
     /// -eveMemoryQuery <words> (with -eveControl memory): runs that search in the Memory card, for screenshots.
     static var memoryQuery: String? { UserDefaults.standard.string(forKey: "eveMemoryQuery") }
     /// -eveNote <vault path> (with -eveControl notes): opens that note's page, for screenshots.

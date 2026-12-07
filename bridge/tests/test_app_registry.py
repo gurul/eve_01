@@ -37,7 +37,7 @@ TODAY_ACTING = frozenset({
     "watch_pause", "watch_remove", "watch_resume", "watch_set_end",
     # 2026-10-26: the places tools write the places history (acting for provenance; routine, so they never ask, and
     # in ACTING_READS, so they still taint as before)
-    "place_name", "thing_place"})
+    "place_name", "thing_place", "place_pin"})
 TODAY_CLEAN = frozenset({"camera_status", "firetv_status", "forget_preview", "lights_status", "move_head", "open_app",
                          "open_apps", "spend_report"})
 TODAY_APP_SOURCES = {"spotify_control": "Spotify", "spotify_now_playing": "Spotify"}

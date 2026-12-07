@@ -84,6 +84,127 @@ enum TrackRule {
     }
 }
 
+/// What tracking runs now. Light (the default; owner, 2026-12-07: "a lightweight form of tracking, so it's not very
+/// battery-intensive and it still kind of does the job") records the path only while Eve Link is on screen. With the
+/// app closed it runs no session: iOS's own move and visit reports (cell towers, no GPS, the app asleep between them)
+/// are all the phone takes. Precise is the continuous path, with the app closed too.
+enum TrackPlan: Equatable, Sendable {
+    case off          // no session: the app's ordinary sends only
+    case light        // on screen: 100 m accuracy, GPS off
+    case gps          // precise: GPS, every few metres
+    case resting      // precise, the phone is still: coarse fixes until it leaves
+
+    static func plan(tracking: Bool, light: Bool, active: Bool, resting: Bool) -> TrackPlan {
+        guard tracking else { return .off }
+        if light { return active ? .light : .off }
+        return resting ? .resting : .gps
+    }
+
+    /// The session goes on with the app closed: iOS keeps the app running, which is what costs the battery.
+    var background: Bool { self == .gps || self == .resting }
+}
+
+/// One sharp fix, taken on purpose: for a pin, and when a turn starts (so "save this place" pins where the owner
+/// is, not where the phone last said it was). GPS runs for a few seconds and stops.
+enum SharpFix {
+    /// A fix this sharp ends the wait at once.
+    static let goodEnoughM = 25.0
+    /// Core Location's first fix is often a cached one: older than this, it is not where the phone is now.
+    static let maxAge: TimeInterval = 15
+    /// How long GPS may try: for the Pin button, and for a turn (the answer must not wait on it).
+    static let pinTimeout: TimeInterval = 8
+    static let turnTimeout: TimeInterval = 6
+    /// Never two turn fixes closer than this.
+    static let turnGap: TimeInterval = 45
+
+    static func usable(_ fix: LocationFix, now: Date) -> Bool { now.timeIntervalSince(fix.at) <= maxAge }
+
+    /// `fix` replaces `best`: there is none yet, or it is sharper.
+    static func better(_ fix: LocationFix, than best: LocationFix?) -> Bool {
+        guard let best else { return true }
+        return fix.accuracyM < best.accuracyM
+    }
+
+    static func done(_ best: LocationFix?) -> Bool { (best?.accuracyM ?? .infinity) <= goodEnoughM }
+
+    static func due(last: Date?, now: Date) -> Bool { last.map { now.timeIntervalSince($0) >= turnGap } ?? true }
+}
+
+/// A pin as the phone sends it (the Movement sheet's "pin" action): the sharp fix taken for it and the owner's name.
+struct PhonePinBody: Codable, Equatable, Sendable {
+    static let maxName = 60
+    var fix: PhoneLocationBody
+    var name: String
+
+    init(fix: PhoneLocationBody, name: String) {
+        self.fix = fix
+        self.name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxName))
+    }
+
+    /// The sheet's request body.
+    var body: [String: Any] {
+        ["action": "pin", "name": name, "note": "",
+         "fix": ["lat": fix.lat, "lon": fix.lon, "accuracy_m": fix.accuracyM, "at": fix.at,
+                 "place": fix.place.map { $0 as Any } ?? NSNull(),
+                 "speed_mps": fix.speedMps.map { $0 as Any } ?? NSNull()] as [String: Any]]
+    }
+}
+
+/// Pins the Mac does not have yet (it was not reachable), oldest first. The Mac keeps a pin it gets twice once.
+struct PinQueue: Codable, Equatable, Sendable {
+    static let limit = 20
+    private(set) var items: [PhonePinBody] = []
+
+    var count: Int { items.count }
+    var isEmpty: Bool { items.isEmpty }
+    var first: PhonePinBody? { items.first }
+
+    mutating func add(_ pin: PhonePinBody) {
+        items.append(pin)
+        if items.count > Self.limit { items.removeFirst(items.count - Self.limit) }
+    }
+
+    /// Off the queue, only while it is still the head.
+    mutating func sent(_ pin: PhonePinBody) {
+        if items.first == pin { items.removeFirst() }
+    }
+}
+
+/// What the Mac said to a pin.
+enum PinReply: Equatable, Sendable {
+    case saved(String)        // the name the pin got
+    case refused(String)      // for good: the Mac's reason
+    case retry                // not reachable: the pin waits on this phone
+
+    static let outdated = "This eve can't keep pins yet: update it on the Mac."
+
+    static func from(status: Int, body: Data) -> PinReply {
+        let obj = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+        switch status {
+        case 200:
+            if obj?["ok"] as? Bool == true {
+                // an older Mac answers the sheet with today and no "pinned": it kept nothing
+                guard let pinned = obj?["pinned"] as? [String: Any] else { return .refused(outdated) }
+                let name = AppText.trimmed(pinned["name"] as? String, PhonePinBody.maxName)
+                return .saved(name.isEmpty ? "Pin" : name)
+            }
+            let line = AppText.trimmed(obj?["line"] as? String, 160)
+            return obj?["ok"] as? Bool == false ? .refused(line.isEmpty ? "eve did not keep the pin." : line) : .retry
+        case 401: return .refused("Eve Link's pairing is out of date. Pair again.")
+        case 403, 404: return .refused(outdated)
+        default: return .retry
+        }
+    }
+}
+
+enum PinRequests {
+    static func pin(_ ep: ChatEndpoint, _ pin: PhonePinBody) -> URLRequest {
+        var r = ControlsRequests.press(ep, .movement, body: pin.body)
+        r.timeoutInterval = 20
+        return r
+    }
+}
+
 /// The points not on the Mac yet, oldest first. Capped: past `limit` the oldest go (about three hours of driving).
 struct TrackQueue: Codable, Equatable, Sendable {
     static let limit = 5000
@@ -208,6 +329,20 @@ struct MovementDay: Equatable, Sendable {
         var id: String { "\(Int(from.timeIntervalSince1970))-\(name)" }
     }
 
+    /// A spot the owner pinned (any day: the sheet shows every pin).
+    struct Pin: Equatable, Sendable, Identifiable {
+        var id: Int
+        var name: String
+        var note: String?
+        var address: String?
+        var lat: Double
+        var lon: Double
+        var at: Date
+
+        /// The line under the name: the address when it says more than the name does.
+        var detail: String? { address.flatMap { $0 == name ? nil : $0 } }
+    }
+
     var day: String                   // "YYYY-MM-DD", the Mac's local day
     var today: String
     var days: [String]                // days that have fixes, newest first
@@ -216,6 +351,8 @@ struct MovementDay: Equatable, Sendable {
     var fixes: Int
     var points: [Point]
     var stays: [Stay]
+    /// Every pin, newest first; empty from a Mac that keeps none.
+    var pins: [Pin] = []
     var lastFixAgeS: Double?
     /// The Mac's own words, for the line a sheet shows when it has nothing else.
     var status: String
@@ -227,6 +364,7 @@ struct MovementDay: Equatable, Sendable {
     static let maxPoints = 2000
     static let maxStays = 60
     static let maxDays = 62
+    static let maxPins = 200
 
     static func decode(_ data: Data) -> MovementDay? {
         guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -256,13 +394,27 @@ struct MovementDay: Equatable, Sendable {
             stays.append(Stay(name: name.isEmpty ? "A place" : name, lat: lat, lon: lon,
                               from: Date(timeIntervalSince1970: from), to: to, label: label))
         }
+        var pins: [Pin] = []
+        for raw in (m["pins"] as? [Any] ?? []).prefix(maxPins) {
+            guard let p = raw as? [String: Any], let id = AppControl.number(p["id"]), id >= 1, id == id.rounded(),
+                  let lat = AppControl.number(p["lat"]), let lon = AppControl.number(p["lon"]),
+                  let at = AppControl.number(p["at"]), at > 0,
+                  (-90...90).contains(lat), (-180...180).contains(lon), !pins.contains(where: { $0.id == Int(id) })
+            else { continue }
+            let name = AppText.trimmed(p["name"] as? String, PhonePinBody.maxName)
+            let note = AppText.trimmed(p["note"] as? String, 200)
+            let address = AppText.trimmed(p["address"] as? String, 120)
+            pins.append(Pin(id: Int(id), name: name.isEmpty ? "Pin" : name, note: note.isEmpty ? nil : note,
+                            address: address.isEmpty ? nil : address, lat: lat, lon: lon,
+                            at: Date(timeIntervalSince1970: at)))
+        }
         let days = (m["days"] as? [Any] ?? []).compactMap { $0 as? String }
             .filter { MovementWords.date($0) != nil }.prefix(maxDays)
         return MovementDay(day: day, today: today, days: Array(days),
                            distanceM: max(0, AppControl.number(m["distance_m"]) ?? 0),
                            movingS: max(0, AppControl.number(m["moving_s"]) ?? 0),
                            fixes: Int(max(0, AppControl.number(m["fixes"]) ?? 0)),
-                           points: points, stays: stays,
+                           points: points, stays: stays, pins: pins,
                            lastFixAgeS: AppControl.number(m["last_fix_age_s"]).map { max(0, $0) },
                            status: AppText.trimmed(obj["status"] as? String, 80),
                            line: AppText.trimmed(obj["line"] as? String, 160))

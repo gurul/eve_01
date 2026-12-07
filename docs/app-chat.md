@@ -782,6 +782,7 @@ has none of it (checked: the strings `EVE_PAIR_URL`, `eveScreen` and
   sheet; any other id the Mac lists opens its generic sheet.
 - `-eveTrack YES` (with `-eveControl movement`): starts a tracking session when the sheet opens
   (`xcrun simctl location booted start …` gives it a walk).
+- `-evePin YES` (with `-eveControl movement`): opens the sheet with its newest pin's row showing.
 - `-eveNote <vault path>` (with `-eveControl notes`): opens that note's page.
 - `-eveActivity listening|thinking|speaking|waiting|notes`: puts up the call's Live Activity in that phase
   (simulator screenshots leave the Dynamic Island out; check it on a phone).
@@ -796,7 +797,8 @@ stands in for the link door on `127.0.0.1:8765`: a made-up conversation with
 prose, every example card, a picture, a file, sources, a reaction, an older
 page and topics, and turns that stream ("card", "photo", "slow" or "fail" in
 the message picks the reply). It also lists one app, [Movement](movement.md),
-with a made-up day and a track route that counts what it gets. Nothing in it
+with a made-up day, two made-up pins (its sheet's pin and unpin work until it
+stops) and a track route that counts what it gets. Nothing in it
 is real and it listens on this Mac only.
 
 ## Work: how it is built

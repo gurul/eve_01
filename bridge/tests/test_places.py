@@ -265,6 +265,128 @@ def test_where_the_owner_is_now_is_said_by_name_in_the_system_context(tmp_path: 
     assert "at" not in phone_location.reading()
 
 
+# ---- pins ----------------------------------------------------------------------------------------------------------
+
+def aged_fix(e: dict[str, str], where: tuple[float, float], age_s: float, *, acc: float = 10.0,
+             place: Optional[str] = "a street") -> phone_location.Fix:
+    """The phone's latest fix, ``age_s`` old."""
+    fix = phone_location.Fix(where[0], where[1], acc, datetime.now(timezone.utc) - timedelta(seconds=age_s), place)
+    path = Path(e["EVE_PHONE_LOCATION_FILE"])
+    path.unlink(missing_ok=True)
+    assert phone_location.store(fix, path)
+    return fix
+
+
+def test_a_pin_is_kept_where_the_owner_is_with_its_name_note_and_map(tmp_path: Path) -> None:
+    e = env(tmp_path)
+    s = places.Places(environ=e)
+    share_fix(e, MARKET, "12 Canal St")
+    out = s.save_pin("the taco stand", "cash only", wait_s=0)
+    assert out["ok"] and out["pin"] == "the taco stand" and out["note"] == "cash only" and out["id"] == 1
+    assert out["address"] == "12 Canal St" and out["from_here"] == "right here" and "rough" not in out
+    assert out["map"] == "https://maps.apple.com/?ll=41.89500,-87.62000&q=the%20taco%20stand"
+    share_fix(e, HOME)
+    found = s.find_pin("taco stand")
+    assert found["pin"] == "the taco stand" and found["from_here"] == "about 1.9 km"
+    assert [p["pin"] for p in s.list_pins()["pins"]] == ["the taco stand"]
+    assert s.summary()["pins"] == 1
+
+
+def test_a_pin_with_no_name_is_called_by_the_known_place_then_the_address_then_its_time(tmp_path: Path) -> None:
+    e = env(tmp_path)
+    s = store(tmp_path)
+    visit(s, GYM, t(NOW.date(), 9), t(NOW.date(), 10), poi="Equinox")
+    share_fix(e, GYM, "5 Lake St")
+    assert s.save_pin(wait_s=0)["pin"] == "Equinox"                    # a place the history can name
+    share_fix(e, MARKET, "12 Canal St")
+    assert s.save_pin(wait_s=0)["pin"] == "12 Canal St"                # the phone's address for it
+    fix = aged_fix(e, WORK, 1, place=None)
+    named = s.save_pin(wait_s=0)["pin"]
+    assert named == "Pin, " + fix.at.astimezone(PT).strftime("%b %d %H:%M")
+
+
+def test_a_pin_is_refused_when_the_phone_has_not_said_where_it_is_lately(tmp_path: Path) -> None:
+    e = env(tmp_path)
+    s = places.Places(environ=e)
+    assert s.save_pin("x", wait_s=0) == {"ok": False, "reason": places.NO_PIN_FIX}        # no fix at all
+    aged_fix(e, MARKET, places.PIN_FRESH_S + 30)
+    assert s.save_pin("x", wait_s=0) == {"ok": False, "reason": places.NO_PIN_FIX}        # where they were
+    assert s.list_pins() == {"ok": True, "pins": []}
+    aged_fix(e, MARKET, places.PIN_FRESH_S - 30)
+    assert s.save_pin("x", wait_s=0)["ok"]                                               # settled: late, but new enough
+
+
+def test_a_pin_waits_for_the_sharp_fix_the_phone_is_taking(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    e = env(tmp_path)
+    s = places.Places(environ=e)
+    aged_fix(e, HOME, places.PIN_SETTLE_S + 40)             # the last one: new enough to pin, but one may be coming
+    naps: list[float] = []
+
+    def nap(secs: float) -> None:
+        naps.append(secs)
+        if len(naps) == 2:
+            share_fix(e, MARKET, "12 Canal St")             # the phone's sharp fix arrives
+
+    monkeypatch.setattr(places, "sleep", nap)
+    out = s.save_pin("the overlook", wait_s=30)
+    assert out["ok"] and out["address"] == "12 Canal St" and len(naps) == 2      # the new fix, as soon as it came
+    assert s.phone_pins()[0]["lat"] == MARKET[0]
+
+
+def test_a_vague_pin_says_it_is_rough(tmp_path: Path) -> None:
+    e = env(tmp_path)
+    s = places.Places(environ=e)
+    aged_fix(e, MARKET, 2, acc=480.0)
+    assert s.save_pin("somewhere", wait_s=0)["rough"] == "the phone was only sure to within 480 m"
+
+
+def test_a_pin_the_phone_sends_twice_is_one_pin_and_pins_are_capped(tmp_path: Path,
+                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    s = store(tmp_path)
+    fix = phone_location.Fix(*MARKET, 8.0, t(NOW.date(), 9), "12 Canal St")
+    first = s.save_pin("the overlook", fix=fix)
+    again = s.save_pin("the overlook", fix=fix)
+    assert first["id"] == again["id"] == 1 and len(s.phone_pins()) == 1
+    monkeypatch.setattr(places, "MAX_PINS", 1)
+    full = s.save_pin("another", fix=phone_location.Fix(*HOME, 8.0, t(NOW.date(), 10)))
+    assert full == {"ok": False, "reason": "eve keeps at most 1 pins; forget one first"}
+    assert s.save_pin("x" * (places.MAX_NAME_CHARS + 1), fix=fix)["ok"] is False
+
+
+def test_pins_are_found_forgotten_and_removed_by_id(tmp_path: Path) -> None:
+    s = store(tmp_path)
+    s.save_pin("the overlook", fix=phone_location.Fix(*MARKET, 8.0, t(NOW.date(), 9)))
+    s.save_pin("ramen place", fix=phone_location.Fix(*GYM, 8.0, t(NOW.date(), 10)))
+    assert [p["name"] for p in s.phone_pins()] == ["ramen place", "the overlook"]            # newest first
+    assert set(s.phone_pins()[0]) == {"id", "name", "note", "address", "lat", "lon", "at"}
+    miss = s.find_pin("the bakery")
+    assert miss["ok"] is False and miss["pins"] == ["ramen place", "the overlook"]
+    assert s.forget_pin("the bakery")["ok"] is False and s.forget_pin("")["ok"] is False
+    assert s.forget_pin("my ramen place") == {"ok": True, "forgot": "ramen place"}
+    assert s.remove_pin(99) is False and s.remove_pin("1") is False and s.remove_pin(True) is False
+    assert s.remove_pin(1) is True and s.phone_pins() == []
+
+
+def test_the_pin_tool_saves_finds_lists_and_forgets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    e = env(tmp_path)
+    s = places.Places(environ=e)
+    monkeypatch.setattr(places, "PIN_WAIT_S", 0.0)
+
+    def pin(action: str, name: str = "", note: str = "") -> dict[str, Any]:
+        return places.call(places.PIN, {"action": action, "name": name, "note": note}, s, e)
+
+    assert pin("save", "the overlook") == {"ok": False, "reason": places.NO_PIN_FIX}
+    share_fix(e, MARKET, "12 Canal St")
+    assert pin("save", "the overlook", "go at sunset")["pin"] == "the overlook"
+    assert pin("find", "overlook")["note"] == "go at sunset"
+    assert [p["pin"] for p in pin("list")["pins"]] == ["the overlook"]
+    assert pin("forget", "the overlook") == {"ok": True, "forgot": "the overlook"}
+    assert pin("list") == {"ok": True, "pins": []}
+    assert pin("move")["reason"] == "action is save, find, list or forget"
+    assert places.call(places.PIN, {"action": "list", "name": "", "note": ""}, s, env(tmp_path, EVE_PLACES="0")) \
+        == {"ok": False, "reason": places.OFF_REASON}
+
+
 # ---- tools ---------------------------------------------------------------------------------------------------------
 
 def test_the_tools_ride_with_phone_location_once_the_phone_has_shared(tmp_path: Path) -> None:
@@ -321,9 +443,10 @@ def test_forget_wipes_everything_with_the_latest_fix(tmp_path: Path) -> None:
     share_fix(e, MARKET)
     visit(s, MARKET, datetime.now(timezone.utc) - timedelta(hours=2), datetime.now(timezone.utc))
     s.remember_thing("bike")
+    assert s.save_pin("the overlook", wait_s=0)["ok"]
     forgot = s.forget()
-    assert forgot["places"] >= 1 and forgot["visits"] == 1 and forgot["things"] == 1
-    assert s.summary() == {"places": 0, "visits": 0, "things": 0, "since": None}
+    assert forgot["places"] >= 1 and forgot["visits"] == 1 and forgot["things"] == 1 and forgot["pins"] == 1
+    assert s.summary() == {"places": 0, "visits": 0, "things": 0, "pins": 0, "since": None}
     assert not Path(e["EVE_PHONE_LOCATION_FILE"]).exists()
 
 

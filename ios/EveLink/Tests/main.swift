@@ -1558,6 +1558,83 @@ check(MovementWords.summary(movingS: 2460, stays: 3) == "Moving 41 min · 3 plac
       "the line under the distance")
 check(MovementWords.clock(7) == "0:07" && MovementWords.clock(760) == "12:40" && MovementWords.clock(3909) == "1:05:09",
       "a session's clock")
+// Light tracking (owner, 2026-12-07: "a lightweight form of tracking, so it's not very battery-intensive"): a session
+// only while the app is on screen; closed, nothing runs but iOS's own reports.
+check(TrackPlan.plan(tracking: true, light: true, active: true, resting: false) == .light
+      && TrackPlan.plan(tracking: true, light: true, active: false, resting: false) == .off
+      && TrackPlan.plan(tracking: true, light: true, active: false, resting: true) == .off,
+      "light: a session with the app open, none with it closed")
+check(TrackPlan.plan(tracking: true, light: false, active: false, resting: false) == .gps
+      && TrackPlan.plan(tracking: true, light: false, active: true, resting: true) == .resting
+      && TrackPlan.plan(tracking: false, light: false, active: true, resting: false) == .off
+      && TrackPlan.plan(tracking: false, light: true, active: true, resting: false) == .off,
+      "precise: GPS with the app closed too, resting while still; paused: nothing")
+check(!TrackPlan.off.background && !TrackPlan.light.background && TrackPlan.gps.background && TrackPlan.resting.background,
+      "only a precise session keeps the app running with the app closed")
+// A sharp fix: the sharpest fresh one, done at 25 m.
+let sharpNow = mvT0.addingTimeInterval(100)
+check(SharpFix.usable(mvFix(0, at: 90), now: sharpNow) && !SharpFix.usable(mvFix(0, at: 100 - SharpFix.maxAge - 1), now: sharpNow),
+      "Core Location's cached fix is not a sharp fix")
+check(SharpFix.better(mvFix(0, at: 95, acc: 60), than: nil) && SharpFix.better(mvFix(0, at: 96, acc: 20), than: mvFix(0, at: 95, acc: 60))
+      && !SharpFix.better(mvFix(0, at: 97, acc: 80), than: mvFix(0, at: 95, acc: 60)), "the sharper fix wins, not the newer")
+check(!SharpFix.done(nil) && !SharpFix.done(mvFix(0, at: 95, acc: 26)) && SharpFix.done(mvFix(0, at: 95, acc: 25)),
+      "GPS stops at a fix sharp to 25 m")
+check(SharpFix.due(last: nil, now: sharpNow) && !SharpFix.due(last: sharpNow.addingTimeInterval(-10), now: sharpNow)
+      && SharpFix.due(last: sharpNow.addingTimeInterval(-SharpFix.turnGap), now: sharpNow)
+      && SharpFix.turnTimeout <= 6 && SharpFix.pinTimeout <= 10, "a turn takes a sharp fix at most every 45 s, for a few seconds")
+// A pin's body, its queue and the Mac's answer.
+let pinFix = PhoneLocationBody(mvFix(3, at: 50, acc: 6), place: "5 Lake St")
+let pinBody = PhonePinBody(fix: pinFix, name: "  the overlook \n")
+let pinJSON = (try? JSONSerialization.data(withJSONObject: pinBody.body)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+let pinJSONFix = pinJSON?["fix"] as? [String: Any]
+check(pinJSON?["action"] as? String == "pin" && pinJSON?["name"] as? String == "the overlook" && pinJSON?["note"] as? String == ""
+      && Set(pinJSONFix?.keys.map { $0 } ?? []) == ["lat", "lon", "accuracy_m", "at", "place", "speed_mps"]
+      && pinJSONFix?["lat"] as? Double == 10.0003 && pinJSONFix?["accuracy_m"] as? Double == 6
+      && pinJSONFix?["place"] as? String == "5 Lake St" && pinJSONFix?["at"] as? String == PhoneLocationBody.stamp(mvT0.addingTimeInterval(50)),
+      "a pin's body: the action, the trimmed name and the fix in the Mac's keys")
+let pinBare = (PhonePinBody(fix: PhoneLocationBody(LocationFix(lat: 1, lon: 2, accuracyM: 5, at: mvT0)!, place: nil), name: "").body["fix"] as? [String: Any])
+check(pinBare?["place"] is NSNull && pinBare?["speed_mps"] is NSNull, "a pin with no place and no speed sends nulls")
+check(PhonePinBody(fix: pinFix, name: String(repeating: "n", count: 200)).name.count == PhonePinBody.maxName, "a long name is cut")
+let pinReq = PinRequests.pin(placesEP, pinBody)
+check(pinReq.url?.path == "/api/link/controls/movement" && pinReq.httpMethod == "POST"
+      && pinReq.value(forHTTPHeaderField: "Authorization") == "Bearer t0k", "a pin goes to the Movement sheet's door")
+var pinQueue = PinQueue()
+for i in 0..<(PinQueue.limit + 3) { pinQueue.add(PhonePinBody(fix: pinFix, name: "pin \(i)")) }
+check(pinQueue.count == PinQueue.limit && pinQueue.first?.name == "pin 3", "past \(PinQueue.limit) waiting pins the oldest go")
+let pinQueueData = try? JSONEncoder().encode(pinQueue)
+check(pinQueueData.flatMap { try? JSONDecoder().decode(PinQueue.self, from: $0) } == pinQueue, "the pin queue survives its store")
+pinQueue.sent(PhonePinBody(fix: pinFix, name: "pin 9"))
+check(pinQueue.count == PinQueue.limit, "a pin that is not the queue's head removes nothing")
+pinQueue.sent(PhonePinBody(fix: pinFix, name: "pin 3"))
+check(pinQueue.count == PinQueue.limit - 1 && pinQueue.first?.name == "pin 4", "a sent pin leaves the queue")
+check(PinReply.from(status: 200, body: Data(#"{"ok": true, "ui": 1, "pinned": {"id": 4, "name": "the overlook"}, "movement": {}}"#.utf8)) == .saved("the overlook")
+      && PinReply.from(status: 200, body: Data(#"{"ok": true, "pinned": {"id": 4}}"#.utf8)) == .saved("Pin"), "200 with pinned: kept, under that name")
+check(PinReply.from(status: 200, body: Data(#"{"ok": true, "ui": 1, "movement": {}}"#.utf8)) == .refused(PinReply.outdated)
+      && PinReply.from(status: 404, body: Data()) == .refused(PinReply.outdated)
+      && PinReply.from(status: 200, body: Data(#"{"ok": false, "line": "The pin was not kept: at is in the future."}"#.utf8))
+          == .refused("The pin was not kept: at is in the future."),
+      "a Mac that keeps no pins, or refuses this one, is not asked again")
+check(PinReply.from(status: 0, body: Data()) == .retry && PinReply.from(status: 502, body: Data()) == .retry
+      && PinReply.from(status: 500, body: Data()) == .retry && PinReply.from(status: 200, body: Data("nope".utf8)) == .retry,
+      "an unreachable Mac: the pin waits on the phone")
+// The pins in the sheet's answer.
+let mvPinned = MovementDay.decode(Data(#"""
+{"ok": true, "status": "No movement recorded", "line": "",
+ "movement": {"day": "2026-12-07", "today": "2026-12-07", "days": [], "distance_m": 0, "moving_s": 0, "fixes": 0,
+              "points": [], "stays": [], "last_fix_age_s": null,
+              "pins": [{"id": 2, "name": "the overlook", "note": "go at sunset", "address": "5 Lake St", "lat": 40.7, "lon": -73.9, "at": 1765100000},
+                       {"id": 1, "name": "5 Lake St", "note": null, "address": "5 Lake St", "lat": 40.71, "lon": -73.91, "at": 1765000000},
+                       {"id": 1, "name": "twice", "lat": 40.7, "lon": -73.9, "at": 1765000000},
+                       {"id": 3, "name": "off the earth", "lat": 91, "lon": 0, "at": 1765000000},
+                       {"name": "no id", "lat": 1, "lon": 1, "at": 1765000000}, "junk"]}}
+"""#.utf8))
+check(mvPinned?.pins.map(\.id) == [2, 1] && mvPinned?.pins.first?.name == "the overlook" && mvPinned?.pins.first?.note == "go at sunset"
+      && mvPinned?.pins.first?.at == Date(timeIntervalSince1970: 1_765_100_000), "the sheet's pins, newest first, bad ones dropped")
+check(mvPinned?.pins.first?.detail == "5 Lake St" && mvPinned?.pins.last?.detail == nil && mvPinned?.pins.last?.note == nil,
+      "a pin named by its address does not say the address twice")
+check(mvDay?.pins.isEmpty == true && mvPinned?.box == nil, "an older Mac sends no pins; pins are not part of the day's frame")
+check(LocationThrottle.Reason.asked.rawValue == "asked", "a fix taken on purpose says so in the log")
+
 // The Apps tab: Movement is a native row only when the Mac lists it.
 check(ControlKind(rawValue: "movement") == .movement && ControlKind.movement.title == "Movement"
       && ControlKind.movement.symbol == "figure.walk", "Movement is an app kind")

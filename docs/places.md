@@ -20,15 +20,40 @@ The Mac's side is `bridge/src/eve_bridge/places.py`; the phone's is `ios/EveLink
 | "what places do you know" | `places_recall` places |
 | "this is Mom's", "call the climbing gym Crux" | `place_name` |
 | "I parked on level 3", "where's my car", "I left my jacket at Sam's" | `thing_place`: remember, find (with how far it is from here and an Apple Maps link), list, forget |
+| "save this place", "pin this spot as the overlook", "what did I pin", "forget the ramen pin" | `place_pin`: save, find (with how far it is from here and an Apple Maps link), list, forget. See [pins](#pins) |
 
 Every turn's system context also says where you are now, by name, when the phone has shared a fix in the last
 hour: "Where the owner is now, from their phone: Equinox (fitness center), since 18:02." The `phone_location`
 tool's answer carries the same (`at`). The tools ride with `phone_location`: they are offered once the phone has
 shared a location, in the chat, the app chat and voice.
 
-`place_name` and `thing_place` write the places history, so the tool gate counts them as acts with the `routine`
-approval policy: they never ask, after a read or not. Their answers can carry the phone's geocoder's words (a
-business's own name), so they still mark the turn as having read outside text, as `places_recall` does.
+`place_name`, `thing_place` and `place_pin` write the places history, so the tool gate counts them as acts with
+the `routine` approval policy: they never ask, after a read or not. Their answers can carry the phone's
+geocoder's words (a business's own name), so they still mark the turn as having read outside text, as
+`places_recall` does.
+
+## Pins
+
+Owner, 2026-12-07: "maybe I'm at a cool place, and I don't really know the location. I don't want to go through
+Google Maps and save it to Notes". A pin is a spot you saved on purpose: a name, an optional note, the address
+the phone gave, the coordinates and the time. Pins are kept until you forget them.
+
+There are two ways to make one:
+
+1. **Pin this spot** in the [Movement](movement.md#on-the-phone) sheet. The phone takes one sharp fix and sends
+   it with the pin, so the pin is where you stand.
+2. **Ask eve** ("save this place", "pin this as the overlook"). `place_pin` pins the phone's latest fix, which
+   must be at most 2 minutes old. The phone takes a sharp fix when a turn starts
+   ([phone location](phone-location.md#what-the-phone-sends-and-when)), so the tool waits up to 8 s for a fix
+   that is less than 20 s old before it uses an older one. With no fix that new, it pins nothing and says to
+   open Eve Link: a pin at a stale position is worse than none.
+
+A pin with no name is called by the known place it is at (your name for it, Home or Work, its point of
+interest), else by the phone's address for it, else by its time ("Pin, Dec 07 15:40"). From the sheet, a pin
+with no name first takes the nearest point of interest within 60 m, as Apple Maps names it.
+
+The tool's answer has the pin's name, when it was saved, the note, the address, how far it is from here, an
+Apple Maps link, and `rough` when the fix was vaguer than 100 m. eve keeps at most 500 pins.
 
 ## Where the evidence comes from
 
@@ -74,11 +99,13 @@ One SQLite file, `~/.config/eve-bridge/places.db` (`EVE_PLACES_FILE` moves it), 
 | `visits` | arrival, departure, the place, where the evidence came from | `EVE_PLACES_DAYS` (365 by default) |
 | `places` | a center, your name, home/work, the point of interest, its kind, the address | while a visit or thing points at it, or you named it |
 | `things` | the thing, your note, where, when | until you forget it |
+| `pins` | the name, your note, the address, the coordinates, the accuracy, when | until you forget it |
 
 Nothing in `places.py` sends anything anywhere. The brain's tools answer with place names and local times; only a
-thing's map link carries coordinates (five decimals), so the phone can open Apple Maps there. The
-[Movement](movement.md) sheet (`Places.day_track`) carries a day's points and stays to the paired phone only, for
-its map; no model reads it. Logs say what was done
+thing's and a pin's map link carry coordinates (five decimals), so the phone can open Apple Maps there. Like any
+tool result, that link goes to the model that called the tool. The
+[Movement](movement.md) sheet (`Places.day_track`, `Places.phone_pins`) carries a day's points and stays, and the
+pins, to the paired phone only, for its map; no model reads it. Logs say what was done
 ("visit arrival", "a stay ended"), never a place or a coordinate.
 
 ## Turning it off and forgetting
@@ -87,7 +114,8 @@ its map; no model reads it. Logs say what was done
   The track route keeps only the latest fix (`"kept": 0`), and the Movement app is off. Places are also off
   whenever `EVE_PHONE_LOCATION` is off, and in eve lite.
 - **Eve Link, Settings, Location:** "Places eve knows" shows the count; **Forget location history** (after a
-  confirmation) wipes the places, visits, fixes, things and the latest fix (`POST /api/link/places/forget`).
+  confirmation) wipes the places, visits, fixes, things, pins and the latest fix
+  (`POST /api/link/places/forget`). Pins that still waited on the phone go too.
 - On the Mac: `eve-bridge places forget` (asks first; `--yes` does not).
 
 ## In the terminal

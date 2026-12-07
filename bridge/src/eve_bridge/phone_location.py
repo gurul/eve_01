@@ -80,9 +80,9 @@ TOOL: dict[str, Any] = {
     "parameters": {"type": "object", "additionalProperties": False, "required": [], "properties": {}},
 }
 TOOLS: list[dict[str, Any]] = [TOOL]
-# places.py's three tools ride with this one (the history it keeps is of these fixes), so every brain that offers and
+# places.py's tools ride with this one (the history it keeps is of these fixes), so every brain that offers and
 # answers phone_location offers and answers them too; test_places checks the names match places.TOOL_NAMES
-PLACES_TOOL_NAMES = ("places_recall", "place_name", "thing_place")
+PLACES_TOOL_NAMES = ("places_recall", "place_name", "thing_place", "place_pin")
 TOOL_NAMES = (TOOL_NAME,) + PLACES_TOOL_NAMES
 
 _lock = threading.Lock()                # one writer at a time in this process: the compare and the replace

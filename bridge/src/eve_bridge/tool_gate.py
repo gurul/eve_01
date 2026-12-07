@@ -41,8 +41,9 @@ ACTING: frozenset[str] = frozenset({
     "make_app", "change_app", "delete_app", "rename_app", "restore_app", "undo_app",
     "take_on", "close_card",
     # places (places.py): place_name names a place, thing_place keeps or forgets where a thing is (it also finds and
-    # lists); both write the places history. Routine, so neither asks (POLICY)
-    "place_name", "thing_place",
+    # lists), place_pin keeps or forgets a pinned spot (it also finds and lists); all write the places history.
+    # Routine, so none asks (POLICY)
+    "place_name", "thing_place", "place_pin",
     # buying
     "agentcard_buy", "agentcard_confirm",
     # the voice's own (voice_agent.TOOLS): the robot sent off, its sound, a task's question answered, Meet
@@ -53,7 +54,7 @@ ACTING: frozenset[str] = frozenset({
 ACTING_READS: frozenset[str] = frozenset({"watch_add", "take_photo", "screenshot",
                                          "meet_join", "join_meeting",   # an invite's title comes back
                                          # a place's name can be the phone's geocoder's words (a business's own)
-                                         "place_name", "thing_place"})
+                                         "place_name", "thing_place", "place_pin"})
 # Acting calls whose result carries outside words for most of their actions: spotify_control answers with the
 # catalog's own text (a track's and an artist's names, a public playlist's name and its owner's display name) when it
 # plays something by name, skips, or says what is on (round-4 review). These actions answer with eve's own words

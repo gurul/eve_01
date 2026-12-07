@@ -125,7 +125,8 @@ enum LocationThrottle {
         case send(Reason)
         case skip(Skip)
     }
-    enum Reason: String, Sendable { case first, moved, sharper, refresh }
+    /// `asked`: a turn or a pin took this fix on purpose (LocationSharer.freshen), so the throttle is not asked.
+    enum Reason: String, Sendable { case first, moved, sharper, refresh, asked }
     enum Skip: String, Sendable { case old, notNewer, tooSoon, same }
 
     /// `last`: the fix sent last (its own time, not when it was sent). `now`: the phone's clock.

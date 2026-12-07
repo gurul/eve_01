@@ -129,7 +129,7 @@ def test_policy_agrees_with_provenance() -> None:
 
 
 def test_the_places_writes_are_routine_acts_that_still_taint() -> None:
-    for name in ("place_name", "thing_place"):
+    for name in ("place_name", "thing_place", "place_pin"):
         assert tool_gate.acting(name, {}) and tool_gate.POLICY[name] == "routine"
         assert tool_gate.taints(name, {"action": "find"})         # a place's name can be the geocoder's words
         assert tool_gate.source(name) == "a tool result"          # the owner's question reads as before
