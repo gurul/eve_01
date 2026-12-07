@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from test_telegram import FakeApi, FakeCreate, FakeMemory, Rig, _in, call, say
 
-from eve_bridge import link_chat, memory_sources
+from eve_bridge import link_chat, memory_sources, system_context
 from eve_bridge.link_chat import read_messages
 from eve_bridge.transcripts import FORGOTTEN, TranscriptConfig, Transcripts
 
@@ -106,6 +106,11 @@ def test_a_turn_that_searched_memory_writes_src_on_its_reply_and_one_that_did_no
 
 def test_the_model_requests_are_byte_identical_with_and_without_sources(tmp_path: Path,
                                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    # Each turn's note carries the clock to the second. The two runs must read one clock, or a run that crosses a
+    # second differs from the other for a reason that is not the sources (seen about once in five suite runs).
+    stamp = system_context.context(now=datetime(2026, 10, 9, 12, 0).astimezone())
+    monkeypatch.setattr(system_context, "context", lambda *a, **k: stamp)
+
     def run(root: Path) -> tuple[list[str], list[dict[str, Any]]]:
         memory = SearchMemory(root)
         rig = Rig(FakeApi(), FakeCreate(call("memory_search", {"query": "plumber", "days_back": None}),
