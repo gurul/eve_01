@@ -99,6 +99,10 @@ def test_chat_and_call_tools_start_one_task_without_second_model_round(on_call: 
         assert opentable.tools()[0] in rig.create.requests[0]["tools"]
         if on_call:
             assert telegram.CALL_ON_IT in spoken
+            # The progress card (Stop) is texted and never read: the result is spoken on the call, so "I'll text
+            # you the result" was false there (owner, 2026-12-09, of the Voice PE).
+            await until(lambda: (OWNER, telegram.ON_IT_LINE) in rig.api.sent)
+            assert spoken == [telegram.CALL_ON_IT]
         rig.agents[0].release.set()
         await until(lambda: not rig.inlet.task_running)
         await rig.inlet._shutdown()

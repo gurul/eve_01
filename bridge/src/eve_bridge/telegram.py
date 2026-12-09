@@ -4111,7 +4111,11 @@ class TelegramInlet:
             line = (f"**{title}**\n\n" if title else "") + f"{text}\n\n{reply_words(board.choices)}"
             if self._to_app(chat_id, line, "ask" if board.kind == ANSWER else "say"):
                 return True
-        if self._call_reader() is not None and chat_id == self._chat_id and board.choices:
+        # A progress card (STOP) is never read on a call: the task already got CALL_ON_IT, and its result is
+        # spoken there, so "I'll text you the result. Say Stop." was false (owner, 2026-12-09, of the Voice PE:
+        # "it doesnt need to do that for this connection"). The card is still texted, with its Stop button.
+        if (self._call_reader() is not None and chat_id == self._chat_id and board.choices
+                and board.kind != STOP):
             words = spoken_question(text, board.choices)
             # Purchase details must survive both the call's 1500-character message cap and its
             # 880-character sentence cap. Queue every part, including the final yes/no instruction.
