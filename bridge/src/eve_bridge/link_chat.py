@@ -135,7 +135,8 @@ view and does all its networking natively (ios/EveLink); this module is the daem
   card's sources for 30 days; refresh starts one rebuild and never waits for the model (``started: false`` while one
   runs). With ``EVE_UPDATES=0`` the list is empty and nothing is read.
 
-* ``GET /api/link/sessions``, ``POST /api/link/sessions/start`` ``{"task", "client_id"?}``, ``GET
+* ``GET /api/link/sessions``, ``GET /api/link/sessions/folders`` (the folders a new session can start in),
+  ``POST /api/link/sessions/start`` ``{"folder"?, "task"?, "client_id"?}`` (only the folder is needed), ``GET
   /api/link/sessions/<id>``, ``POST /api/link/sessions/<id>/reply`` ``{"text"}`` and ``POST .../<id>/stop``
   (work_sessions.py, docs/work-sessions.md; owner, 2026-10-12: "make a folder called work under personal where this
   happens"; 2026-10-26: "talk to current terminal sessions through the work area ... Unify everything"): every live
@@ -223,6 +224,7 @@ PLACES_PATH = "/api/link/places"         # places.py: the Settings row's counts
 PLACES_FORGET_PATH = "/api/link/places/forget"
 SESSIONS_PATH = "/api/link/sessions"     # work_sessions.py: the Work tab's Claude Code sessions
 SESSION_START_PATH = "/api/link/sessions/start"
+SESSION_FOLDERS_PATH = "/api/link/sessions/folders"    # the folders + New offers
 MUSE_PATH = "/api/link/muse"            # the composer's eve/Muse switch: GET {"available", "on"}; POST {"on"}
 SESSION_RE = re.compile(r"^/api/link/sessions/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
                         r"(?:/(reply|stop|continue))?$")
@@ -230,7 +232,7 @@ SESSION_RE = re.compile(r"^/api/link/sessions/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{
 FILE_RE = re.compile(r"^/api/link/file/([^/]{0,64})$")
 PATHS = (TURN_PATH, MESSAGES_PATH, JOBS_PATH, APPS_PATH, UPLOAD_PATH, CONTROLS_PATH, TODAY_PATH, *STREAM_PATHS,
          UPDATES_PATH, UPDATES_DISMISS_PATH, UPDATES_REFRESH_PATH, LOCATION_PATH, SESSIONS_PATH, SESSION_START_PATH,
-         TOPICS_PATH, TOPICS_BOOKMARK_PATH, MUSE_PATH, VISIT_PATH, PLACES_PATH, PLACES_FORGET_PATH, TRACK_PATH)
+         SESSION_FOLDERS_PATH, TOPICS_PATH, TOPICS_BOOKMARK_PATH, MUSE_PATH, VISIT_PATH, PLACES_PATH, PLACES_FORGET_PATH, TRACK_PATH)
 POST_PATHS = (TURN_PATH, UPLOAD_PATH, UPDATES_DISMISS_PATH, UPDATES_REFRESH_PATH, LOCATION_PATH, SESSION_START_PATH,
               TOPICS_BOOKMARK_PATH, VISIT_PATH, PLACES_FORGET_PATH, TRACK_PATH)
 MAX_CARD_ID_CHARS = 64                # a dismissed Updates card's id (updates.card_id: 12 hex)
@@ -1151,7 +1153,7 @@ class LinkChat:
         if file is not None:
             await self._file(file.group(1), writer)
             return
-        if path in (SESSIONS_PATH, SESSION_START_PATH) or session is not None:
+        if path in (SESSIONS_PATH, SESSION_START_PATH, SESSION_FOLDERS_PATH) or session is not None:
             await self._sessions(path, session, headers, reader, writer)
             return
         if path == JOBS_PATH or action is not None:
@@ -1863,7 +1865,7 @@ class LinkChat:
     async def _sessions(self, path: str, session: Optional[re.Match[str]], headers: dict[str, str],
                         reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         """The Work tab's Claude Code sessions (work_sessions.py, docs/work-sessions.md): ``GET /api/link/sessions``,
-        ``POST .../start`` ``{"task", "client_id"?}``, ``GET .../<id>``, ``POST .../<id>/reply`` ``{"text"}`` and
+        ``GET .../folders``, ``POST .../start`` ``{"folder"?, "task"?, "client_id"?}``, ``GET .../<id>``, ``POST .../<id>/reply`` ``{"text"}`` and
         ``POST .../<id>/stop`` and ``POST .../<id>/continue`` ``{"text", "client_id"?}`` (a reply to a live session; an
         ended one reopens as itself). The token and Origin checks in ``serve`` come first; 503 while they are off."""
         work = self._work() if self._work is not None else None
@@ -1874,11 +1876,13 @@ class LinkChat:
             return
         if path == SESSIONS_PATH:
             status, out = await work.list()
+        elif path == SESSION_FOLDERS_PATH:
+            status, out = await work.folders()
         elif path == SESSION_START_PATH:
             body = await self._optional_body(headers, reader, writer)
             if body is None:
                 return
-            status, out = await work.start(body.get("task"), body.get("client_id", ""))
+            status, out = await work.start(body.get("task", ""), body.get("client_id", ""), body.get("folder", ""))
         else:
             assert session is not None
             sid, verb = session.group(1), session.group(2)

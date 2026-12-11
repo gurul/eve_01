@@ -201,6 +201,40 @@ struct WorkSessionDetail: Equatable, Sendable {
     }
 }
 
+/// A folder on the Mac a new session can start in, as the daemon offers it (`GET /api/link/sessions/folders`).
+struct WorkFolder: Equatable, Sendable, Identifiable {
+    static let maxPath = 1024
+    /// The folder as the daemon names it (home as "~"): shown, and sent back as it is to start a session there.
+    var path: String
+    var name: String
+    /// When Claude Code last worked there; nil when it never has.
+    var lastUsed: Date?
+
+    var id: String { path }
+
+    /// The folder it sits in, for the row's second line: "~/Documents/personal" for "~/Documents/personal/eve".
+    var parent: String {
+        guard let cut = path.lastIndex(of: "/"), cut != path.startIndex else { return "" }
+        return String(path[..<cut])
+    }
+
+    /// The folders in the daemon's order (last used first). nil when the answer is not a folder list; a row without
+    /// a path, a second row with the same path, and a path too long to send back are left out.
+    static func decodeList(_ data: Data) -> [WorkFolder]? {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let raw = obj["folders"] as? [[String: Any]] else { return nil }
+        var seen = Set<String>()
+        return raw.compactMap { row -> WorkFolder? in
+            guard let path = row["path"] as? String, !path.isEmpty, path.count <= maxPath,
+                  seen.insert(path).inserted else { return nil }
+            let name = WorkSession.clean(row["name"] as? String, WorkSession.maxTitle)
+            let used = (row["last_used"] as? NSNumber)?.doubleValue ?? 0
+            return WorkFolder(path: path, name: name.isEmpty ? path : name,
+                              lastUsed: used > 0 ? Date(timeIntervalSince1970: used) : nil)
+        }
+    }
+}
+
 /// What a start came to: the new session, or why there is none.
 struct WorkSessionStart: Equatable, Sendable {
     var session: WorkSession?
@@ -548,10 +582,17 @@ enum WorkSessionRequests {
 
     static func list(_ ep: ChatEndpoint) -> URLRequest { WorkRequests.request(ep, ["api", "link", "sessions"], post: false) }
 
-    /// `clientID`: one per sheet and wording, so a retry after a dropped connection is the same session.
-    static func start(_ ep: ChatEndpoint, task: String, clientID: String) -> URLRequest {
-        var r = WorkRequests.request(ep, ["api", "link", "sessions", "start"], post: true,
-                                     body: ["task": trimmed(task, maxTask), "client_id": String(clientID.prefix(64))])
+    static func folders(_ ep: ChatEndpoint) -> URLRequest {
+        WorkRequests.request(ep, ["api", "link", "sessions", "folders"], post: false)
+    }
+
+    /// A new session needs only its folder: `folder` is a `WorkFolder.path` as the daemon gave it ("" is the work
+    /// folder), `task` its first prompt ("" for none: it opens at its prompt). `clientID`: one per folder and
+    /// wording, so a retry after a dropped connection is the same session.
+    static func start(_ ep: ChatEndpoint, folder: String = "", task: String, clientID: String) -> URLRequest {
+        var body = ["task": trimmed(task, maxTask), "client_id": String(clientID.prefix(64))]
+        if !folder.isEmpty { body["folder"] = String(folder.prefix(WorkFolder.maxPath)) }
+        var r = WorkRequests.request(ep, ["api", "link", "sessions", "start"], post: true, body: body)
         r.timeoutInterval = startTimeout
         return r
     }
@@ -583,8 +624,12 @@ extension WorkClient {
         await call(.sessions, WorkSessionRequests.list) { data, _ in WorkSessionList.decode(data) }
     }
 
-    func startSession(task: String, clientID: String) async -> Result<WorkSessionStart, ChatFailure> {
-        await call(.sessions, { WorkSessionRequests.start($0, task: task, clientID: clientID) }) { data, _ in
+    func folders() async -> Result<[WorkFolder], ChatFailure> {
+        await call(.sessions, WorkSessionRequests.folders) { data, _ in WorkFolder.decodeList(data) }
+    }
+
+    func startSession(folder: String, task: String, clientID: String) async -> Result<WorkSessionStart, ChatFailure> {
+        await call(.sessions, { WorkSessionRequests.start($0, folder: folder, task: task, clientID: clientID) }) { data, _ in
             WorkSessionStart.decode(data)
         }
     }

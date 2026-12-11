@@ -147,7 +147,8 @@ def make(tmp_path: Path, mac: Optional[Mac] = None, state: Any = None, reg: Opti
     async def no_sleep(_s: float) -> None:
         await asyncio.sleep(0)
 
-    work = WorkSessions(root=tmp_path / "personal" / "work", home=tmp_path / "home", state=lambda: state,
+    work = WorkSessions(root=kw.pop("root", tmp_path / "personal" / "work"), home=tmp_path / "home",
+                        state=lambda: state,
                         osascript=mac.osascript, run=mac.run, kill=mac.kill, live=kw.pop("live", lambda: None),
                         peers=reg.read, send=reg.send, clock=clock, python=PYTHON, sleep=no_sleep, environ={},
                         claude_dir=tmp_path / "claude", **kw)
@@ -253,12 +254,187 @@ def test_the_same_client_id_is_one_session_and_one_terminal(tmp_path: Path) -> N
     assert len(mac.scripts) == 2
 
 
-@pytest.mark.parametrize("task,client_id", [("", ""), ("   ", ""), (None, ""), (42, ""), ("x" * 4001, ""),
-                                            ("ok", "c" * 65), ("ok", 7)])
+@pytest.mark.parametrize("task,client_id", [(42, ""), (["a"], ""), ("x" * 4001, ""), ("ok", "c" * 65), ("ok", 7)])
 def test_a_bad_start_is_a_400_and_opens_nothing(tmp_path: Path, task: Any, client_id: Any) -> None:
     work, mac = make(tmp_path)
     status, out = start(work, task, client_id)
     assert status == 400 and out["ok"] is False and mac.scripts == []
+
+
+# ---- + New: only the folder is needed (owner, 2026-12-10) -------------------------------------------------------
+
+def folder_start(work: WorkSessions, folder: Any, task: Any = "", client_id: str = "") -> tuple[int, dict[str, Any]]:
+    return asyncio.run(work.start(task, client_id, folder))
+
+
+def used(tmp_path: Path, folder: Path, at: float) -> None:
+    """A transcript Claude Code wrote for a session in ``folder``, last touched at ``at``."""
+    path = work_sessions.derived_transcript(folder, "0" * 8, tmp_path / "claude")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{}\n")
+    os.utime(path, (at, at))
+
+
+def test_the_folder_list_is_the_work_folder_and_trusted_folders_that_exist_last_used_first(tmp_path: Path) -> None:
+    home = tmp_path / "me"
+    eve, car, gone, cold = home / "code" / "eve", home / "code" / "car", home / "code" / "gone", home / "cold"
+    for f in (eve, car, cold):
+        f.mkdir(parents=True)
+    trust(tmp_path, eve, car, gone, home / "code" / "never-made")
+    state = tmp_path / "claude" / ".claude.json"
+    got = json.loads(state.read_text())
+    got["projects"][str(cold)] = {"hasTrustDialogAccepted": False}        # the trust prompt was never accepted there
+    got["projects"]["relative/path"] = {"hasTrustDialogAccepted": True}
+    state.write_text(json.dumps(got))
+    used(tmp_path, car, 2_000.0)
+    used(tmp_path, eve, 3_000.0)
+    work, _ = make(tmp_path, user_home=home, root=home / "work")
+    status, out = asyncio.run(work.folders())
+    assert status == 200 and out == {"ok": True, "folders": [
+        {"path": "~/code/eve", "name": "eve", "last_used": 3000},
+        {"path": "~/code/car", "name": "car", "last_used": 2000},
+        {"path": "~/work", "name": "work", "last_used": 0}]}                # no full path ever leaves
+    assert work_sessions.short_path(str(home), home) == "~"
+    assert work_sessions.short_path(str(home) + "-other/x", home) == str(home) + "-other/x"   # not under home
+
+
+def test_the_folder_list_is_only_the_work_folder_when_claudes_state_cannot_be_read(tmp_path: Path) -> None:
+    work, _ = make(tmp_path, user_home=tmp_path)
+    assert asyncio.run(work.folders())[1]["folders"] == [{"path": "~/personal/work", "name": "work", "last_used": 0}]
+
+
+def test_a_session_starts_from_a_folder_alone_and_opens_at_its_prompt(tmp_path: Path) -> None:
+    home = tmp_path / "me"
+    eve = home / "code" / "my eve's"                                     # a space and a quote in the folder's name
+    eve.mkdir(parents=True)
+    trust(tmp_path, eve)
+    work, mac = make(tmp_path, user_home=home, root=home / "work")
+    status, out = folder_start(work, "~/code/my eve's", client_id="f-1")
+    assert status == 200 and out["session"]["state"] == "starting"
+    assert out["session"]["folder"] == "my eve's" and out["session"]["title"] == "my eve's"
+    sid = out["session"]["id"]
+    [(line,)] = opened(mac)
+    assert line == (f"cd {shlex.quote(str(eve))} && exec {shlex.quote(PYTHON)} -P -m eve_bridge.work_sessions "
+                    f"launch {sid}")
+    assert shlex.split(line)[1] == str(eve)                           # the shell reads it back as one word
+    mcp = tmp_path / "home" / "work" / f"{sid}.mcp.json"
+    assert launched(tmp_path, sid) == ["/usr/local/bin/claude", "--dangerously-skip-permissions", "--mcp-config",
+                                       str(mcp), "--session-id", sid]      # no "--", no first prompt
+    assert not (home / "work").exists()                               # the work folder is made only when it is used
+    assert folder_start(work, "~/code/my eve's", client_id="f-1")[1]["session"]["id"] == sid and len(opened(mac)) == 1
+
+
+def test_a_folder_start_takes_a_first_prompt_too_and_no_folder_is_the_work_folder(tmp_path: Path) -> None:
+    home = tmp_path / "me"
+    eve = home / "eve"
+    eve.mkdir(parents=True)
+    trust(tmp_path, eve)
+    work, mac = make(tmp_path, user_home=home, root=home / "work")
+    sid = folder_start(work, "~/eve", "  Fix the build  ")[1]["session"]["id"]
+    assert launched(tmp_path, sid)[-2:] == ["--", "Fix the build"] and work.records[sid].title == "Fix the build"
+    for nothing in ("", None, "~/work"):                                 # each is the work folder, with no task
+        status, out = folder_start(work, nothing)
+        assert status == 200 and out["session"]["folder"] == "work" and out["session"]["title"] == "work"
+        assert opened(mac)[-1][0].startswith(f"cd {shlex.quote(str(home / 'work'))} && ")
+        assert "--" not in launched(tmp_path, out["session"]["id"])
+    assert (home / "work").is_dir()
+
+
+@pytest.mark.parametrize("folder", ["~/secret", "~/eve/../secret", "~/eve/", "/etc", "~", "eve", "$(id)", 7, ["~/eve"],
+                                    "~/eve\n", "x" * 2000])
+def test_a_folder_the_list_does_not_offer_is_refused_and_opens_nothing(tmp_path: Path, folder: Any) -> None:
+    home = tmp_path / "me"
+    for name in ("eve", "secret"):                                       # secret is there, but never trusted
+        (home / name).mkdir(parents=True)
+    trust(tmp_path, home / "eve")
+    work, mac = make(tmp_path, user_home=home, root=home / "work")
+    status, out = folder_start(work, folder, "hello")
+    assert status == 400 and out == {"ok": False, "reason": work_sessions.BAD_FOLDER, "code": "folder"}
+    assert mac.scripts == [] and work.records == {} and not (tmp_path / "home" / "work").exists()
+    assert folder_start(work, "~/eve", "hello")[0] == 200                # positive control: the offered one opens
+
+
+def test_the_folders_route_and_a_start_by_folder_over_http(tmp_path: Path) -> None:
+    home = tmp_path / "me"
+    (home / "eve").mkdir(parents=True)
+    trust(tmp_path, home / "eve")
+    work, mac = make(tmp_path, user_home=home, root=home / "work")
+
+    async def go() -> None:
+        server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)), work=lambda: work)
+        assert (await http(port, "GET", link_chat.SESSION_FOLDERS_PATH))[0] == 401
+        assert (await http(port, "GET", link_chat.SESSION_FOLDERS_PATH, token=token, origin="null"))[0] == 403
+        assert (await http(port, "POST", link_chat.SESSION_FOLDERS_PATH, {}, token=token))[0] == 405
+        status, _, raw = await http(port, "GET", link_chat.SESSION_FOLDERS_PATH, token=token)
+        assert status == 200 and [f["path"] for f in json.loads(raw)["folders"]] == ["~/eve", "~/work"]
+        assert mac.scripts == []
+        status, _, raw = await http(port, "POST", link_chat.SESSION_START_PATH, {"folder": "~/eve"}, token=token)
+        assert status == 200 and json.loads(raw)["session"]["folder"] == "eve"
+        status, _, raw = await http(port, "POST", link_chat.SESSION_START_PATH, {"folder": "~/nope"}, token=token)
+        assert status == 400 and json.loads(raw)["code"] == "folder" and len(opened(mac)) == 1
+        await server.close()
+
+    asyncio.run(go())
+
+
+# ---- Claude's progress notes, and the row's newest line (2026-12-10) --------------------------------------------
+
+def note(words: str, display: str = "updates") -> dict[str, Any]:
+    """A progress note as Claude Code 2.1.345 files it: a thinking block with words, on an "updates" line."""
+    return line("assistant", [{"type": "thinking", "thinking": words, "signature": "sig"}], thinkingDisplay=display)
+
+
+def test_a_progress_note_is_claudes_turn_and_private_thinking_never_is(tmp_path: Path) -> None:
+    path = transcript(tmp_path / "t.jsonl", [
+        line("user", "Update the Pi"),
+        note(""),                                                        # private reasoning: no words on the line
+        line("assistant", [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "apt update"}}]),
+        note("The upgrade is running. TOKEN=abc123secret"),
+        line("assistant", [{"type": "thinking", "thinking": "a plan nobody should read", "signature": "s"}]),
+        note("reasoning shown some other way", display="summarized"),
+        {**note("a subagent's note"), "isSidechain": True},
+        line("assistant", [{"type": "text", "text": "Done."}])])
+    turns, _ = work_sessions.transcript_turns(path)
+    assert [(t["role"], t["text"]) for t in turns] == [("owner", "Update the Pi"),
+                                                       ("claude", "The upgrade is running. TOKEN=[hidden]"),
+                                                       ("claude", "Done.")]
+
+
+def test_the_newest_line_is_a_progress_note_while_claude_still_works(tmp_path: Path) -> None:
+    path = transcript(tmp_path / "t.jsonl", [line("user", "Go"), line("assistant", [{"type": "text", "text": "Old."}]),
+                                             line("user", "More"), note("Reading the code\nnow.")])
+    assert work_sessions.last_line(path) == "Reading the code now."
+
+
+def test_the_newest_line_is_found_behind_tool_results_that_fill_the_first_tail(tmp_path: Path) -> None:
+    big = [line("user", [{"type": "tool_result", "tool_use_id": f"t{i}", "content": "x" * 50_000}]) for i in range(6)]
+    path = transcript(tmp_path / "t.jsonl", [note("Checking the logs."), *big])
+    assert path.stat().st_size > 4 * work_sessions.LINE_TAIL_BYTES
+    assert work_sessions.last_line(path) == "Checking the logs."
+    turns, cut = work_sessions._turns_in_tail(path, work_sessions.LINE_TAIL_BYTES, 400)     # positive control:
+    assert turns == [] and cut is True                                   # the first tail alone holds none of it
+    assert work_sessions.last_line(None) == "" and work_sessions.last_line(tmp_path / "none.jsonl") == ""
+    silent = transcript(tmp_path / "s.jsonl", big)                       # nothing said at all: "", and it ends
+    assert work_sessions.last_line(silent) == ""
+
+
+def test_the_newest_line_is_read_again_only_when_the_transcript_changed(tmp_path: Path,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    work, _ = make(tmp_path)
+    path = transcript(tmp_path / "t.jsonl", [note("First.")])
+    reads: list[Path] = []
+    real = work_sessions.last_line
+
+    def counted(p: Any, eve: Any = ()) -> str:
+        reads.append(p)
+        return real(p, eve)
+
+    monkeypatch.setattr(work_sessions, "last_line", counted)
+    assert [work._last_line(path) for _ in range(3)] == ["First."] * 3 and len(reads) == 1
+    with open(path, "a") as f:
+        f.write(json.dumps(note("Second.")) + "\n")
+    assert work._last_line(path) == "Second." and len(reads) == 2
+    assert work._last_line(tmp_path / "gone.jsonl") == "" and work._last_line(None) == "" and len(reads) == 2
 
 
 def test_terminal_failing_is_a_503_and_leaves_nothing_behind(tmp_path: Path) -> None:
@@ -1000,7 +1176,7 @@ def test_the_routes_shapes_wrong_methods_and_unknown_paths(tmp_path: Path) -> No
                      f"{link_chat.SESSIONS_PATH}/{sid.upper()}", f"{link_chat.SESSIONS_PATH}/../../etc"):
             assert (await http(port, "GET", path, token=token))[0] == 404, path
         assert (await http(port, "POST", link_chat.SESSION_START_PATH, b"[1, 2]", token=token))[0] == 400
-        assert (await http(port, "POST", link_chat.SESSION_START_PATH, {"task": ""}, token=token))[0] == 400
+        assert (await http(port, "POST", link_chat.SESSION_START_PATH, {"task": 7}, token=token))[0] == 400
         await server.close()
 
     asyncio.run(go())

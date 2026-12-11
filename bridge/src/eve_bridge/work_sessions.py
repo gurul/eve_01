@@ -106,7 +106,11 @@ TURN_CHARS = 2000
 TURNS_SHOWN = 20
 TAIL_BYTES = 512 * 1024                  # detail reads this much of the transcript's end first
 MAX_TAIL_BYTES = 8 * 1024 * 1024         # and doubles it, up to this, while it has fewer turns than it shows
-LINE_TAIL_BYTES = 64 * 1024              # the list's last line, from at most this much
+LINE_TAIL_BYTES = 64 * 1024              # the list's last line, from this much of the transcript's end first
+LINE_GROW_BYTES = 4 * 1024 * 1024        # and four times more, up to this, while it holds none of Claude's words
+LINES_KEPT = 200                         # last lines remembered by the transcript's size and time, so a poll rereads few
+NOTE_DISPLAY = "updates"                 # a transcript line's thinkingDisplay when its words are a note for the user
+MAX_FOLDERS = 40                         # the folders + New offers
 DEDUPE_SECS = 600.0                      # the same client_id within this is the same session (or the same send)
 GRACE_SECS = 30.0                        # a session this new is "starting" whatever ps says
 STARTING_WAIT_SECS = 15.0                # a send to an eve session still opening waits this long for its socket
@@ -132,6 +136,8 @@ NO_CONTINUE = "eve can't find that session's folder or transcript, so it can't r
 UNTRUSTED = ("Claude hasn't been trusted in that folder on this Mac yet, so it would stop at the trust prompt. "
              "Open Claude there once and accept it.")
 UNKNOWN = "there is no such session"
+BAD_FOLDER = "eve can only start a session in a folder Claude Code already works in on this Mac"
+FOLDER_CODE = "folder"
 
 # Terminal.app, with every value an argument (``on run argv``), never part of the script's text.
 # Opens one window running item 1, and answers "<window id> <tty>" for the tab it made.
@@ -301,6 +307,18 @@ def _texts(content: Any, role: str) -> list[str]:
     return out
 
 
+def _notes(obj: dict[str, Any], content: Any) -> list[str]:
+    """Claude's progress notes on one assistant line. A newer Claude Code (seen in 2.1.345) files what Claude tells the
+    user between tool calls as a ``thinking`` block with words, on a line whose ``thinkingDisplay`` is "updates"; its
+    private reasoning has no words there. Until the turn's last text these notes are all Claude has said, so without
+    them a working session's sheet showed only the owner's prompts (2026-12-10). Any other display's thinking is never
+    read."""
+    if obj.get("thinkingDisplay") != NOTE_DISPLAY or not isinstance(content, list):
+        return []
+    return [b["thinking"] for b in content
+            if isinstance(b, dict) and b.get("type") == "thinking" and isinstance(b.get("thinking"), str)]
+
+
 # A cross-session message as Claude Code files it: the envelope, a newline, the sender's text, a newline, the end tag
 # (a session's Claude sees it inside a user line that says another session sent it).
 _ENVELOPE = re.compile(r"<cross-session-message\b([^>]*)>\n?(.*?)\n?</cross-session-message>", re.S)
@@ -357,9 +375,9 @@ def transcript_turns(path: Optional[Path], *, limit: int = TURNS_SHOWN, tail: in
                      eve: Iterable[str] = ()) -> tuple[list[dict[str, Any]], bool]:
     """The last ``limit`` turns: ``{"role": "owner" | "claude", "text", "at"}``, oldest first, and whether more came
     before. The owner's typed prompts (and those typed while Claude worked, which Claude Code files as queued_command
-    attachments), the owner's words eve relayed (``_turns_in_tail``) and Claude's text only: subagents' lines, meta
-    lines, command and system wrappers (text that starts with "<"), other sessions' messages, tool calls, tool results
-    and thinking are left out. ``eve``: addresses eve's inbox has had, beside those the transcript's own envelopes
+    attachments), the owner's words eve relayed (``_turns_in_tail``), Claude's text and its progress notes (``_notes``)
+    only: subagents' lines, meta lines, command and system wrappers (text that starts with "<"), other sessions'
+    messages, tool calls, tool results and private thinking are left out. ``eve``: addresses eve's inbox has had, beside those the transcript's own envelopes
     name. A tail with fewer than ``limit`` turns is doubled up to ``grow_to``: a turn's attachments and tool results can
     fill 512 KB, which hid the owner's own prompt (a fork of a long session, 2026-10-26)."""
     if path is None:
@@ -416,7 +434,7 @@ def _turns_in_tail(path: Path, tail: int, chars: int, eve: Iterable[str] = ()) -
         if role not in ("user", "assistant") or obj.get("type") not in (None, "user", "assistant"):
             continue
         content = msg.get("content")
-        for text in _texts(content, role):
+        for text in (*_texts(content, role), *(_notes(obj, content) if role == "assistant" else ())):
             text = text.strip()
             if not text or (role == "user" and text.startswith("<")):
                 continue
@@ -483,10 +501,9 @@ def transcript_cwd(path: Optional[Path], limit: int = LINE_TAIL_BYTES) -> str:
     return ""
 
 
-def folder_trusted(cwd: str, config_dir: Optional[Path] = None) -> Optional[bool]:
-    """Whether Claude Code's folder-trust prompt is already accepted for ``cwd`` or a folder above it (its state file
-    keeps ``projects[<path>].hasTrustDialogAccepted``). An interactive session opens on that prompt in a folder that
-    is not, before it reads its first prompt. None when the state file cannot be read: the caller does not block."""
+def _projects(config_dir: Optional[Path] = None) -> Optional[dict[str, Any]]:
+    """Claude Code's per-folder state (``projects`` in its state file): folder path → its entry. None when the file
+    cannot be read."""
     from .claude_home import claude_config_dir
 
     base = config_dir or claude_config_dir()
@@ -495,7 +512,52 @@ def folder_trusted(cwd: str, config_dir: Optional[Path] = None) -> Optional[bool
         projects = json.loads(state.read_text(encoding="utf-8")).get("projects")
     except (OSError, ValueError, AttributeError):
         return None
-    if not isinstance(projects, dict):
+    return projects if isinstance(projects, dict) else None
+
+
+def _last_used(folder: str, config_dir: Optional[Path] = None) -> float:
+    """When Claude Code last wrote a transcript for a session started in ``folder`` (0.0: never, or cannot tell)."""
+    newest = 0.0
+    with contextlib.suppress(OSError):
+        with os.scandir(derived_transcript(Path(folder), "x", config_dir).parent) as found:
+            for entry in found:
+                if entry.name.endswith(".jsonl"):
+                    with contextlib.suppress(OSError):
+                        newest = max(newest, entry.stat().st_mtime)
+    return newest
+
+
+def short_path(folder: str, user_home: Optional[Path] = None) -> str:
+    """A folder as the phone shows and sends it: the home folder as ``~``."""
+    home = str(user_home or Path.home())
+    if folder == home:
+        return "~"
+    return "~" + folder[len(home):] if folder.startswith(home + "/") else folder
+
+
+def known_folders(root: Path, config_dir: Optional[Path] = None,
+                  user_home: Optional[Path] = None) -> list[dict[str, Any]]:
+    """The folders + New offers: the work folder, and every folder that is there and where Claude Code's trust prompt
+    was accepted (its own entry in Claude Code's state, so a session opens straight into its prompt). Last used first,
+    at most MAX_FOLDERS: ``{"path" (home as "~"), "name", "last_used" (epoch s, 0 never), "full"}``; ``full`` is for
+    this module only and never leaves it. Blocking."""
+    full: dict[str, float] = {str(root): _last_used(str(root), config_dir)}
+    for folder, entry in (_projects(config_dir) or {}).items():
+        if (isinstance(folder, str) and folder.startswith("/") and folder not in full and isinstance(entry, dict)
+                and entry.get("hasTrustDialogAccepted") is True and "\n" not in folder and Path(folder).is_dir()):
+            full[folder] = _last_used(folder, config_dir)
+    rows = [{"path": short_path(f, user_home), "name": Path(f).name or f, "last_used": int(used), "full": f}
+            for f, used in full.items()]
+    rows.sort(key=lambda r: (-r["last_used"], r["path"]))
+    return rows[:MAX_FOLDERS]
+
+
+def folder_trusted(cwd: str, config_dir: Optional[Path] = None) -> Optional[bool]:
+    """Whether Claude Code's folder-trust prompt is already accepted for ``cwd`` or a folder above it (its state file
+    keeps ``projects[<path>].hasTrustDialogAccepted``). An interactive session opens on that prompt in a folder that
+    is not, before it reads its first prompt. None when the state file cannot be read: the caller does not block."""
+    projects = _projects(config_dir)
+    if projects is None:
         return None
     for folder in (Path(cwd), *Path(cwd).parents):
         entry = projects.get(str(folder))
@@ -505,13 +567,21 @@ def folder_trusted(cwd: str, config_dir: Optional[Path] = None) -> Optional[bool
 
 
 def last_line(path: Optional[Path], eve: Iterable[str] = ()) -> str:
-    """Claude's newest text in the transcript, one line, at most LINE_CHARS."""
-    turns, _ = transcript_turns(path, limit=TURNS_SHOWN, tail=LINE_TAIL_BYTES, chars=LINE_CHARS * 2,
-                                grow_to=LINE_TAIL_BYTES, eve=eve)
-    for turn in reversed(turns):
-        if turn["role"] == "claude":
-            return flat(turn["text"], LINE_CHARS)
-    return ""
+    """Claude's newest words in the transcript (text or a progress note), one line, at most LINE_CHARS. Read from the
+    last LINE_TAIL_BYTES, then from four times more up to LINE_GROW_BYTES while that holds none: a few tool results
+    fill 64 KB, and the row then showed no line, or none at all (2026-12-10)."""
+    if path is None:
+        return ""
+    eve = tuple(eve)
+    tail = LINE_TAIL_BYTES
+    while True:
+        turns, cut = _turns_in_tail(path, tail, LINE_CHARS * 2, eve)
+        for turn in reversed(turns):
+            if turn["role"] == "claude":
+                return flat(turn["text"], LINE_CHARS)
+        if not cut or tail >= LINE_GROW_BYTES:
+            return ""
+        tail = min(tail * 4, LINE_GROW_BYTES)
 
 
 def _mtime(path: Optional[Path]) -> float:
@@ -702,11 +772,13 @@ def launch_argv(sid: str, task: str, mcp_config: Path, claude: str = "claude", r
     """Claude Code's argv for a Work session. ``--mcp-config`` takes several values, so the session flag follows it,
     and ``--`` ends the options: the task is the one positional argument (the first prompt), even when it starts with
     a dash. ``resume``: reopen session ``sid`` itself (``--resume <sid>``, never ``--fork-session``), so it keeps its
-    id and its transcript; else start a new one under that id (``--session-id``)."""
+    id and its transcript; else start a new one under that id (``--session-id``). An empty ``task`` is no
+    first prompt at all."""
     if not UUID_RE.match(sid):
         raise ValueError("not a session id")
     which = ["--resume", sid] if resume else ["--session-id", sid]
-    return [claude, "--dangerously-skip-permissions", "--mcp-config", str(mcp_config), *which, "--", task]
+    first = ["--", task] if task else []                # no task: the session opens at its prompt and waits
+    return [claude, "--dangerously-skip-permissions", "--mcp-config", str(mcp_config), *which, *first]
 
 
 def mcp_config(sid: str, token: str, python: str, environ: Any = None) -> dict[str, Any]:
@@ -813,7 +885,7 @@ class WorkSessions:
                  send: Callable[..., Awaitable[Any]] = claude_peer.send,
                  clock: Callable[[], float] = time.time, python: str = sys.executable,
                  sleep: Callable[[float], Any] = asyncio.sleep, environ: Any = None,
-                 claude_dir: Optional[Path] = None) -> None:
+                 claude_dir: Optional[Path] = None, user_home: Optional[Path] = None) -> None:
         self.root = Path(root) if root is not None else work_root(environ)
         self.home = Path(home) if home is not None else CONFIG_DIR
         self.registry = self.home / REGISTRY_NAME
@@ -834,6 +906,8 @@ class WorkSessions:
         self._order: dict[str, tuple[asyncio.Lock, int]] = {}   # sends to one session go out in the order they came
         self._continued: dict[str, tuple[float, int, dict[str, Any]]] = {}   # client_id -> a delivered continue
         self.eve_addresses: set[str] = set()
+        self._lines: dict[str, tuple[int, int, str]] = {}   # transcript -> (its mtime ns, its size, its last line)
+        self._user_home = user_home
         self.records: dict[str, Record] = {}
         self._load()
 
@@ -1002,7 +1076,7 @@ class WorkSessions:
         if path is None:
             path = self._transcript(rec, session, sid, peer)
         if line is None:
-            line = last_line(path, self.eve_addresses)
+            line = self._last_line(path)
         now = self._clock()
         if rec is not None:
             opening = pid is None and peer is None and now - rec.created_at < GRACE_SECS
@@ -1029,6 +1103,25 @@ class WorkSessions:
                 "last_activity": int(max(getattr(session, "started_at", 0.0), _mtime(path))), "last_line": line,
                 "from_work": False, "can_reply": alive is True and messageable(peer), "can_stop": False,
                 "can_continue": False}
+
+    def _last_line(self, path: Optional[Path]) -> str:
+        """``last_line``, read again only when the transcript has changed (the phone asks every few seconds, and a
+        session that has said nothing yet would be read to LINE_GROW_BYTES each time). Blocking."""
+        if path is None:
+            return ""
+        try:
+            st = path.stat()
+        except OSError:
+            return ""
+        key = str(path)
+        kept = self._lines.get(key)
+        if kept is not None and kept[:2] == (st.st_mtime_ns, st.st_size):
+            return kept[2]
+        line = last_line(path, self.eve_addresses)
+        if len(self._lines) >= LINES_KEPT and key not in self._lines:
+            self._lines.clear()
+        self._lines[key] = (st.st_mtime_ns, st.st_size, line)
+        return line
 
     def _opened_row(self, rec: Record) -> dict[str, Any]:
         """The row of a session eve has just opened: starting, in Terminal, taking replies (they wait for it)."""
@@ -1121,10 +1214,24 @@ class WorkSessions:
         log.info("work sessions: %s is gone (no claude process)", rec.sid[:8])
         self._end(rec)
 
-    async def start(self, task: Any, client_id: Any = "") -> tuple[int, dict[str, Any]]:
-        if not isinstance(task, str) or not task.strip():
-            return 400, {"ok": False, "reason": "say what Claude should work on"}
+    async def folders(self) -> tuple[int, dict[str, Any]]:
+        """The folders a new session can start in (``known_folders``), last used first."""
+        rows = await asyncio.to_thread(known_folders, self.root, self._claude_dir, self._user_home)
+        return 200, {"ok": True, "folders": [{k: r[k] for k in ("path", "name", "last_used")} for r in rows]}
+
+    async def start(self, task: Any = "", client_id: Any = "", folder: Any = "") -> tuple[int, dict[str, Any]]:
+        """A new session. Only the folder is needed: ``folder`` is a ``path`` from ``folders`` (as given there; any
+        other is refused, so the phone can never name a path of its own), "" the work folder. ``task`` is its first
+        prompt, or "" for none: the session then opens at its prompt and takes the owner's words from its sheet."""
+        if task is None:
+            task = ""
+        if not isinstance(task, str):
+            return 400, {"ok": False, "reason": "the task must be text"}
         task = task.strip()
+        if folder is None:
+            folder = ""
+        if not isinstance(folder, str) or len(folder) > 1024:
+            return 400, {"ok": False, "reason": BAD_FOLDER, "code": FOLDER_CODE}
         if len(task) > MAX_TASK_CHARS:
             return 400, {"ok": False, "reason": f"at most {MAX_TASK_CHARS} characters"}
         if client_id is None:
@@ -1137,14 +1244,22 @@ class WorkSessions:
                 for rec in self.records.values():
                     if rec.client_id == client_id and now - rec.created_at < DEDUPE_SECS:
                         return 200, {"ok": True, "session": self._opened_row(rec)}
-            try:
-                self.root.mkdir(parents=True, exist_ok=True)
-            except OSError as e:
-                return 503, {"ok": False, "reason": f"the work folder is not there ({type(e).__name__})"}
-            rec, problem = await self._open(task, client_id, now)
+            cwd = ""
+            if folder and folder != short_path(str(self.root), self._user_home):
+                known = await asyncio.to_thread(known_folders, self.root, self._claude_dir, self._user_home)
+                cwd = next((r["full"] for r in known if r["path"] == folder), "")
+                if not cwd:
+                    return 400, {"ok": False, "reason": BAD_FOLDER, "code": FOLDER_CODE}
+            else:
+                try:
+                    self.root.mkdir(parents=True, exist_ok=True)
+                except OSError as e:
+                    return 503, {"ok": False, "reason": f"the work folder is not there ({type(e).__name__})"}
+            rec, problem = await self._open(task, client_id, now, cwd=cwd)
             if rec is None:
                 return 503, {"ok": False, "reason": problem}
-            log.info("work sessions: %s started (task %d characters)", rec.sid[:8], len(task))
+            log.info("work sessions: %s started (task %d characters, %s)", rec.sid[:8], len(task),
+                     "a chosen folder" if cwd else "the work folder")
             return 200, {"ok": True, "session": self._opened_row(rec)}
 
     async def _open(self, task: str, client_id: str, now: float, *, cwd: str = "", sid: str = "", title: str = "",
@@ -1160,7 +1275,9 @@ class WorkSessions:
         rec = self.records.get(sid) if resume else None
         before = rec.saved() if rec is not None else None
         if rec is None:
-            rec = Record(sid=sid, created_at=now, title=title or flat(task.splitlines()[0], TITLE_CHARS),
+            rec = Record(sid=sid, created_at=now,
+                         title=title or (flat(task.splitlines()[0], TITLE_CHARS) if task
+                                         else (Path(cwd).name if cwd else self.root.name)),
                          token_hash=_hash(token), client_id=client_id, cwd=cwd, transcript_path=transcript,
                          resumed_from=sid if resume else "")
         else:                                       # eve's own session, ended: the same record, open again

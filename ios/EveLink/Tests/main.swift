@@ -1943,6 +1943,33 @@ let longTask = WorkSessionRequests.start(ep, task: String(repeating: "t", count:
 let longTaskBody = (try? JSONSerialization.jsonObject(with: longTask.httpBody ?? Data())) as? [String: String]
 check(longTaskBody?["task"]?.count == WorkSessionRequests.maxTask && longTaskBody?["client_id"]?.count == 64,
       "a task is at most 4000 characters, a client id 64")
+let foldersReq = WorkSessionRequests.folders(ep)
+check(foldersReq.httpMethod == "GET" && foldersReq.url?.path == "/api/link/sessions/folders" && foldersReq.httpBody == nil
+      && foldersReq.value(forHTTPHeaderField: "Authorization") == "Bearer " + ep.token, "the folders request")
+check(startSessionBody?["folder"] == nil, "a start that names no folder sends none (the work folder)")
+let folderStart = WorkSessionRequests.start(ep, folder: "~/Documents/my eve's", task: "  ", clientID: "ws-2")
+let folderStartBody = (try? JSONSerialization.jsonObject(with: folderStart.httpBody ?? Data())) as? [String: String]
+check(folderStartBody == ["folder": "~/Documents/my eve's", "task": "", "client_id": "ws-2"]
+      && folderStart.url?.path == "/api/link/sessions/start" && folderStart.timeoutInterval == WorkSessionRequests.startTimeout,
+      "a start needs only its folder: the path as the Mac gave it, in the JSON body, and no task")
+let folderList = WorkFolder.decodeList(Data(#"""
+{"ok": true, "folders": [{"path": "~/Documents/personal/eve", "name": "eve", "last_used": 1796960000},
+ {"path": "~/work", "name": "", "last_used": 0}, {"path": "~/Documents/personal/eve", "name": "again"},
+ {"name": "no path"}, {"path": ""}, {"path": "~", "name": "me"}, "junk"]}
+"""#.utf8))
+check(folderList == nil, "a folder list with a row that is not an object is not a folder list")
+let folderRows = WorkFolder.decodeList(Data(#"""
+{"ok": true, "folders": [{"path": "~/Documents/personal/eve", "name": "eve", "last_used": 1796960000},
+ {"path": "~/work", "name": "", "last_used": 0}, {"path": "~/Documents/personal/eve", "name": "again"},
+ {"name": "no path"}, {"path": ""}, {"path": "~", "name": "me"}]}
+"""#.utf8)) ?? []
+check(folderRows.map(\.path) == ["~/Documents/personal/eve", "~/work", "~"]
+      && folderRows.map(\.name) == ["eve", "~/work", "me"]
+      && folderRows[0].lastUsed == Date(timeIntervalSince1970: 1_796_960_000) && folderRows[1].lastUsed == nil,
+      "the folders in the Mac's order: no row without a path, none twice, a nameless one by its path")
+check(folderRows.map(\.parent) == ["~/Documents/personal", "~", ""], "a folder row's second line is where it sits")
+check(WorkFolder.decodeList(Data(#"{"ok": false, "error": "not found"}"#.utf8)) == nil
+      && WorkFolder.decodeList(Data("x".utf8)) == nil, "an older eve's answer is no folder list")
 let detailReq = WorkSessionRequests.detail(ep, id: sid1)
 check(detailReq.httpMethod == "GET" && detailReq.url?.path == "/api/link/sessions/\(sid1)", "the detail request")
 let replyReq = WorkSessionRequests.reply(ep, id: sid1, text: " yes, push it \n")

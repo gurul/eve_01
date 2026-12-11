@@ -5,13 +5,15 @@ personal", "since its long horizon", "that would be optimal", "make a folder
 called work under personal where this happens", and "plus access to all the
 tools and things eve already has". Owner, 2026-10-26: "I want to also be able
 to talk to current terminal sessions through the work area ... Unify
-everything. This is important."
+everything. This is important." Owner, 2026-12-10: "The only information
+that's really needed is which folder we're working in."
 
 The Work tab in Eve Link lists every live Claude Code session on the Mac,
-wherever it runs: Warp, Terminal, an IDE, tmux. **+** starts a new one: a
-Terminal.app window running plain `claude --dangerously-skip-permissions` in
-`~/Documents/personal/work`, with the typed task as its first prompt. A
-session's sheet shows its latest turns and takes the owner's words. There is
+wherever it runs: Warp, Terminal, an IDE, tmux. **+** starts a new one: the
+owner taps a folder, and a Terminal.app window runs plain
+`claude --dangerously-skip-permissions` there. A first message is optional;
+with none the session opens at its prompt and its sheet takes the owner's
+words. A session's sheet shows its latest turns and takes the owner's words. There is
 one way in for every live session: its own messaging socket. A session that
 has ended can be **resumed**: it reopens as itself, the same id and the same
 transcript. eve can stop the sessions it started or reopened. Each of those
@@ -37,11 +39,28 @@ Gates and their checks: [work-sessions-gates.md](work-sessions-gates.md).
   this Mac") and eve's inbox with them. They are on by default whenever the
   Mini App runs.
 
-## Starting a session (the task never touches a shell)
+## Starting a session (only the folder is needed)
 
-`work_sessions.WorkSessions.start(task, client_id)`:
+`GET /api/link/sessions/folders` (`known_folders`) lists where a session can
+start: the work folder, and every folder that exists and has its own entry
+in Claude Code's state file with the trust prompt accepted (so a session
+there opens straight into its prompt). Last used first (the newest
+transcript Claude Code wrote for the folder), at most 40. Each row is
+`{"path", "name", "last_used"}`; `path` has the home folder as `~`. These
+paths are the one place a route's answer carries more than a basename: the
+owner has to tell two folders of the same name apart.
 
-1. The task is 1 to 4000 characters after trimming (400 otherwise).
+`work_sessions.WorkSessions.start(task, client_id, folder)`:
+
+0. `folder` is a `path` from that list, sent back exactly as given. It is
+   looked up in the list as it is now and never read as a path: anything the
+   list does not offer (a path of the phone's own, `..`, a trailing slash, a
+   folder that was never trusted) is a 400 with code `folder`, and nothing
+   opens. No folder is the work folder. The folder reaches the shell line
+   only through `shlex.quote`.
+1. The task is optional, at most 4000 characters after trimming (400
+   otherwise). With none, the title is the folder's name and claude runs
+   with no `--` and no first prompt.
 2. A session id is minted (a UUID) and a fresh eve MCP token (32 random
    bytes). The task goes to `~/.config/eve-bridge/work/<id>.task` and eve's MCP
    config to `<id>.mcp.json`, both 0600 in a 0700 folder. The registry,
@@ -137,7 +156,8 @@ and the app matches `code`, never the words.
 | Call | Answer |
 |---|---|
 | `GET /api/link/sessions` | `{"ok": true, "folder": "work", "sessions": [S]}`, newest activity first, at most 30. S: `{"id", "folder", "title", "state": "starting"\|"working"\|"waiting"\|"idle", "where", "last_activity" (epoch s), "last_line" (Claude's newest text, one line, 200 characters), "from_work", "can_reply", "can_stop", "can_continue"}`. `title` is eve's title for its own sessions, else the registry's name for the session, else its folder. `can_reply`: live, and eve can reach it (it has a socket, or it is eve's own Terminal session whose tab can be found). `can_stop`: eve's own. `can_continue` is false for every live session. |
-| `POST /api/link/sessions/start` | `{"task": 1..4000 chars, "client_id"?: ≤ 64}` → `{"ok": true, "session": S}` with state `starting`. 400 for a bad body, 503 when Terminal does not open. |
+| `GET /api/link/sessions/folders` | `{"ok": true, "folders": [{"path" (home as `~`), "name", "last_used" (epoch s, 0 never)}]}`, last used first, at most 40: the folders a new session can start in (above). |
+| `POST /api/link/sessions/start` | `{"folder"?: a path from the folders list, "task"?: ≤ 4000 chars, "client_id"?: ≤ 64}` → `{"ok": true, "session": S}` with state `starting`. Only the folder is needed; none is the work folder. 400 for a bad body, and with code `folder` for a folder the list does not offer; 503 when Terminal does not open. |
 | `GET /api/link/sessions/<id>` | `{"ok": true, "session": S, "turns": [{"role": "owner"\|"claude", "text", "at"}], "cut": bool, "ended": bool}`. An ended session has S's state `"ended"`, `"ended": true` and `can_continue` true when it can be resumed (its folder and transcript are there and Claude is trusted in the folder). A session only its transcript still knows (the daemon forgot it at SessionEnd) answers too, as ended. 404 for an unknown id. Turns: below. |
 | `POST /api/link/sessions/<id>/reply` | `{"text": 1..4000}` → `{"ok": true, "delivered": D, "reason"?}`. D is `"now"` (an idle session has it), `"queued"` (a busy one takes it at its next step, one waiting on its user once that is answered), `"held"` (the session holds messages from other programs until the owner allows them on the Mac; `reason` says so) or `"typed"` (typed into eve's own Terminal tab). 409 codes: `ended`, `refused` (the session refuses messages from other programs), `gone` (no longer listening there), `error` (a timeout, a full inbox, too many messages), `no_socket` (its Claude Code cannot take messages and it is not eve's to type into), `starting` (eve's session did not come up within 15 s), `no_window` (its tab cannot be found, or `ps` failed). 404 for an unknown id. |
 | `POST /api/link/sessions/<id>/continue` | `{"text": 1..4000, "client_id"?: ≤ 64}`. A live session: the reply's answer plus `"session": S`; nothing opens and nothing forks. An ended one: `{"ok": true, "delivered": "resumed", "session": S}`, S with the same id, state `starting`. 409 codes: `unsure` (eve cannot tell whether it runs), `no_resume` (its folder or transcript is gone), `untrusted` (Claude was never trusted in that folder), and the reply's codes for a live one. 503 when Terminal does not open. 404 for an unknown id. The same `client_id` within 10 minutes answers the first call and sends nothing again. |
@@ -151,9 +171,22 @@ folder.
 Turns are the last 20 from the transcript's last 512 kB (doubled up to 8 MB
 while it has fewer): the owner's typed prompts (also those typed while Claude
 worked), the owner's words eve relayed (without eve's envelope and its first
-line), Claude's text, and Claude's SendMessage answers to eve. Never tool
-calls, tool results, thinking, subagents' lines, command wrappers or other
-sessions' messages. Each turn is clipped to 2000 characters, and token-shaped
+line), Claude's text, Claude's progress notes, and Claude's SendMessage
+answers to eve. Never tool calls, tool results, private thinking, subagents'
+lines, command wrappers or other sessions' messages.
+
+**Progress notes.** A newer Claude Code (seen in 2.1.345) files what Claude
+tells the user between tool calls as a `thinking` block with words, on a
+transcript line whose `thinkingDisplay` is `updates`; its private reasoning
+has no words on such a line. Until 2026-12-10 eve read only `text` blocks,
+so a working session's sheet showed the owner's prompts and nothing Claude
+had said until the turn ended, and its row had no line. `_notes` reads those
+blocks, and only on an `updates` line.
+
+**The row's last line** is Claude's newest words, read from the transcript's
+last 64 kB, then from four times more, up to 4 MB, while that holds none (a
+few tool results fill 64 kB). It is read again only when the transcript's
+size or time has changed, since the phone asks every 6 s. Each turn is clipped to 2000 characters, and token-shaped
 strings and `KEY=value` secrets are masked as `[hidden]`.
 
 ## Talking to a session: its own messaging socket

@@ -1,7 +1,7 @@
 // The Apps and Work tabs (docs/app-chat.md): one plain native list each. Work is Claude Code sessions on the Mac
 // (docs/work-sessions.md; owner, 2026-10-12: "can work essentially be a new terminal session"), in any terminal: each
 // row a session's state, where it runs and its folder, last line and last activity, refreshed while the tab is open;
-// "+" starts one in the work folder with the typed task (NewSessionSheet), and a session opens SessionSheet.swift. The
+// "+" starts one in a folder the owner picks (NewSessionSheet), and a session opens SessionSheet.swift. The
 // owner's messages to a session go from WorkModel's outbox, in order, so they keep going when its sheet closes
 // (owner, 2026-10-26: "I want to also be able to talk to current terminal sessions through the work area ... Unify
 // everything"). The chief's jobs stay below as a small section while there are any (the menu's dot and Settings
@@ -105,11 +105,19 @@ final class WorkModel: ObservableObject {
 
     struct Problem: Error { let message: String }
 
-    /// + New: one Claude Code session in the work folder, the task its first prompt. The session as started, or why
-    /// there is none. The same clientID again is the same session (a retry never opens a second terminal).
-    func startSession(task: String, clientID: String) async -> Result<WorkSession, Problem> {
+    /// The folders a new session can start in, last used first; nil when the Mac did not say (an older eve, or no
+    /// connection): the sheet then offers the work folder alone.
+    func folders() async -> [WorkFolder]? {
+        if case .success(let got) = await client.folders() { return got }
+        return nil
+    }
+
+    /// + New: one Claude Code session in `folder` (a WorkFolder's path; "" is the work folder), `task` its first
+    /// prompt when there is one. The session as started, or why there is none. The same clientID again is the same
+    /// session (a retry never opens a second terminal).
+    func startSession(folder: String, task: String, clientID: String) async -> Result<WorkSession, Problem> {
         let out: Result<WorkSession, Problem>
-        switch await client.startSession(task: task, clientID: clientID) {
+        switch await client.startSession(folder: folder, task: task, clientID: clientID) {
         case .success(let r):
             if let s = r.session {
                 out = .success(s)
@@ -639,91 +647,129 @@ struct SessionChip: View {
 
 // ---- a new session (owner, 2026-10-12: "a new terminal session in documents personal") -------------------------------
 
-/// The task in the owner's words and Start: Claude Code opens in a new terminal on the Mac, in the work folder, with
-/// the task as its first prompt.
+/// Pick a folder and the session starts: Claude Code opens there in a new terminal on the Mac (owner, 2026-12-10:
+/// "the only information that's really needed is which folder we're working in"). A first message is optional; with
+/// none the session opens at its prompt and its sheet takes the owner's words.
 private struct NewSessionSheet: View {
     @ObservedObject var work: WorkModel
     /// The session it started: the caller opens its sheet once this one has gone.
     let started: (WorkSession) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var task = ""
-    @State private var running = false
+    /// nil until the Mac has answered; the work folder alone when it did not say.
+    @State private var folders: [WorkFolder]?
+    /// The folder a start is running for.
+    @State private var starting: String?
     @State private var problem: String?
-    /// One per wording: a retry after a dropped connection is the same session, never a second terminal; changed
-    /// words are a new one.
-    @State private var clientID = NewSessionSheet.freshID()
-    @FocusState private var focused: Bool
+    /// One per folder and wording: a retry after a dropped connection is the same session, never a second terminal;
+    /// changed words are a new one.
+    @State private var clientIDs: [String: String] = [:]
 
     private static func freshID() -> String { "ws-" + UUID().uuidString.lowercased() }
-    private var canStart: Bool { !running && !task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    TextField("What should Claude work on?", text: $task, axis: .vertical)
-                        .lineLimit(4...12)
-                        .focused($focused)
-                        .accessibilityLabel("Task")
-                } header: {
-                    Text("Task")
-                } footer: {
-                    Text("Claude Code starts in a new terminal on your Mac, in your \(folder) folder. "
-                         + "You can follow it here, reply and stop it.")
-                }
-                if task.count > WorkSessionRequests.maxTask - 400 {
-                    Section {
-                        Text("\(min(task.count, WorkSessionRequests.maxTask)) of \(WorkSessionRequests.maxTask) characters")
-                            .font(.footnote).foregroundStyle(.secondary)
+                    if let folders {
+                        ForEach(folders) { f in
+                            Button { Task { await start(f) } } label: { row(f) }
+                                .buttonStyle(.plain)
+                        }
+                    } else {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("Reading your folders").foregroundStyle(.secondary)
+                        }
+                        .font(.subheadline)
                     }
+                } header: {
+                    Text("Folder")
+                } footer: {
+                    Text("Tap a folder. Claude Code opens there in a new terminal on your Mac.")
                 }
                 if let problem {
                     Section { Text(problem).foregroundStyle(.red).font(.subheadline) }
                 }
+                Section {
+                    TextField("Optional", text: $task, axis: .vertical)
+                        .lineLimit(1...8)
+                        .accessibilityLabel("First message, optional")
+                    if task.count > WorkSessionRequests.maxTask - 400 {
+                        Text("\(min(task.count, WorkSessionRequests.maxTask)) of \(WorkSessionRequests.maxTask) characters")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("First message")
+                }
             }
-            .disabled(running)
+            .disabled(starting != nil)
             .navigationTitle("New session")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    if running {
-                        ProgressView().accessibilityLabel("Starting")
-                    } else {
-                        Button("Start") { Task { await start() } }
-                            .fontWeight(.semibold)
-                            .disabled(!canStart)
-                    }
-                }
             }
-            .onAppear { focused = true }
+            .task {
+                let got = await work.folders() ?? []
+                folders = got.isEmpty ? [WorkFolder(path: "", name: workFolder, lastUsed: nil)] : got
+            }
             .onChange(of: task) { _, now in
                 if now.count > WorkSessionRequests.maxTask { task = String(now.prefix(WorkSessionRequests.maxTask)) }
-                clientID = Self.freshID()
+                clientIDs = [:]
             }
         }
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(running)
+        .interactiveDismissDisabled(starting != nil)
         .sensoryFeedback(.success, trigger: work.acted)
     }
 
-    private var folder: String {
+    private func row(_ f: WorkFolder) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "folder")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(f.name).font(.body).foregroundStyle(.primary).lineLimit(1)
+                if !f.parent.isEmpty {
+                    Text(f.parent).font(.footnote).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                }
+            }
+            Spacer(minLength: 8)
+            if starting == f.path {
+                ProgressView().accessibilityLabel("Starting")
+            } else {
+                Text(WorkSession.ago(f.lastUsed, now: .now)).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(f.parent.isEmpty ? f.name : "\(f.name), in \(f.parent)")
+        .accessibilityHint("Starts a session in this folder")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var workFolder: String {
         let name = work.sessions?.folder ?? ""
         return name.isEmpty ? "work" : name
     }
 
-    private func start() async {
-        guard canStart else { return }
-        running = true
+    private func start(_ f: WorkFolder) async {
+        guard starting == nil else { return }
+        starting = f.path
         problem = nil
-        let out = await work.startSession(task: task, clientID: clientID)
-        running = false
+        let id = clientIDs[f.path] ?? Self.freshID()
+        clientIDs[f.path] = id
+        let out = await work.startSession(folder: f.path, task: task, clientID: id)
+        starting = nil
         switch out {
         case .success(let s):
             started(s)
             dismiss()
         case .failure(let p):
-            problem = p.message                 // the same words again ask for the same session (clientID)
+            problem = p.message                 // the same folder and words again ask for the same session (clientID)
         }
     }
 }
