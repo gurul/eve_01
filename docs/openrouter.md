@@ -36,7 +36,7 @@ These are role defaults; existing environment overrides still apply.
 
 | Role | Default model | Reasoning |
 |---|---|---|
-| Chat and generated UI cards | `gpt-6-luna` | low |
+| Chat and generated UI cards | `claude-sonnet-5-5` (`gpt-6-luna` until 2026-12-10; `EVE_TELEGRAM_MODEL`) | low |
 | App Think | `gpt-6.1-sol` | medium |
 | Think hard | `gpt-6-astra` | high |
 | Auto/tool/search routing | `typesafe/jev-1.13` on the OpenRouter route | typed decisions |
@@ -112,22 +112,69 @@ transcription and speech.
 | `claude-opus-5-5` | `anthropic/claude-opus-5.5` (with a dot, not a dash) |
 | an id with a `/` (`deepgram/aura-2`, `google/gemini-3.1-flash-lite`) | unchanged |
 
+### Each maker's models on its own key
+
+Owner, 2026-12-10: *"all anthropic and open ai go directly to their respective keys,
+hard rule"*. OpenRouter is for the models of everyone else (Google, Deepgram,
+Perplexity, …). The routing is in `openrouter.py`, so no call site changed.
+
+| Model | Key in `~/.config/eve-bridge/env` | Goes to | Off switch |
+|---|---|---|---|
+| a Claude model | `ANTHROPIC_API_KEY` | `api.anthropic.com` | `EVE_ANTHROPIC_DIRECT=0` |
+| an OpenAI model (`gpt-…`, embeddings, transcribers, speech) | `OPENAI_API_KEY` | `api.openai.com/v1` | `EVE_OPENAI_DIRECT=0` |
+| any other model | `OPENROUTER_API_KEY` | `openrouter.ai` | |
+
+With a maker's key missing, its models go through OpenRouter as before.
+
+**OpenAI.** Every call from `client()` / `async_client()` on an OpenAI model
+(Responses, Chat Completions, embeddings, transcription, speech) is sent to OpenAI
+with OpenAI's own model name (`gpt-6-luna`) and without OpenRouter's body fields
+(`provider`, `usage`, `transforms`, `plugins`, `models`, `route`). On Chat
+Completions, OpenRouter's `reasoning: {"enabled": false}` becomes
+`reasoning_effort: "none"` for the gpt-6 family, and `reasoning: {"effort": …}`
+becomes `reasoning_effort`. OpenAI's reply carries no cost, so the spending row is
+priced from its tokens at `pricing.OPENAI_RATES`.
+
+**The chat on Claude.** The chat's model is `claude-sonnet-5-5` (owner, 2026-12-10).
+The chat is written against the Responses API, which Anthropic does not have, so
+`anthropic_responses.py` translates: the request the chat builds becomes a Messages
+API call through the anthropic SDK, and the reply comes back in the shape the chat
+reads. It asks for adaptive thinking at the chat's effort, caches the instructions
+(the part before the day's transcript for an hour, the transcript for five minutes),
+sends the model's own thinking blocks back within a turn, and asks Anthropic to drop
+such a block rather than refuse the request when the chat changed its prompt or tools
+mid-turn. A policy decline is retried once by Anthropic on its fallback model
+(`fallbacks: "default"`); a decline that stays reaches the chat as a refusal.
+
+Checked live on 2026-12-10 (hosts read from the requests themselves): a two-round
+tool turn on `claude-sonnet-5-5` called only `api.anthropic.com/v1/messages`; the
+same turn on `gpt-6-luna` only `api.openai.com/v1/responses`; a Gemini call only
+`openrouter.ai`. Sonnet on Anthropic's API scored 10 of 10 on the card cases
+(`tools/openui_eval.py --engine json-render`) and 13 of 15 on the tool-routing cases
+(`tools/intent_eval.py tests/fixtures/intent_dev.json`); `gpt-6-luna` scored 9 of 10
+and 14 of 15 the same day.
+
+What it costs: Sonnet's input is $2 a million tokens where `gpt-6-luna`'s is $0.10.
+The chat's prompt was 42,467 tokens on 2026-12-10: the first live turn cost $0.105
+(it wrote the cache), the next one, seven seconds later, $0.009 (39,971 tokens read
+from the cache).
+
 ### Claude on Anthropic directly
 
 Owner, 2026-11-09: *"replace anthropic use cases with this instead of open router for
 eve ... anthropic models"*. With `ANTHROPIC_API_KEY` in `~/.config/eve-bridge/env`,
-every Claude model goes to Anthropic's own API on that key; every other model still
-goes to OpenRouter.
+every Claude model goes to Anthropic's own API on that key.
 
 | Call | Where it goes with `ANTHROPIC_API_KEY` |
 |---|---|
 | `anthropic_client()` (the app builder's Opus) | `https://api.anthropic.com/v1/messages`, model `claude-opus-5-5` |
 | A Chat Completions call on a Claude model (small talk's Haiku) | Anthropic's OpenAI-compatible `https://api.anthropic.com/v1/chat/completions`, model `claude-haiku-5-5`, without OpenRouter's own fields (`provider`, `usage`, `reasoning`, …) |
-| A Responses API call on a Claude model | still OpenRouter: Anthropic has no Responses API |
+| A Responses API call on a Claude model (the chat) | `https://api.anthropic.com/v1/messages`, translated by `anthropic_responses.py` (from `computer_agent.make_response_creator` and `make_stream_creator`). One made straight on an SDK client still reaches OpenRouter and is logged once; no feature does that today. |
 
 `EVE_ANTHROPIC_DIRECT=0` sends Claude to OpenRouter again without removing the key.
 Spending rows for these calls have the provider `anthropic`; a model without a row in
-`pricing.ANTHROPIC_RATES` is recorded unpriced rather than guessed (Haiku 5.5 today).
+`pricing.ANTHROPIC_RATES` is recorded unpriced rather than guessed (Haiku 5.5 today). Rows for
+OpenAI models sent to OpenAI have the provider `openai`.
 eve lite removes the key, so lite stays on OpenRouter.
 
 ### Spending

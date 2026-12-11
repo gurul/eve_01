@@ -191,7 +191,7 @@ Mac. It lasts 5 years; the certificate the LAN door serves lasts 397 days.
 
 ## What eve lite has
 
-- **Chat** with eve's brain: `gpt-6-luna`; the composer's Think toggle runs a turn on `gpt-6.1-sol`; `think_hard` on
+- **Chat** with eve's brain: `claude-sonnet-5-5`; the composer's Think toggle runs a turn on `gpt-6.1-sol`; `think_hard` on
   `gpt-6-astra`; small talk on Haiku. Replies draw OpenUI cards and tables, with eve's reactions and memory sources,
   as in the iPhone app.
 - **Photos, PDFs, text and Office files** in the chat, up to 4 a message and 20 MB each, kept 24 hours. A HEIC or AVIF

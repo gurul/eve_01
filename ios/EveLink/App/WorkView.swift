@@ -648,14 +648,17 @@ struct SessionChip: View {
 // ---- a new session (owner, 2026-10-12: "a new terminal session in documents personal") -------------------------------
 
 /// Pick a folder and the session starts: Claude Code opens there in a new terminal on the Mac (owner, 2026-12-10:
-/// "the only information that's really needed is which folder we're working in"). A first message is optional; with
-/// none the session opens at its prompt and its sheet takes the owner's words.
+/// "the only information that's really needed is which folder we're working in"). The list is short: the folders
+/// used in the past month. Any other folder is found by typing part of its name (owner, the same day: "show only
+/// recent uses past month and then allow me to query with text"). A first message is optional; with none the
+/// session opens at its prompt and its sheet takes the owner's words.
 private struct NewSessionSheet: View {
     @ObservedObject var work: WorkModel
     /// The session it started: the caller opens its sheet once this one has gone.
     let started: (WorkSession) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var task = ""
+    @State private var query = ""
     /// nil until the Mac has answered; the work folder alone when it did not say.
     @State private var folders: [WorkFolder]?
     /// The folder a start is running for.
@@ -666,25 +669,50 @@ private struct NewSessionSheet: View {
     @State private var clientIDs: [String: String] = [:]
 
     private static func freshID() -> String { "ws-" + UUID().uuidString.lowercased() }
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// The rows: the past month's folders, or what the typed words find. With nothing recent and nothing typed,
+    /// the first few the Mac lists (the work folder among them), so the sheet is never empty.
+    private var rows: [WorkFolder] {
+        guard let folders else { return [] }
+        let shown = WorkFolder.shown(folders, query: query, now: .now)
+        return shown.isEmpty && !searching ? Array(folders.prefix(4)) : shown
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    if let folders {
-                        ForEach(folders) { f in
-                            Button { Task { await start(f) } } label: { row(f) }
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField("Find a folder", text: $query)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.search)
+                        if searching {
+                            Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
                                 .buttonStyle(.plain)
+                                .foregroundStyle(.tertiary)
+                                .accessibilityLabel("Clear")
                         }
-                    } else {
+                    }
+                    .font(.subheadline)
+                    if folders == nil {
                         HStack(spacing: 10) {
                             ProgressView()
                             Text("Reading your folders").foregroundStyle(.secondary)
                         }
                         .font(.subheadline)
+                    } else if rows.isEmpty {
+                        Text("No folder has that in its name.").font(.subheadline).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(rows) { f in
+                            Button { Task { await start(f) } } label: { row(f) }
+                                .buttonStyle(.plain)
+                        }
                     }
                 } header: {
-                    Text("Folder")
+                    Text(searching ? "Folders" : "Recent folders")
                 } footer: {
                     Text("Tap a folder. Claude Code opens there in a new terminal on your Mac.")
                 }
@@ -692,17 +720,18 @@ private struct NewSessionSheet: View {
                     Section { Text(problem).foregroundStyle(.red).font(.subheadline) }
                 }
                 Section {
-                    TextField("Optional", text: $task, axis: .vertical)
-                        .lineLimit(1...8)
+                    TextField("First message (optional)", text: $task, axis: .vertical)
+                        .lineLimit(1...6)
+                        .font(.subheadline)
                         .accessibilityLabel("First message, optional")
                     if task.count > WorkSessionRequests.maxTask - 400 {
                         Text("\(min(task.count, WorkSessionRequests.maxTask)) of \(WorkSessionRequests.maxTask) characters")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                } header: {
-                    Text("First message")
                 }
             }
+            .environment(\.defaultMinListRowHeight, 36)
+            .listSectionSpacing(.compact)
             .disabled(starting != nil)
             .navigationTitle("New session")
             .navigationBarTitleDisplayMode(.inline)
@@ -718,22 +747,22 @@ private struct NewSessionSheet: View {
                 clientIDs = [:]
             }
         }
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(starting != nil)
         .sensoryFeedback(.success, trigger: work.acted)
     }
 
+    /// One line: the folder's name, where it sits (while searching, when two can share a name), and when it was used.
     private func row(_ f: WorkFolder) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Image(systemName: "folder")
-                .font(.system(size: 17, weight: .medium))
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(.secondary)
-                .frame(width: 26)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(f.name).font(.body).foregroundStyle(.primary).lineLimit(1)
-                if !f.parent.isEmpty {
-                    Text(f.parent).font(.footnote).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
-                }
+                .frame(width: 22)
+            Text(f.name).font(.body).foregroundStyle(.primary).lineLimit(1)
+            if searching, !f.parent.isEmpty {
+                Text(f.parent).font(.footnote).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
             }
             Spacer(minLength: 8)
             if starting == f.path {
@@ -742,7 +771,6 @@ private struct NewSessionSheet: View {
                 Text(WorkSession.ago(f.lastUsed, now: .now)).font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .padding(.vertical, 2)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)

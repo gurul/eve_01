@@ -49,6 +49,9 @@ dependencies = [
     # 2026-09-06. Imported lazily. Every model call goes to OpenRouter on OPENROUTER_API_KEY through this SDK
     # (openrouter.py); its realtime client is the desk voice's, on OPENAI_API_KEY until wave 2 (docs/openrouter.md).
     "openai[realtime]>=3.13",
+    # A Claude model goes to Anthropic's own API on ANTHROPIC_API_KEY (owner, 2026-12-10; openrouter.py): the chat's
+    # Sonnet through anthropic_responses.py, the app builder's Opus. 1.8.0 current per PyPI, 2026-09-24.
+    "anthropic>=1.8,<2",
     # The Telegram text door (telegram.py) calls the Bot API with httpx directly.
     # The openai SDK already brings it in; declared because it is imported by
     # name. 0.28.1 current per PyPI, 2026-09-21. No Telegram library: four Bot
@@ -114,7 +117,7 @@ composio = ["composio>=0.22,<0.23", "composio-openai>=0.22,<0.23"]
 # The "Ask Claude" Telegram Mini App (miniapp.py): the Anthropic SDK streams claude-opus-5-5 through OpenRouter with
 # the owner's OPENROUTER_API_KEY (openrouter.anthropic_client; docs/openrouter.md). 1.8.0 current per PyPI, 2026-09-24, Python >=3.10. Imported lazily; the daemon runs without it
 # and with EVE_MINIAPP off. Install with `pip install -e ".[miniapp]"` plus `brew install cloudflared`.
-miniapp = ["anthropic>=1.8,<2", "playwright>=1.63,<2"]   # playwright: app_check tries every build on a headless phone
+miniapp = ["playwright>=1.63,<2"]   # playwright: app_check tries every build on a headless phone
 # Local memory embeddings, an experiment (mem0_memory.py, EVE_MEM0_EMBEDDER=gemma): EmbeddingGemma through
 # sentence-transformers, which mem0's huggingface embedder uses. 6.1.0 current per PyPI, 2026-09-18, Python >=3.10;
 # pulls torch 2.14.1 and transformers 5.19.0 (~0.8 GB of venv). The model (~1.27 GB) is fetched once by hand

@@ -88,7 +88,7 @@ def _daemon() -> SimpleNamespace:
         _last_diag=None,
     )
     d._thought_pager = CaptionPager()
-    d._screen = ThoughtScreen()
+    d._thought_screen = ThoughtScreen()
     for name in ("_note_activity", "_idle_secs", "_stop_explore", "_dismiss_explore",
                  "_clear_thought", "_flush_thought_pager", "_handle_ble", "_cancel_active_task",
                  "_on_caption"):

@@ -33,9 +33,9 @@ import time
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Callable, Optional
 
-from . import obsbot, obsbot_usb, pika_rtc
-from .pika import DEFAULT_STUN as STUN
-from .pika import VIDEO_HEAD, _chunk, _json, split_jpegs, stamp_ms, video_part
+from . import obsbot, obsbot_usb
+from .live_video import MAX_PEERS, LiveVideo  # noqa: F401 — MAX_PEERS: its home was here
+from .pika import split_jpegs
 
 log = logging.getLogger(__name__)
 
@@ -47,7 +47,6 @@ MAX_VIDEO_BUFFER = 1 << 20
 VIDEO_WIDTH = 640
 VIDEO_FPS = 15
 LINGER_SECS = 3.0                     # the last viewer left: keep ffmpeg this long, for a reconnect
-MAX_PEERS = 4                         # WebRTC viewers at once; past this the oldest is closed
 DEVICE_RE = re.compile(r"\[(\d+)\] (.*OBSBOT.*)$")
 ENDED_KEEP = 64                       # ended press ids remembered, to refuse their late beats
 
@@ -249,8 +248,11 @@ def find_ffmpeg() -> Optional[str]:
                                             if os.path.exists(p)), None)
 
 
-class ObsbotPanel:
-    """``panel(body)`` for the Apps tab, and ``stream(writer)`` for the picture."""
+class ObsbotPanel(LiveVideo):
+    """``panel(body)`` for the Apps tab, and ``stream(writer)`` for the picture (live_video.LiveVideo: the tunnel
+    stream and the WebRTC peers around this panel's ``Capture``)."""
+
+    LIVE_NAME = "obsbot"
 
     def __init__(self, make: Callable[..., obsbot.Obsbot] = obsbot.Obsbot, ffmpeg: Optional[str] = None,
                  environ: Any = None, clock: Callable[[], float] = time.monotonic):
@@ -544,116 +546,9 @@ class ObsbotPanel:
                 with contextlib.suppress(Exception):
                     await proc.wait()
 
-    async def stream(self, writer: asyncio.StreamWriter) -> None:
-        """The picture to the app as multipart JPEGs (pika.py's format) through the tunnel: WebRTC's fallback. Any
-        number of viewers share one capture."""
-        watch = self._capture.watch()
-        try:
-            try:
-                first = await anext(watch)
-            except LookupError as e:
-                await _json(writer, 503, {"ok": False, "line": str(e)})
-                return
-            writer.write(VIDEO_HEAD)
-            await writer.drain()
-            log.info("obsbot: picture on (tunnel; %d watching)", self._capture.viewers)
-            await _chunk(writer, video_part(first))
-            async for jpeg in watch:
-                await _chunk(writer, video_part(jpeg))
-        except LookupError:
-            with contextlib.suppress(Exception):
-                await _chunk(writer, b"")
-        except (OSError, ConnectionError):
-            pass                                        # the app hung up
-        finally:
-            await watch.aclose()
-            log.info("obsbot: picture off (tunnel; %d watching)", self._capture.viewers)
-
-    # -- the picture over WebRTC (pika_rtc.py's wire: one data channel "video", stamp + JPEG per message) --
-    async def _rtc(self, sdp: Any) -> dict[str, Any]:
-        if not isinstance(sdp, str) or not sdp or len(sdp) > pika_rtc.MAX_SDP_CHARS or not pika_rtc.available():
-            return {"ok": False, "rtc": False, "line": ""}
-        try:
-            answer = await asyncio.wait_for(self._answer(sdp), 8.0)
-        except Exception as e:                          # aiortc raises its own kinds; the tunnel still works
-            log.info("obsbot: webrtc answer failed (%s)", type(e).__name__)
-            return {"ok": False, "rtc": False, "line": ""}
-        return {"ok": True, "rtc": True, "sdp": answer, "line": ""}
-
-    async def _answer(self, offer_sdp: str) -> str:
-        from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSessionDescription
-
-        while len(self._peers) >= MAX_PEERS:            # the oldest goes: a phone that vanished without closing
-            await self._close_peer(next(iter(self._peers)))
-        pc = RTCPeerConnection(RTCConfiguration(iceServers=[RTCIceServer(urls=STUN)]))
-        self._peers[pc] = None
-
-        @pc.on("datachannel")
-        def _channel(channel: Any) -> None:
-            if channel.label != "video" or pc not in self._peers:
-                channel.close()
-                return
-            old = self._peers.get(pc)
-            if old is not None:
-                old.cancel()
-            self._peers[pc] = asyncio.ensure_future(self._send(pc, channel))
-
-        @pc.on("connectionstatechange")
-        async def _state() -> None:
-            if pc.connectionState in ("failed", "closed"):
-                await self._close_peer(pc)
-
-        try:
-            await pc.setRemoteDescription(RTCSessionDescription(sdp=offer_sdp, type="offer"))
-            await pc.setLocalDescription(await pc.createAnswer())     # gathers every candidate first
-        except Exception:
-            await self._close_peer(pc)
-            raise
-        return pc.localDescription.sdp
-
-    async def _send(self, pc: Any, channel: Any) -> None:
-        """The shared capture's frames into one peer's channel until it closes; a lost frame is skipped."""
-        if channel.readyState != "open":
-            opened = asyncio.Event()
-            channel.on("open", opened.set)
-            try:
-                await asyncio.wait_for(opened.wait(), pika_rtc.OPEN_SECS)
-            except asyncio.TimeoutError:
-                return
-        while channel.readyState == "open" and pc in self._peers:
-            watch = self._capture.watch()
-            log.info("obsbot: picture on (webrtc; %d watching)", self._capture.viewers + 1)
-            try:
-                async for jpeg in watch:
-                    if channel.readyState != "open":
-                        break
-                    if len(jpeg) > pika_rtc.MAX_JPEG or channel.bufferedAmount > pika_rtc.BUFFER_LIMIT:
-                        continue
-                    channel.send(pika_rtc.frame_message(stamp_ms(), jpeg))
-            except LookupError as e:
-                if channel.readyState == "open":
-                    channel.send(str(e))
-            finally:
-                await watch.aclose()
-                log.info("obsbot: picture off (webrtc; %d watching)", self._capture.viewers)
-            if channel.readyState == "open":
-                await asyncio.sleep(pika_rtc.RETRY_SECS)
-
-    async def _close_peer(self, pc: Any) -> None:
-        if pc not in self._peers:
-            return
-        task = self._peers.pop(pc)
-        if task is not None and task is not asyncio.current_task() and not task.done():
-            task.cancel()
-            with contextlib.suppress(BaseException):
-                await task
-        with contextlib.suppress(Exception):
-            await pc.close()
-
     async def close(self) -> None:
         await self._stop_turning()
-        for pc in list(self._peers):
-            await self._close_peer(pc)
+        await self._close_peers()
         await self._capture.stop()
         if self._cam is not None:
             self._cam.close()
@@ -665,8 +560,9 @@ class Capture:
     2026-10-11 a single-viewer rule had two open screens (the phone and a simulator) take the camera from each
     other every 3 s."""
 
-    def __init__(self, frames: Callable[[], AsyncIterator[bytes]]):
+    def __init__(self, frames: Callable[[], AsyncIterator[bytes]], off_line: str = ""):
         self._frames = frames
+        self._off_line = off_line                       # the line when the source goes quiet; "" is the camera's
         self.jpeg: Optional[bytes] = None
         self.seq = 0
         self.error: Optional[str] = None
@@ -684,7 +580,7 @@ class Capture:
         self._changed = asyncio.Event()
 
     async def _run(self) -> None:
-        line = VIDEO_OFF_LINE
+        line = self._off_line or VIDEO_OFF_LINE
         try:
             async for jpeg in self._frames():
                 self.jpeg, self.seq, self.error = jpeg, self.seq + 1, None
@@ -720,7 +616,7 @@ class Capture:
                 try:
                     await asyncio.wait_for(changed.wait(), VIDEO_FIRST_SECS if first else VIDEO_FRAME_SECS)
                 except asyncio.TimeoutError:
-                    raise LookupError(VIDEO_OFF_LINE) from None
+                    raise LookupError(self._off_line or VIDEO_OFF_LINE) from None
         finally:
             self.viewers -= 1
             if self.viewers == 0 and self.running:

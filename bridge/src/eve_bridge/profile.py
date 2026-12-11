@@ -212,6 +212,10 @@ LITE_CLASSIFIED: dict[str, str] = {
            "EVE_OPENAI_ADMIN_KEY", "EVE_ANTHROPIC_ADMIN_KEY", "EVE_ENTER_KEY"),
     **_why("kept: Claude on Anthropic directly needs ANTHROPIC_API_KEY, which apply() removes in lite",
            "EVE_ANTHROPIC_DIRECT"),
+    **_why("kept: an OpenAI model on OpenAI directly needs OPENAI_API_KEY; with no such key lite stays on OpenRouter",
+           "EVE_OPENAI_DIRECT"),
+    **_why("kept: drawing a Muse answer as a card; Muse needs the owner's Pi, which eve lite does not have",
+           "EVE_MUSE_CARDS", "EVE_MUSE_CARDS_MODEL"),
     # what eve lite runs
     **_why("kept: the chat brain's models and efforts (luna; App Think on sol); the defaults are lite's",
            "EVE_TELEGRAM_MODEL", "EVE_TELEGRAM_EFFORT", "EVE_APP_THINK_MODEL", "EVE_APP_THINK_EFFORT"),

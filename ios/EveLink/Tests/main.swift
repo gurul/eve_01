@@ -1943,6 +1943,26 @@ let longTask = WorkSessionRequests.start(ep, task: String(repeating: "t", count:
 let longTaskBody = (try? JSONSerialization.jsonObject(with: longTask.httpBody ?? Data())) as? [String: String]
 check(longTaskBody?["task"]?.count == WorkSessionRequests.maxTask && longTaskBody?["client_id"]?.count == 64,
       "a task is at most 4000 characters, a client id 64")
+check(ScreenStatus.decode(Data(#"{"ok": true, "running": true, "view": "browser", "line": ""}"#.utf8))
+      == ScreenStatus(running: true, view: "browser")
+      && ScreenStatus.decode(Data(#"{"ok": true, "running": false, "view": "desktop"}"#.utf8)) == ScreenStatus(running: false, view: "")
+      && ScreenStatus.decode(Data(#"{"ok": true, "running": true, "view": "<b>"}"#.utf8)) == ScreenStatus(running: true, view: ""),
+      "a task's status: running, and a view only from the set and only while it runs")
+check(ScreenStatus.decode(Data(#"{"ok": false, "line": "off"}"#.utf8)) == nil
+      && ScreenStatus.decode(Data(#"{"ok": true}"#.utf8)) == nil && ScreenStatus.decode(Data("x".utf8)) == nil,
+      "an answer that is no status shows no picture")
+check(ScreenStatus(running: true, view: "browser").title == "eve is working in the browser"
+      && ScreenStatus(running: true, view: "desktop").title == "eve is working on your Mac"
+      && ScreenStatus(running: true, view: "").title == "eve is working", "the strip says what the picture is")
+let screenStatusReq = ControlsRequests.screenStatus(ep)
+let screenStreamReq = ControlsRequests.screenStream(ep)
+let screenOfferReq = ControlsRequests.screenOffer(ep, sdp: "v=0")
+check(screenStatusReq.httpMethod == "POST" && screenStatusReq.url?.path == "/api/link/controls/screen"
+      && ((try? JSONSerialization.jsonObject(with: screenStatusReq.httpBody ?? Data())) as? [String: String]) == ["action": "status"]
+      && screenStreamReq.httpMethod == "GET" && screenStreamReq.url?.path == "/api/link/controls/screen/stream"
+      && screenStreamReq.value(forHTTPHeaderField: "Authorization") == "Bearer " + ep.token
+      && ((try? JSONSerialization.jsonObject(with: screenOfferReq.httpBody ?? Data())) as? [String: String]) == ["action": "rtc", "sdp": "v=0"],
+      "the task picture's requests: status, the stream and the WebRTC offer, each with the link token")
 let foldersReq = WorkSessionRequests.folders(ep)
 check(foldersReq.httpMethod == "GET" && foldersReq.url?.path == "/api/link/sessions/folders" && foldersReq.httpBody == nil
       && foldersReq.value(forHTTPHeaderField: "Authorization") == "Bearer " + ep.token, "the folders request")
@@ -1970,6 +1990,25 @@ check(folderRows.map(\.path) == ["~/Documents/personal/eve", "~/work", "~"]
 check(folderRows.map(\.parent) == ["~/Documents/personal", "~", ""], "a folder row's second line is where it sits")
 check(WorkFolder.decodeList(Data(#"{"ok": false, "error": "not found"}"#.utf8)) == nil
       && WorkFolder.decodeList(Data("x".utf8)) == nil, "an older eve's answer is no folder list")
+let fNow = Date(timeIntervalSince1970: 1_800_000_000)
+func fUsed(_ days: Double?) -> Date? { days.map { fNow.addingTimeInterval(-$0 * 86_400) } }
+let fAll = [WorkFolder(path: "~/Documents/personal/eve", name: "eve", lastUsed: fUsed(0.1)),
+            WorkFolder(path: "~/Documents/personal/car", name: "car", lastUsed: fUsed(29)),
+            WorkFolder(path: "~/Documents/personal/old", name: "old", lastUsed: fUsed(31)),
+            WorkFolder(path: "~/Documents/work/Eve-notes", name: "Eve-notes", lastUsed: nil),
+            WorkFolder(path: "~/Documents/personal/retrieve", name: "retrieve", lastUsed: nil),
+            WorkFolder(path: "~/Documents/work/atlas", name: "atlas", lastUsed: nil)]
+check(WorkFolder.shown(fAll, query: "", now: fNow).map(\.name) == ["eve", "car"]
+      && WorkFolder.shown(fAll, query: "  ", now: fNow).map(\.name) == ["eve", "car"],
+      "with nothing typed the list is the folders used in the past month, last used first")
+check(WorkFolder.shown(fAll, query: "EVE", now: fNow).map(\.name) == ["eve", "Eve-notes", "retrieve"],
+      "typed words find any folder by name, whatever its case: a name that starts with them first")
+check(WorkFolder.shown(fAll, query: "work atl", now: fNow).map(\.name) == ["atlas"]
+      && WorkFolder.shown(fAll, query: "old", now: fNow).map(\.name) == ["old"]
+      && WorkFolder.shown(fAll, query: "zzz", now: fNow).isEmpty,
+      "each typed word must be in the name or the path; an older folder is found by typing")
+check(WorkFolder.shown((0..<60).map { WorkFolder(path: "~/p/x\($0)", name: "x\($0)", lastUsed: nil) }, query: "x", now: fNow).count
+      == WorkFolder.maxFound, "a search shows at most 25 rows")
 let detailReq = WorkSessionRequests.detail(ep, id: sid1)
 check(detailReq.httpMethod == "GET" && detailReq.url?.path == "/api/link/sessions/\(sid1)", "the detail request")
 let replyReq = WorkSessionRequests.reply(ep, id: sid1, text: " yes, push it \n")

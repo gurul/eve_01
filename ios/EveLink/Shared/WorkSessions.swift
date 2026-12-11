@@ -218,6 +218,29 @@ struct WorkFolder: Equatable, Sendable, Identifiable {
         return String(path[..<cut])
     }
 
+    /// A folder counts as recent for this long after Claude Code last worked there.
+    static let recent: TimeInterval = 30 * 86_400
+    /// The most rows a search shows: the owner types another letter rather than scrolls.
+    static let maxFound = 25
+
+    /// The rows + New shows. With nothing typed: the folders used in the past month, in the daemon's order (last used
+    /// first). With a query: every folder whose name or path holds each typed word, a name that starts with the
+    /// query first, at most `maxFound`.
+    static func shown(_ all: [WorkFolder], query: String, now: Date) -> [WorkFolder] {
+        let words = query.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard !words.isEmpty else {
+            return all.filter { f in f.lastUsed.map { now.timeIntervalSince($0) <= recent } ?? false }
+        }
+        let found = all.filter { f in
+            let hay = (f.name + " " + f.path).lowercased()
+            return words.allSatisfy { hay.contains($0) }
+        }
+        let lead = words.joined(separator: " ")
+        let starts = found.filter { $0.name.lowercased().hasPrefix(lead) }
+        let rest = found.filter { !$0.name.lowercased().hasPrefix(lead) }
+        return Array((starts + rest).prefix(maxFound))
+    }
+
     /// The folders in the daemon's order (last used first). nil when the answer is not a folder list; a row without
     /// a path, a second row with the same path, and a path too long to send back are left out.
     static func decodeList(_ data: Data) -> [WorkFolder]? {

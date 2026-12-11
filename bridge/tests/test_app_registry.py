@@ -52,7 +52,7 @@ CHAT_TOOLS = ["lights_set", "lights_match", "lights_status", "spotify_now_playin
 VOICE_TOOLS = [n for n in CHAT_TOOLS if n != "firetv_screenshot"]
 TV_NOTE = "Out loud you can't see the TV's screen: when you need to know what it shows, ask the owner."
 SWITCHES = {"lights": "EVE_LIGHTS", "spotify": "EVE_SPOTIFY", "firetv": "EVE_FIRETV", "obsbot": "EVE_OBSBOT",
-            "pika": "EVE_PIKA"}
+            "pika": "EVE_PIKA", "screen": "EVE_SCREEN_LIVE"}
 # The owner's apps come first in APPS, in this order. An app added after them (`eve-bridge app new`, here or in
 # someone's own checkout) comes after: every test below holds today's values for the owner's apps and lets the rest
 # through, so a new app passes the whole suite with no edit here.
@@ -258,7 +258,8 @@ def test_an_app_switched_off_is_gone_everywhere(app: app_registry.App, monkeypat
     listing = link_chat.controls_listing(lambda n: present.get(n))
     assert not listing.get(app.slot)
     assert app.slot not in [row["id"] for row in listing["apps"]]
-    assert len(listing["apps"]) == len(app_registry.for_phone()) - (1 if app.controls else 0)
+    # a hidden app (screen live) has routes and never a row, on or off
+    assert len(listing["apps"]) == len(app_registry.for_phone()) - (1 if app.controls and not app.hidden else 0)
     # the eval lends every tools app whatever this shell says, so its request bytes never depend on the environment
     assert (app.slot in intent_eval.lend_apps({"lights": "x"})) == app.tools
     if not app.tools:

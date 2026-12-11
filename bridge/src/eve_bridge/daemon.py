@@ -285,7 +285,7 @@ class Daemon:
         self._thought_pager = CaptionPager(PagerConfig(read_cps=self._voice_cfg.caption_cps))
         # ... and what is worth putting there. The diary writes down far more
         # than a person sitting beside the robot wants to read.
-        self._screen = ThoughtScreen()
+        self._thought_screen = ThoughtScreen()
         # What the room sounds like (hearing.py). The board reports a loudness
         # reading while it explores; a frame cannot tell a silent afternoon
         # from one where a door just banged.
@@ -1641,7 +1641,16 @@ class Daemon:
 
                 self._music_mode = MusicMode(hub, ctl.show, say=Daemon._board_say(self))
                 hub.mode = self._music_mode
+            if app.slot == "screen" and hub is not None:
+                # Screen live (screen_live.py): what the running task is, read from the chat at each ask
+                hub.running = lambda: Daemon._task_view(self)
         return getattr(self, attr)
+
+    def _task_view(self) -> str:
+        """Screen live's source right now (TelegramInlet.task_view): "" when no task runs or the chat is not up."""
+        inlet = getattr(self, "_telegram", None)
+        view = getattr(inlet, "task_view", None)
+        return str(view() or "") if callable(view) else ""
 
     def _app_hubs(self, tools_only: bool = False) -> dict[str, Any]:
         """Every app's hub by slot, in tool order (app_registry.APPS); ``tools_only``: the apps that give the models
@@ -2166,12 +2175,12 @@ class Daemon:
         text = " ".join(thought.text.split())
         judged = dict(importance=thought.importance, novelty=thought.novelty,
                       cool=1.0 if thought.photographed else thought.cool)
-        why = self._screen.refusal(now, text, thought.tags, **judged)
+        why = self._thought_screen.refusal(now, text, thought.tags, **judged)
         if why is not None:
-            self._screen.refused += 1
+            self._thought_screen.refused += 1
             log.info("explore: thought kept to itself (%s) — %s", why, text[:50])
             return
-        self._screen.record(now, text, thought.tags)          # judged just above; offer() would judge again
+        self._thought_screen.record(now, text, thought.tags)          # judged just above; offer() would judge again
         if thought.photographed:
             text = f"{text} [photo]"
         self._thought_pager.begin_reply(now)

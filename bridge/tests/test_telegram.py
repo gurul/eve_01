@@ -556,7 +556,7 @@ def test_a_text_turn_is_answered_with_the_brief_and_history() -> None:
     assert "new eyes" in note and telegram.BRIEF_RULES.strip() in note and "greeting" not in note
     assert first["store"] is False and first["include"] == ["reasoning.encrypted_content"]
     assert "previous_response_id" not in first
-    assert first["model"] == "gpt-6-luna" and first["reasoning"] == {"effort": "low"}
+    assert first["model"] == telegram.DEFAULT_MODEL == "claude-sonnet-5-5" and first["reasoning"] == {"effort": "low"}
     assert first["tools"] == telegram.own_tools() + [{"type": "web_search"}]  # no OpenRouter key in CFG: the hosted search
     assert [i["role"] for i in first["input"]] == ["developer", "user"]
     # the second turn sees the first: the owner's words as input_text, eve's as output_text; the note sits
@@ -2675,14 +2675,16 @@ def test_each_chat_model_call_is_metered(_spend_ledger_in_tmp) -> None:
     reply = {**say("Hi!"), "usage": {"input_tokens": 1_000_000, "input_tokens_details": {"cached_tokens": 0},
                                      "output_tokens": 0}}
     api = FakeApi([update("hello", update_id=1)])
-    rig = Rig(api, FakeCreate(reply))
+    # a model with a row in pricing.OPENAI_RATES: the chat's own (Claude) is priced by OpenRouter's reported cost
+    rig = Rig(api, FakeCreate(reply), TelegramConfig(enabled=True, token=TOKEN, owner_ids=frozenset({OWNER}),
+                                                     model="gpt-6-luna"))
 
     async def during() -> None:
         assert api.sent[-1] == (OWNER, "Hi!")
 
     run_rig(rig, during)
     [row] = spend.day_rows(date.today().isoformat(), _spend_ledger_in_tmp)
-    assert (row["f"], row["m"]) == ("chat", rig.create.requests[0]["model"])
+    assert (row["f"], row["m"]) == ("chat", rig.create.requests[0]["model"]) == ("chat", "gpt-6-luna")
     assert row["usd"] == pytest.approx(0.10)                                  # gpt-6-luna: $0.10 per million in
 
 

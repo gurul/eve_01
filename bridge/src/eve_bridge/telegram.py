@@ -112,6 +112,7 @@ from . import (
     memory_cues,
     memory_sources,
     menu_tools,
+    muse_cards,
     muse_pi,
     nyt,
     opentable,
@@ -132,6 +133,7 @@ from . import (
     watch,
     websearch,
 )
+from . import anthropic_responses
 from . import chief as chief_mod
 from . import telegram_format as fmt
 from .agent_contract import AgentEvent
@@ -143,7 +145,13 @@ if TYPE_CHECKING:                     # typing only: telegram.py imports cleanly
 log = logging.getLogger(__name__)
 
 TELEGRAM_DEFAULT = False            # ships off: no evaluation of the text brain exists yet
-DEFAULT_MODEL = "gpt-6-luna"        # owner, 2026-09-24: "chat should be 6 luna" (astra answered a tool turn in 39 s)
+# The chat's model. Owner, 2026-12-10: "switch the general model from gpt luna to sonnet" (luna since 2026-09-24, when
+# astra answered a tool turn in 39 s). Measured that day on the dev sets, Sonnet then Luna: cards 10/10 and 9/10
+# (tools/openui_eval.py --engine json-render), tool routing 13/15 and 14/15 (tools/intent_eval.py intent_dev.json).
+# The same day: "hope ur using anthropic key for this", "not open router": it is called on Anthropic's own API with
+# ANTHROPIC_API_KEY (anthropic_responses.py), where the same two sets scored the same (10/10, 13/15).
+# EVE_TELEGRAM_MODEL overrides.
+DEFAULT_MODEL = "claude-sonnet-5-5"
 DEFAULT_EFFORT = "low"              # a text is a chat turn; think_hard is there for the hard ones
 EFFORTS = ("low", "medium", "high", "xhigh", "max")   # what gpt-6-astra accepts (probed 2026-09-21)
 # Eve Link's speed dial (link_chat.py, owner 2026-10-08): how hard an app turn thinks. "auto" is the chat as it
@@ -1238,6 +1246,9 @@ Everything said between you and your owner earlier today, by voice and by text, 
 resolve what they refer to, like "the second one" or "what I said this morning". Never quote it back as a
 log. Older days are not here: memory_search finds them.
 """
+# On Anthropic's API the instructions are cached in two parts, cut here: the day's transcript grows all day, and what
+# is before it holds still (anthropic_responses.system_blocks).
+anthropic_responses.CACHE_SPLITS.add(TODAY_HEADER)
 
 # What the model knows of earlier messages, and what to do past it (2026-10-08). Asked "Before that", a bot with
 # nothing earlier to read repeated the newest message as the one before it: nothing said where the shown history
@@ -3020,6 +3031,20 @@ class TelegramInlet:
     def task_running(self) -> bool:
         return self._agent_task is not None and not self._agent_task.done()
 
+    def task_view(self) -> str:
+        """What screen live shows now (screen_live.py): "" when no task runs, "browser" while Polar's agent has the
+        task (also once the web reader handed it on to Polar), "desktop" for any other body. Read-only."""
+        if not self.task_running:
+            return ""
+        agent = self._agent
+        for _ in range(3):                              # the reflex wrapper, the web reader, the body itself
+            if agent is None:
+                break
+            if getattr(agent, "provider", "") == "polar":
+                return "browser"
+            agent = getattr(agent, "_inner", None) or getattr(agent, "_current", None)
+        return "desktop"
+
     @property
     def _awaiting_answer(self) -> bool:
         """A question (a task's, or a permission yes/no) is waiting. Whether a given text answers it is
@@ -3878,13 +3903,19 @@ class TelegramInlet:
 
         keepalive = asyncio.ensure_future(nudge()) if on_call else None
         try:
-            answer = await muse_pi.ask(text, on_progress=progress)
+            # a card's tap is its label and a JSON tail for eve's brain: Muse gets words only (muse_cards.tap_words)
+            answer = await muse_pi.ask(muse_cards.tap_words(text), on_progress=progress)
+            shown = answer.text
+            if answer.ok and not on_call and _FROM_APP.get() is not None and muse_pi.CUT_NOTE not in shown:
+                # the app draws a card wherever eve's text holds one; Muse writes none, so eve draws its answer
+                # when it has a shape (muse_cards.py). Any doubt: Muse's own words, unchanged.
+                shown = await muse_cards.to_card(muse_cards.tap_words(text), shown)
         finally:
             if keepalive is not None:
                 keepalive.cancel()
         if answer.ok:
-            self._record("eve", "relay", "Muse: " + answer.text)
-        await self._say(chat_id, answer.text, title=MUSE_TITLE)
+            self._record("eve", "relay", "Muse: " + shown)
+        await self._say(chat_id, shown, title=MUSE_TITLE)
 
     def _set_stealth(self, chat_id: int, on: bool) -> None:
         """Stealth on ("act asleep at the desk") or off ("wake up"), and the line that says so."""

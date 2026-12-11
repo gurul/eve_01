@@ -42,10 +42,32 @@ Gates and their checks: [work-sessions-gates.md](work-sessions-gates.md).
 ## Starting a session (only the folder is needed)
 
 `GET /api/link/sessions/folders` (`known_folders`) lists where a session can
-start: the work folder, and every folder that exists and has its own entry
-in Claude Code's state file with the trust prompt accepted (so a session
-there opens straight into its prompt). Last used first (the newest
-transcript Claude Code wrote for the folder), at most 40. Each row is
+start. Every folder in it is there now and trusted: Claude Code's trust
+prompt was accepted for it or for a folder above it, so a session opens
+straight into its prompt.
+
+- the work folder;
+- every folder Claude Code has worked in (an entry in its state file);
+- the folders beside those: the other folders in each one's parent, when
+  that parent is below the home folder. Hidden folders are left out.
+
+The first version listed only folders with a trust entry of their own: 21
+of the owner's 180 project folders (owner, 2026-12-10: "why does it only
+show some folders"). Trust accepted on `~/Documents` covers every folder in
+it, and a project Claude has not opened yet is still a place to start one.
+
+Last used first (the newest transcript Claude Code wrote for the folder),
+then the folders Claude has worked in, then the rest, each by name; at most
+500. Measured on the owner's Mac: 189 folders in 12 ms.
+
+**On the phone** the sheet is short (owner, 2026-12-10: "show only recent
+uses past month and then allow me to query with text"): with nothing typed
+it lists the folders used in the past 30 days, one line each. Typing in
+**Find a folder** searches every folder in the list by name and path (each
+typed word must be there; a name that starts with the words comes first; at
+most 25 rows). A tap starts the session. `WorkFolder.shown` is that rule.
+
+Each row is
 `{"path", "name", "last_used"}`; `path` has the home folder as `~`. These
 paths are the one place a route's answer carries more than a basename: the
 owner has to tell two folders of the same name apart.
@@ -156,7 +178,7 @@ and the app matches `code`, never the words.
 | Call | Answer |
 |---|---|
 | `GET /api/link/sessions` | `{"ok": true, "folder": "work", "sessions": [S]}`, newest activity first, at most 30. S: `{"id", "folder", "title", "state": "starting"\|"working"\|"waiting"\|"idle", "where", "last_activity" (epoch s), "last_line" (Claude's newest text, one line, 200 characters), "from_work", "can_reply", "can_stop", "can_continue"}`. `title` is eve's title for its own sessions, else the registry's name for the session, else its folder. `can_reply`: live, and eve can reach it (it has a socket, or it is eve's own Terminal session whose tab can be found). `can_stop`: eve's own. `can_continue` is false for every live session. |
-| `GET /api/link/sessions/folders` | `{"ok": true, "folders": [{"path" (home as `~`), "name", "last_used" (epoch s, 0 never)}]}`, last used first, at most 40: the folders a new session can start in (above). |
+| `GET /api/link/sessions/folders` | `{"ok": true, "folders": [{"path" (home as `~`), "name", "last_used" (epoch s, 0 never)}]}`, last used first, at most 500: the folders a new session can start in (above). |
 | `POST /api/link/sessions/start` | `{"folder"?: a path from the folders list, "task"?: ≤ 4000 chars, "client_id"?: ≤ 64}` → `{"ok": true, "session": S}` with state `starting`. Only the folder is needed; none is the work folder. 400 for a bad body, and with code `folder` for a folder the list does not offer; 503 when Terminal does not open. |
 | `GET /api/link/sessions/<id>` | `{"ok": true, "session": S, "turns": [{"role": "owner"\|"claude", "text", "at"}], "cut": bool, "ended": bool}`. An ended session has S's state `"ended"`, `"ended": true` and `can_continue` true when it can be resumed (its folder and transcript are there and Claude is trusted in the folder). A session only its transcript still knows (the daemon forgot it at SessionEnd) answers too, as ended. 404 for an unknown id. Turns: below. |
 | `POST /api/link/sessions/<id>/reply` | `{"text": 1..4000}` → `{"ok": true, "delivered": D, "reason"?}`. D is `"now"` (an idle session has it), `"queued"` (a busy one takes it at its next step, one waiting on its user once that is answered), `"held"` (the session holds messages from other programs until the owner allows them on the Mac; `reason` says so) or `"typed"` (typed into eve's own Terminal tab). 409 codes: `ended`, `refused` (the session refuses messages from other programs), `gone` (no longer listening there), `error` (a timeout, a full inbox, too many messages), `no_socket` (its Claude Code cannot take messages and it is not eve's to type into), `starting` (eve's session did not come up within 15 s), `no_window` (its tab cannot be found, or `ps` failed). 404 for an unknown id. |

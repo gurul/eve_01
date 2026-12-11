@@ -62,7 +62,7 @@ def _daemon(connected: bool = True, learning=None, conversation=None) -> SimpleN
     )
     d._explorer = Explorer(d._explore_cfg, now=0.0, notes_enabled=False)
     d._thought_pager = CaptionPager()
-    d._screen = ThoughtScreen()
+    d._thought_screen = ThoughtScreen()
     for name in ("_handle_ipc", "_handle_lesson", "_learning_notice", "_learning_idle", "_on_agent_state",
                  "_on_caption", "_note_activity", "_dismiss_explore", "_clear_thought", "_run_explore_action",
                  "_request_explore"):

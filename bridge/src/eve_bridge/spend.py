@@ -207,12 +207,24 @@ def record_response(feature: str, response: Any, *, model: str = "", provider: s
         usage = body.get("usage") if isinstance(body.get("usage"), dict) else None
         name = str(model or body.get("model") or "")
         calls = _web_search_calls(body.get("output")) if searches is None else max(0, int(searches))
+        from . import openrouter
+
+        if provider == openrouter.PROVIDER:
+            # the provider the call went to: a maker's own API for its models (openrouter.provider_for), and a reply
+            # anthropic_responses built says so itself
+            provider = str(body.get("provider") or "") if body.get("provider") == "anthropic" \
+                else openrouter.provider_for(name)
         if usage is None:
             return record(provider, name, feature, None, note="no usage in the reply")
         if isinstance(usage.get("cost"), (int, float)):
             t = pricing.responses_tokens(usage)
             return record(provider, name, feature, float(usage["cost"]), tokens=t, source="reported")
         t = pricing.responses_tokens(usage)
+        if isinstance(usage.get("anthropic"), dict):
+            # Anthropic's own usage (uncached input, cache reads and writes apart), at Anthropic's rates
+            usd = pricing.estimate_anthropic_cost(openrouter.anthropic_model(openrouter.model(name)),
+                                                  usage["anthropic"])
+            return record(provider, name, feature, usd, tokens=t)
         usd = pricing.estimate_openai_cost(name, usage)
         if usd is not None and calls:
             usd += calls * pricing.OPENAI_WEB_SEARCH_PER_CALL
@@ -245,6 +257,8 @@ def record_chat_completion(feature: str, payload: Any, *, model: str = "", provi
             record("anthropic", name, feature, usd, tokens=tok)
             return
         usd = None
+        if provider == openrouter.PROVIDER:
+            provider = openrouter.provider_for(name)        # an OpenAI model on OpenAI's own key
         if usage:
             usd = pricing.estimate_openai_cost(name, {"input_tokens": tok["in"], "output_tokens": tok["out"],
                                                       "input_tokens_details": {"cached_tokens": tok["cached"]}})

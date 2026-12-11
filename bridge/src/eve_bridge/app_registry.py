@@ -69,6 +69,8 @@ class App:
     stream: bool = False               # GET /api/link/controls/<slot>/stream
     listing: bool = False              # its legacy controls key is hub.listing() (a list), not a bool
     native_sheet: bool = False         # the phone has Swift for it; any other app gets the generic sheet
+    hidden: bool = False               # its routes work, but the phone's Apps list has no row for it (another
+                                       # screen of the phone shows it: screen live is in the chat)
     cli: tuple[str, ...] = ()          # eve-bridge words that run cli_module.cli(argv)
     cli_module: str = ""               # "" means module
     cli_help: str = ""
@@ -173,6 +175,12 @@ APPS: tuple[App, ...] = (
         title="Movement", symbol="figure.walk", detail="Where you moved", doc="docs/movement.md",
         no_control="Movement is off on this Mac (EVE_MOVEMENT, EVE_PLACES or EVE_PHONE_LOCATION).",
         tools=False, native_sheet=True),
+    # Screen live (docs/screen-live.md): the picture of a running computer or browser task, shown in the phone's
+    # chat. Routes only: no model tools and no row in the Apps list (hidden).
+    App(slot="screen", module="screen_live", make="make", switch="EVE_SCREEN_LIVE", default_on=True,
+        title="Screen", symbol="rectangle.on.rectangle", detail="A running task, live", doc="docs/screen-live.md",
+        no_control="Screen live is off on this Mac (EVE_SCREEN_LIVE).",
+        tools=False, stream=True, hidden=True),
     # eve-bridge app new: new apps go above this line
 )
 
@@ -212,7 +220,8 @@ def by_code() -> tuple[App, ...]:
 
 
 def for_phone() -> tuple[App, ...]:
-    return tuple(a for a in ordered(PHONE_ORDER) if a.controls)
+    """The phone's Apps list, in its order: every app with a panel that is not hidden."""
+    return tuple(a for a in ordered(PHONE_ORDER) if a.controls and not a.hidden)
 
 
 def switched_on(app: App, environ: Optional[Mapping[str, str]] = None) -> bool:

@@ -31,6 +31,8 @@ struct HomeScreen: View {
     @State private var composerTop: CGFloat = 0
     /// The composer's dictation, held here so Talk, a call and the background can stop it.
     @StateObject private var dictation = Dictation()
+    /// Whether a task runs on the Mac, and its live picture (TaskPreview.swift): asked only while the chat is up.
+    @StateObject private var taskWatch = TaskWatch()
     /// An Updates card tapped before the page was ready (a cold start into Updates): sent once it is.
     @State private var pendingAsk: String?
     @Environment(\.scenePhase) private var scenePhase
@@ -54,9 +56,12 @@ struct HomeScreen: View {
                 PairPrompt(relay: relay)
             } else if mode == .chat {
                 Spacer(minLength: 0)
-                ChatComposer(chat: chat, relay: relay, dictation: dictation, focusRequest: composerFocus)
-                    .padding(.bottom, keyboardSpace)
-                    .background(alignment: .top) { ComposerFloor() }
+                VStack(spacing: 0) {
+                    TaskPreviewStrip(watch: taskWatch)
+                    ChatComposer(chat: chat, relay: relay, dictation: dictation, focusRequest: composerFocus)
+                        .padding(.bottom, keyboardSpace)
+                        .background(alignment: .top) { ComposerFloor() }
+                }
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
                         composerTop = $0
                         sendInsets()
@@ -101,6 +106,10 @@ struct HomeScreen: View {
         // The app keeps audio in the background for calls; dictation must not keep the mic on there.
         .onChange(of: scenePhase) { _, now in if now == .background { dictation.stop() } }
         .onChange(of: relay.pairing?.token, initial: true) { _, token in chat.start(paired: token != nil) }
+        // The task's live picture: watched while the chat is on screen and the app is in front, never otherwise.
+        .onChange(of: chatShown && scenePhase == .active, initial: true) { _, watching in
+            if watching { taskWatch.start(work.client) } else { taskWatch.stop() }
+        }
         .onChange(of: chat.ready) { _, ready in
             guard ready, let text = pendingAsk else { return }
             pendingAsk = nil

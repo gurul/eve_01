@@ -18,7 +18,8 @@ eve talks to the camera two ways:
   `udp://127.0.0.1:16284`, and only while the app is running. eve never starts the app.
 
 The code is in `bridge/src/eve_bridge/`: `obsbot_usb.py` and `native/obsbot_uvc.c` (USB), `obsbot.py` (the
-camera, OSC and the CLI) and `obsbot_panel.py` (the models' tools, the app's panel and the picture). In the app it is
+camera, OSC and the CLI) and `obsbot_panel.py` (the models' tools, the app's panel and the picture; the picture's viewers, the tunnel stream
+and the WebRTC peers, are `live_video.py`, shared with [screen live](screen-live.md)). In the app it is
 `App/ObsbotView.swift` and `Shared/ObsbotControl.swift`.
 
 ## How it was found

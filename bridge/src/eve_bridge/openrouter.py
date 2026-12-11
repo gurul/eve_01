@@ -26,17 +26,37 @@ model's Anthropic id ("anthropic/claude-haiku-5.5" → "claude-haiku-5-5") and w
 (``OPENROUTER_ONLY``). A Responses API call on a Claude model stays on OpenRouter (Anthropic has no Responses API).
 ``EVE_ANTHROPIC_DIRECT=0`` sends everything to OpenRouter as before. Every other model is unchanged.
 
-Spend (spend.py) is recorded at each call site as before, under the provider ``openrouter``; the model name in the
-row is the call site's own, so pricing.py's tables still read it.
+**Each maker's models go to that maker, on its own key** (owner, 2026-12-10: "all anthropic and open ai go directly
+to their respective keys, hard rule"). OpenRouter is for the models of everyone else.
+
+* An OpenAI model, with ``OPENAI_API_KEY`` set: every call from ``client()``/``async_client()`` (Responses, Chat
+  Completions, embeddings, transcription, speech) is sent to api.openai.com on that key, with OpenAI's own model
+  name ("openai/gpt-6-luna" → "gpt-6-luna") and without OpenRouter's body fields. A Chat Completions call's
+  OpenRouter ``reasoning`` field becomes OpenAI's ``reasoning_effort``. ``EVE_OPENAI_DIRECT=0`` turns it off.
+* A Claude model, with ``ANTHROPIC_API_KEY`` set: as above, and a Responses API call on a Claude model is answered
+  by Anthropic's Messages API (anthropic_responses.py, from computer_agent.make_response_creator). A Responses call
+  on a Claude model made straight on an SDK client still reaches OpenRouter, and is logged once (``_rewrite``).
+* With a maker's key missing, its models go through OpenRouter as before.
+
+Spend (spend.py) is recorded at each call site as before; the provider in the row is the one the call went to
+(``provider_for``), and the model name is the call site's own, so pricing.py's tables still read it.
 """
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from typing import Any, Optional
 
+log = logging.getLogger(__name__)
+
 KEY_ENV = "OPENROUTER_API_KEY"
+OPENAI_KEY_ENV = "OPENAI_API_KEY"
+OPENAI_DIRECT_SWITCH = "EVE_OPENAI_DIRECT"              # on (default) while OPENAI_API_KEY is set; 0 turns it off
+OPENAI_BASE_URL = "https://api.openai.com/v1"
+# OpenRouter's body fields on an endpoint that is not Chat Completions (there, ``reasoning`` is OpenAI's own).
+OPENROUTER_ONLY_REST = ("provider", "usage", "transforms", "plugins", "models", "route")
 ANTHROPIC_KEY_ENV = "ANTHROPIC_API_KEY"
 DIRECT_SWITCH = "EVE_ANTHROPIC_DIRECT"                  # on (default) while ANTHROPIC_API_KEY is set; 0 turns it off
 ANTHROPIC_CHAT_URL = "https://api.anthropic.com/v1/chat/completions"
@@ -119,6 +139,63 @@ def is_claude(name: str) -> bool:
     return model(name).lower().startswith("anthropic/claude")
 
 
+def _off(e: Any, switch: str) -> bool:
+    return str(e.get(switch, "")).strip().lower() in ("0", "false", "no", "off")
+
+
+def openai_key(env: Any = None) -> str:
+    """The OpenAI key when OpenAI's models go to OpenAI directly, else "" (no key, or EVE_OPENAI_DIRECT off)."""
+    e = os.environ if env is None else env
+    return "" if _off(e, OPENAI_DIRECT_SWITCH) else (e.get(OPENAI_KEY_ENV) or "").strip()
+
+
+def is_openai(name: str) -> bool:
+    return model(name).lower().startswith("openai/")
+
+
+def openai_model(name: str) -> str:
+    """OpenAI's own name for a model: "openai/gpt-6-luna" or "gpt-6-luna" → "gpt-6-luna"."""
+    n = (name or "").strip()
+    return n.split("/", 1)[1] if n.lower().startswith("openai/") else n
+
+
+def provider_for(name: str, env: Any = None) -> str:
+    """Where a call on this model goes: "anthropic", "openai" or "openrouter" (the spend ledger's provider)."""
+    if is_claude(name) and anthropic_key(env):
+        return "anthropic"
+    if is_openai(name) and openai_key(env):
+        return "openai"
+    return PROVIDER
+
+
+def _path(url: str) -> Optional[str]:
+    """A request's path under the API root ("/responses"), or None for a URL that is neither provider's."""
+    for base in (OPENAI_BASE_URL, BASE_URL):
+        if url.startswith(base):
+            return url[len(base):] or "/"
+    return url if url.startswith("/") else ("/" + url if url and "://" not in url else None)
+
+
+def _openai_body(data: dict[str, Any], chat: bool, name: str) -> dict[str, Any]:
+    drop = OPENROUTER_ONLY if chat else OPENROUTER_ONLY_REST
+    body = {k: v for k, v in data.items() if k not in drop}
+    reasoning = data.get("reasoning")
+    if chat and isinstance(reasoning, dict) and "reasoning_effort" not in body:
+        # OpenRouter's field, in OpenAI's words: off is the least OpenAI offers, an effort is that effort
+        if reasoning.get("enabled") is False:
+            # "none" is what the gpt-6 family takes (live, 2026-12-10: "minimal" is refused); an older model has no
+            # such setting and is sent none
+            if _NO_REASONING.match(openai_model(model(name))):
+                body["reasoning_effort"] = "none"
+        elif isinstance(reasoning.get("effort"), str):
+            body["reasoning_effort"] = reasoning["effort"]
+    return body
+
+
+_NO_REASONING = re.compile(r"^gpt-[6-9]", re.I)      # OpenAI models that take reasoning_effort "none"
+_warned: set[str] = set()
+
+
 def _rewrite(options: Any) -> None:
     """Put the provider's id in a request's body, in place, and send a Claude Chat Completions call to Anthropic when
     its key is set. Idempotent: a retry re-runs it on the same body."""
@@ -139,6 +216,26 @@ def _rewrite(options: Any) -> None:
         headers["Authorization"] = f"Bearer {direct}"
         options.headers = headers
         return
+    own = openai_key()
+    path = _path(url)
+    if own and is_openai(data["model"]) and path is not None:
+        chat = path.endswith("/chat/completions")
+        body = _openai_body(data, chat, data["model"])
+        extra = getattr(options, "extra_json", None)
+        if isinstance(extra, dict):
+            options.extra_json = _openai_body(extra, chat, data["model"])
+        body["model"] = openai_model(model(data["model"]))
+        options.json_data = body
+        options.url = OPENAI_BASE_URL + path
+        headers = dict(getattr(options, "headers", None) or {})
+        headers["Authorization"] = f"Bearer {own}"
+        options.headers = headers
+        return
+    if direct and is_claude(data["model"]) and "claude-sdk" not in _warned:
+        _warned.add("claude-sdk")
+        log.warning("openrouter: a Claude call on %s was made on an SDK client and goes through OpenRouter; "
+                    "Anthropic's own API answers Chat Completions and computer_agent's Responses creators",
+                    (path or "?"))
     mapped = model(data["model"])
     if mapped != data["model"]:
         options.json_data = {**data, "model": mapped}

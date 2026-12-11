@@ -315,17 +315,39 @@ private struct TurnKey: View {
     }
 }
 
+/// Where a live picture comes from, and its lines: the camera here, a task's screen in App/TaskPreview.swift.
+struct PictureSource: Sendable {
+    var answer: @MainActor @Sendable (WorkClient, String) async -> String?
+    var stream: @Sendable (ChatEndpoint) -> URLRequest
+    var connecting: String
+    var none: String
+    var stopped: String
+    var unavailable: String
+
+    static let camera = PictureSource(answer: { await $0.obsbotAnswer($1) },
+                                      stream: { ControlsRequests.obsbotStream($0) },
+                                      connecting: "Connecting to the camera…", none: "No picture from the camera.",
+                                      stopped: "The camera's picture stopped.",
+                                      unavailable: "The camera's picture isn't available.")
+}
+
 /// The camera's picture from the Mac, the newest JPEG shown: over WebRTC straight from the Mac (PikaRTC, the
 /// camera's own answer) when it connects, else one multipart stream through the tunnel, whose frames come in bursts.
 /// Tries again every few seconds while the screen is up; nothing reads the camera while every screen is closed.
 @MainActor
 final class ObsbotFeed: ObservableObject {
     @Published private(set) var image: UIImage?
-    @Published private(set) var problem: String? = "Connecting to the camera…"
+    @Published private(set) var problem: String?
+    private let source: PictureSource
     private var session: URLSession?
     private var rtc: PikaRTC?
     private var running = false
     private var retry: Task<Void, Never>?
+
+    init(source: PictureSource = .camera) {
+        self.source = source
+        problem = source.connecting
+    }
 
     func start(_ client: WorkClient) {
         guard !running else { return }
@@ -352,7 +374,8 @@ final class ObsbotFeed: ObservableObject {
         rtc?.close()
         rtc = link
         Task { @MainActor in
-            let ok = await link.connect(client) { await client.obsbotAnswer($0) }
+            let answer = source.answer
+            let ok = await link.connect(client) { await answer(client, $0) }
             guard running, rtc === link else {
                 link.close()
                 return
@@ -373,7 +396,7 @@ final class ObsbotFeed: ObservableObject {
             problem = line
         case .closed:
             rtc = nil
-            problem = image == nil ? "No picture from the camera." : "The camera's picture stopped."
+            problem = image == nil ? source.none : source.stopped
             again(client)
         }
     }
@@ -400,7 +423,7 @@ final class ObsbotFeed: ObservableObject {
             problem = "Eve Link isn't paired."
             return
         }
-        let receiver = MJPEGReceiver(fallback: "The camera's picture isn't available.") { [weak self] event in
+        let receiver = MJPEGReceiver(fallback: source.unavailable) { [weak self] event in
             Task { @MainActor in self?.handle(event, client) }
         }
         let config = URLSessionConfiguration.default
@@ -410,7 +433,7 @@ final class ObsbotFeed: ObservableObject {
         let s = URLSession(configuration: config, delegate: receiver, delegateQueue: nil)
         session?.invalidateAndCancel()
         session = s
-        s.dataTask(with: ControlsRequests.obsbotStream(ep)).resume()
+        s.dataTask(with: source.stream(ep)).resume()
     }
 
     private func handle(_ event: MJPEGReceiver.Event, _ client: WorkClient) {
@@ -419,7 +442,7 @@ final class ObsbotFeed: ObservableObject {
         case .frame(let data, _):
             show(data)
         case .ended(let line):
-            problem = line ?? (image == nil ? "No picture from the camera." : "The camera's picture stopped.")
+            problem = line ?? (image == nil ? source.none : source.stopped)
             session?.finishTasksAndInvalidate()
             session = nil
             again(client)                                  // WebRTC first again: the Wi-Fi may be back

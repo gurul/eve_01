@@ -298,6 +298,31 @@ def test_the_folder_list_is_the_work_folder_and_trusted_folders_that_exist_last_
     assert work_sessions.short_path(str(home) + "-other/x", home) == str(home) + "-other/x"   # not under home
 
 
+def test_trust_on_a_parent_covers_its_folders_and_the_folders_beside_a_project_are_offered(tmp_path: Path) -> None:
+    """Owner, 2026-12-10: "why does it only show some folders". Trust accepted on ~/code covers every folder in it."""
+    home = tmp_path / "me"
+    code = home / "code"
+    for name in ("eve", "Zeta", "alpha", ".hidden", "eve/inner"):
+        (code / name).mkdir(parents=True)
+    (code / "notes.txt").write_text("a file, not a folder")
+    (home / "Music").mkdir()                                             # beside nothing Claude worked in
+    trust(tmp_path, code)
+    state = tmp_path / "claude" / ".claude.json"
+    got = json.loads(state.read_text())
+    got["projects"][str(code / "eve")] = {}                              # worked in; trusted through ~/code
+    state.write_text(json.dumps(got))
+    used(tmp_path, code / "alpha", 5_000.0)
+    work, mac = make(tmp_path, user_home=home, root=home / "work")
+    paths = [f["path"] for f in asyncio.run(work.folders())[1]["folders"]]
+    assert paths == ["~/code/alpha",                                     # used before: first
+                     "~/code", "~/code/eve", "~/work",                   # where Claude has worked, by name
+                     "~/code/Zeta"]                                      # beside them, never opened
+    assert folder_start(work, "~/code/Zeta")[0] == 200 and len(opened(mac)) == 1
+    for refused in ("~/Music", "~/code/.hidden", "~/code/eve/inner", "~/code/notes.txt"):
+        assert folder_start(work, refused)[0] == 400, refused
+    assert len(opened(mac)) == 1
+
+
 def test_the_folder_list_is_only_the_work_folder_when_claudes_state_cannot_be_read(tmp_path: Path) -> None:
     work, _ = make(tmp_path, user_home=tmp_path)
     assert asyncio.run(work.folders())[1]["folders"] == [{"path": "~/personal/work", "name": "work", "last_used": 0}]

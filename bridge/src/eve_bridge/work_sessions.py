@@ -110,7 +110,7 @@ LINE_TAIL_BYTES = 64 * 1024              # the list's last line, from this much 
 LINE_GROW_BYTES = 4 * 1024 * 1024        # and four times more, up to this, while it holds none of Claude's words
 LINES_KEPT = 200                         # last lines remembered by the transcript's size and time, so a poll rereads few
 NOTE_DISPLAY = "updates"                 # a transcript line's thinkingDisplay when its words are a note for the user
-MAX_FOLDERS = 40                         # the folders + New offers
+MAX_FOLDERS = 500                        # the folders + New offers (the phone's sheet has a search)
 DEDUPE_SECS = 600.0                      # the same client_id within this is the same session (or the same send)
 GRACE_SECS = 30.0                        # a session this new is "starting" whatever ps says
 STARTING_WAIT_SECS = 15.0                # a send to an eve session still opening waits this long for its socket
@@ -535,20 +535,48 @@ def short_path(folder: str, user_home: Optional[Path] = None) -> str:
     return "~" + folder[len(home):] if folder.startswith(home + "/") else folder
 
 
+def _trusted_in(projects: dict[str, Any], folder: str) -> bool:
+    """Whether Claude Code's trust prompt was accepted for ``folder`` or a folder above it."""
+    for f in (Path(folder), *Path(folder).parents):
+        entry = projects.get(str(f))
+        if isinstance(entry, dict) and entry.get("hasTrustDialogAccepted") is True:
+            return True
+    return False
+
+
 def known_folders(root: Path, config_dir: Optional[Path] = None,
                   user_home: Optional[Path] = None) -> list[dict[str, Any]]:
-    """The folders + New offers: the work folder, and every folder that is there and where Claude Code's trust prompt
-    was accepted (its own entry in Claude Code's state, so a session opens straight into its prompt). Last used first,
-    at most MAX_FOLDERS: ``{"path" (home as "~"), "name", "last_used" (epoch s, 0 never), "full"}``; ``full`` is for
-    this module only and never leaves it. Blocking."""
-    full: dict[str, float] = {str(root): _last_used(str(root), config_dir)}
-    for folder, entry in (_projects(config_dir) or {}).items():
-        if (isinstance(folder, str) and folder.startswith("/") and folder not in full and isinstance(entry, dict)
-                and entry.get("hasTrustDialogAccepted") is True and "\n" not in folder and Path(folder).is_dir()):
-            full[folder] = _last_used(folder, config_dir)
-    rows = [{"path": short_path(f, user_home), "name": Path(f).name or f, "last_used": int(used), "full": f}
-            for f, used in full.items()]
-    rows.sort(key=lambda r: (-r["last_used"], r["path"]))
+    """The folders + New offers, each one there now and trusted (Claude Code's trust prompt accepted for it or for a
+    folder above it, so a session opens straight into its prompt):
+
+    * the work folder;
+    * every folder Claude Code has worked in (an entry in its state file);
+    * the folders beside those: the other folders in each one's parent, when that parent is below the home folder.
+      On 2026-12-10 the list was only the folders with a trust entry of their own, 21 of the owner's 180 project
+      folders ("why does it only show some folders"): trust accepted on a parent covers every folder in it, and a
+      project Claude has not opened yet is still a place to start one.
+
+    Last used first (the newest transcript Claude Code wrote for the folder), then the folders Claude has worked in,
+    then the rest, each by name; at most MAX_FOLDERS:
+    ``{"path" (home as "~"), "name", "last_used" (epoch s, 0 never), "full"}``; ``full`` is for this module only and
+    never leaves it. Hidden folders and paths with a line break are left out. Blocking."""
+    home = str(user_home or Path.home())
+    projects = _projects(config_dir) or {}
+    worked = [f for f in projects if isinstance(f, str) and f.startswith("/") and "\n" not in f
+              and _trusted_in(projects, f) and Path(f).is_dir()]
+    found: set[str] = {str(root), *worked}
+    for parent in {str(Path(f).parent) for f in worked}:
+        if not parent.startswith(home + "/") or not _trusted_in(projects, parent):
+            continue                                     # never the home folder's own contents, or anything above it
+        with contextlib.suppress(OSError):
+            with os.scandir(parent) as entries:
+                for entry in entries:
+                    if not entry.name.startswith(".") and "\n" not in entry.name and entry.is_dir():
+                        found.add(entry.path)
+    rows = [{"path": short_path(f, user_home), "name": Path(f).name or f,
+             "last_used": int(_last_used(f, config_dir)), "full": f} for f in found]
+    first = {str(root), *worked}                         # among the never used: where Claude has worked, then the rest
+    rows.sort(key=lambda r: (-r["last_used"], r["full"] not in first, r["name"].lower(), r["path"]))
     return rows[:MAX_FOLDERS]
 
 
@@ -557,13 +585,7 @@ def folder_trusted(cwd: str, config_dir: Optional[Path] = None) -> Optional[bool
     keeps ``projects[<path>].hasTrustDialogAccepted``). An interactive session opens on that prompt in a folder that
     is not, before it reads its first prompt. None when the state file cannot be read: the caller does not block."""
     projects = _projects(config_dir)
-    if projects is None:
-        return None
-    for folder in (Path(cwd), *Path(cwd).parents):
-        entry = projects.get(str(folder))
-        if isinstance(entry, dict) and entry.get("hasTrustDialogAccepted") is True:
-            return True
-    return False
+    return None if projects is None else _trusted_in(projects, cwd)
 
 
 def last_line(path: Optional[Path], eve: Iterable[str] = ()) -> str:

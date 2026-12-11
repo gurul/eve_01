@@ -93,7 +93,7 @@ def _daemon(connected: bool = True, listen_sent=None, enabled: bool = True) -> S
         _set_sound=lambda on: None,
     )
     d._thought_pager = CaptionPager()
-    d._screen = ThoughtScreen()
+    d._thought_screen = ThoughtScreen()
     for name in ("_note_activity", "_idle_secs", "_explore_step", "_run_explore_action", "_stop_explore",
                  "_request_explore", "_dismiss_explore", "_clear_thought", "_flush_thought_pager",
                  "_show_thought", "_handle_ipc", "_handle_ble", "_on_wake",

@@ -57,7 +57,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Optional
 from urllib.parse import quote_plus, urlsplit
 
-from . import browser_lane, consent, lane_router, pricing, spend, task_router, turn_ledger
+from . import anthropic_responses, browser_lane, consent, lane_router, pricing, spend, task_router, turn_ledger
 from . import jev as jev_mod
 from .agent_contract import AgentEvent  # noqa: F401 — defined there, re-exported for importers of this module
 from .fast_lane import DECIDE_MODES, DEFAULT_DECIDE, FAST_LANE_DEFAULT, LANE_FIRST_DEFAULT
@@ -1644,8 +1644,13 @@ def make_response_creator(api_key: Optional[str] = None, client: Any = None, *,
     request is a model call with no side effect of its own, and a tool call it asks for runs only after its
     answer has arrived, which a dropped request never did."""
     slot = _slot(api_key, client, client_factory)
+    seamed = client is not None or client_factory is not None     # a test's own client answers every model
+    claude = anthropic_responses.Client()
 
     async def create(request: dict[str, Any]) -> dict[str, Any]:
+        if not seamed and anthropic_responses.wanted(request):
+            # a Claude model: Anthropic's own API on the owner's Anthropic key (the SDK retries a dropped connection)
+            return await anthropic_responses.create(request, claude.get())
         for attempt in range(TLS_RETRIES + 1):
             c = slot.lease()
             try:
@@ -1675,8 +1680,12 @@ def make_stream_creator(api_key: Optional[str] = None, client: Any = None, *,
     reply out a sentence at a time, telegram.SentenceStream). A TLS drop is retried as there, but only while
     nothing has been handed to ``on_text``: once a sentence is being read out, a retry would read it out twice."""
     slot = _slot(api_key, client, client_factory)
+    seamed = client is not None or client_factory is not None
+    claude = anthropic_responses.Client()
 
     async def create(request: dict[str, Any], on_text: Callable[[str], None]) -> dict[str, Any]:
+        if not seamed and anthropic_responses.wanted(request):
+            return await anthropic_responses.stream(request, on_text, claude.get())
         for attempt in range(TLS_RETRIES + 1):
             spoke = False
             c = slot.lease()

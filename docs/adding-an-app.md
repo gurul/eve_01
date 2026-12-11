@@ -149,6 +149,7 @@ at all, only a phone sheet: `tools=False`).
 | `voice_omit`, `voice_kwargs`, `voice_note` | tools not offered out loud; `instructions(**voice_kwargs)` out loud; a line after the voice block (the TV: no screenshot out loud) |
 | `code`, `code_taint_tool` | a code path; its line counts as outside words when that tool's call would (Spotify) |
 | `controls`, `stream`, `listing`, `native_sheet` | a phone sheet; a picture at `GET /api/link/controls/<slot>/stream`; a list instead of a bool in the legacy key (lights); Swift for its sheet |
+| `hidden` | its routes work, but the phone's Apps list has no row for it (screen live: the chat shows it) |
 | `cli`, `cli_module`, `cli_help` | CLI words, the module whose `cli(argv)` runs, its help line |
 
 ## Order is model bytes

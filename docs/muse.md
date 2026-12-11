@@ -132,11 +132,57 @@ app on your phone.
    `~/.config/eve-bridge/muse-session`, so Muse remembers the conversation. You
    see that chat in the Muse app too.
 
+## Cards in Muse's answers
+
+Owner, 2026-12-10: "make sure our gen ui is interfaceable with muse as well
+when i switch to muse".
+
+The app draws a card wherever eve's text holds a `json-render` block, and a
+Muse answer reaches the app as eve's text. Muse never writes such a block:
+it is asked your words and nothing else. Teaching it the format would put a
+few thousand characters of instructions into its side chat with every
+question, and it declines messages that read like instructions. So eve
+draws the answer, after Muse has given it (`muse_cards.py`):
+
+1. **Only an answer with a shape.** Code decides (`has_shape`): a Markdown
+   table, or three or more list items or steps, in 120 to 12,000
+   characters. Talk, a short fact and an explanation in sentences go to the
+   app exactly as Muse wrote them, with no model call.
+2. **One model call** (`gpt-6-luna`; `EVE_MUSE_CARDS_MODEL` changes it) gets
+   your question, Muse's answer and the chat's own card reference. It
+   answers with one short sentence and one card, or the word `PLAIN`.
+3. **Checks, by code.** The block must be patch lines the app reads, with a
+   root (`well_formed`, after the chat's own bracket repair). Every number
+   the reply shows must be a number in Muse's answer (`faithful`): a card
+   with a price, time or count Muse never gave is dropped.
+4. **Any doubt: Muse's own words.** `PLAIN`, a failed check, a timeout
+   (20 s), no key or a provider error all send the answer as written.
+
+This runs only for a turn typed in Eve Link. Telegram, the Action Button
+and Hold to talk get Muse's words as before, and so does an answer the Pi
+relay cut short. The card is what the transcript keeps, so History draws it
+too.
+
+**Taps.** A card's button or follow-up comes back as its label and a JSON
+tail the app adds for eve's own brain. With Muse on, Muse is sent words
+only: the label, and any values the card held as `name: value`
+(`tap_words`).
+
+Measured live on 2026-12-10 (`.unlazy/muse_cards_live.py`, made-up
+Muse-style answers): 5 of 5 shaped answers became cards the app's own
+validator accepts, in 1.5 to 2.2 s each; 3 of 3 talk answers came back
+unchanged. In an earlier run one schedule answer failed the form check and
+went out as Muse's own words, which is the designed outcome.
+
+`EVE_MUSE_CARDS=0` turns the drawing off.
+
 ## Settings and files
 
 | Setting or file | Where | Meaning |
 |---|---|---|
 | `EVE_MUSE_PI` | Mac, `~/.config/eve-bridge/env` | `user@host` of the Pi. Unset: Muse is off and the switch is hidden. |
+| `EVE_MUSE_CARDS` | Mac, `~/.config/eve-bridge/env` | `0` sends every Muse answer as written. On by default. |
+| `EVE_MUSE_CARDS_MODEL` | Mac, `~/.config/eve-bridge/env` | The model that draws a Muse answer as a card (`gpt-6-luna`). |
 | `~/.config/eve-bridge/muse-session` | Mac | The id of eve's Muse side chat. Delete it to start a fresh chat. |
 | `/var/lib/musegadget/` | Pi | Meta's SDK state: the SDK token, the device identity and the pairing (root only). |
 | `/opt/eve-muse/` | Pi | eve's relay and `ask.py`. |
@@ -148,7 +194,9 @@ app on your phone.
 ## Data
 
 What you send while Muse is on, and Muse's answers, go to Meta's Muse service
-through the Pi. eve keeps them in its transcript as relay lines; they are not
+through the Pi. A Muse answer with a list or table in it, and the question
+it answers, also go to eve's card model (`gpt-6-luna`: OpenAI on your OpenAI key, or
+OpenRouter without one), unless `EVE_MUSE_CARDS=0`. eve keeps them in its transcript as relay lines; they are not
 in eve's own model history. eve logs only lengths and outcomes, never your words.
 
 ## Checks
