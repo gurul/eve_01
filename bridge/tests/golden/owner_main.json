@@ -1,6 +1,6 @@
 {
  "about": "Recorded by bridge/tools/owner_golden.py --write from main's code at `base`, with EVE_PROFILE unset. Recorded again only for a deliberate change to full eve on main; never to make a lite change pass.",
- "base": "ba52677",
+ "base": "04082db",
  "snapshot": {
   "app_block": {
    "chars": 21168,
@@ -439,168 +439,168 @@
   "requests": {
    "app_only": {
     "app_turn": {
-     "body_sha256": "47a620cf01c5f98c82710381c58f95f19999cf7efdc70b2c2762eb23bc77700b",
+     "body_sha256": "eed8229fc551be27bcaf2ddc4e53f33e9a7abc6e02c55ec36a3d4a741cf98baf",
      "graded_sha256": {
-      "instant": "a6e1dd64e47ec8fb5e3df1d395d4325887a538c63c237034c4c3abff2c129726",
-      "think": "77ec26fa4240c551e20b4ee181ae08621221f441ca912ee2e043bb2a67fe5361"
+      "instant": "bc03aba69c380410e83a9e000e4026a906107e58a8498e06f1d3144cd162791e",
+      "think": "6afa085b1299bffd4b6aadf584c2a2cd7bce4ced21a2133ca9fcbfb6834d7731"
      },
      "instructions": {
-      "chars": 37292,
-      "sha256": "b7dc47570b6f7e25cefc4ddd1e955736431cb0d6d3dbfc298b2af98a308aa3a2"
+      "chars": 37270,
+      "sha256": "3fc14cb78de9c811fe477009ef7d421e061676888439ad35043896f4d9e1c437"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search"]
     },
     "app_turn_composio_tools": {
-     "body_sha256": "ff8db50d0a25a738cd3582c20489af904e95b9fb2e6549c8fb6051b9e586369f",
+     "body_sha256": "0d6707ca1971dad8768e88da61a1112d7882be0f9cc5175b353cad07d7f09f92",
      "graded_sha256": {
-      "instant": "681e91c0ac9046d5345d72a77dc3b0474d4aab75df385ec8a5394dec404ba1f6",
-      "think": "db073161dceb07ce414396f7c40f276e95442c5e24320037481d907436b2df57"
+      "instant": "86eedddb016c0249eeffba3076af2f574a19835163cafbd40a495a94d1e0e0c0",
+      "think": "ede5e0e11b8a0566785b15e5a96c9f5c933a584ede6a964295690cf4dc2ff67c"
      },
      "instructions": {
-      "chars": 38379,
-      "sha256": "f9603fa414f153cde2b25167727cbc3ddf4c0827d0b12035ece97ec02a50a93b"
+      "chars": 38357,
+      "sha256": "f85ad78d2b8ae133fe3dfb8b32d72e6dacc8aa0b5b77da9d79506b1bfc709895"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search", "COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MULTI_EXECUTE_TOOL", "COMPOSIO_MANAGE_CONNECTIONS", "COMPOSIO_WAIT_FOR_CONNECTIONS", "COMPOSIO_REMOTE_WORKBENCH", "COMPOSIO_REMOTE_BASH_TOOL"]
     },
     "telegram_turn": {
-     "body_sha256": "6d6b90e52d215f37e3e72b2a05e6db1563293a1a0d719f6901ac7d9088e89326",
+     "body_sha256": "62fb4484818a81d89a4c479a3e2e8decc8a88b3506090cbbbf8f5026248c7c8c",
      "instructions": {
-      "chars": 16057,
-      "sha256": "43565ca757ead4c7f452e69ddd1e7a2fd0ba57ef8605eacf81bc6c53eb8c7c9a"
+      "chars": 16035,
+      "sha256": "442f05ab14f2052fa687adf73fe2c41a9908b7f241fe8a1129418b496f9c76dc"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search"]
     },
     "telegram_turn_composio_tools": {
-     "body_sha256": "36b64da9327cfad3c877354b6c668511abd266a9d44a1d94dcd518723b64f75d",
+     "body_sha256": "4752d2b91f9294e676385a286dcb8367910fe7d4e0e9cf81bf04d18a0c021ecb",
      "instructions": {
-      "chars": 17144,
-      "sha256": "226e73848454930b0a602de528df00c75ec3bd8a769c756a9093fb2d100b9f3e"
+      "chars": 17122,
+      "sha256": "ba2e90b1e8475f449a9b55e20eb500ad1da96f8458eff8911b6c1cbad0b09c0f"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search", "COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MULTI_EXECUTE_TOOL", "COMPOSIO_MANAGE_CONNECTIONS", "COMPOSIO_WAIT_FOR_CONNECTIONS", "COMPOSIO_REMOTE_WORKBENCH", "COMPOSIO_REMOTE_BASH_TOOL"]
     }
    },
    "app_only_composio": {
     "app_turn": {
-     "body_sha256": "300ef5bf9c88cc4a6ea335f1ae0ffaebcad08e657d257e1433eef14426050609",
+     "body_sha256": "8a3cf59ae71d8441f841f7c0136e6620034f21c7b5fdd346d432ab5449df8467",
      "graded_sha256": {
-      "instant": "64f8a300f00f99ae7c0a283d39e2ced14192fb2824464b662acd94c976764d06",
-      "think": "018e4c65da9fc5f979f522e5b814071e57b545892e0b90ecb9b3588e69a1ee1a"
+      "instant": "f671c4bcf457b6b9918c89f797ba1581ba87b375ef4297fb6d693adbf5cfb285",
+      "think": "375875c6fe0dd83dbd8355852ed6adab76da91268a8a3f0ef7b9ad62a5736f54"
      },
      "instructions": {
-      "chars": 37335,
-      "sha256": "eed7fd09647f994da92f88989eca63d45b5f266b4f5f58e76918559eb950027a"
+      "chars": 37313,
+      "sha256": "8e6b2d144e6b620d18cf4049a590ed3532d49df23a34e9f3691bdfec88ef2057"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search"]
     },
     "app_turn_composio_tools": {
-     "body_sha256": "7ecf02bca3eeba19e3c5eec16ff08a19b436c7a41b672323ac87e2e55781d415",
+     "body_sha256": "08eff60b3599bf511072ba43c773a2f194a7ff11ec585e77c6e407ed426b8812",
      "graded_sha256": {
-      "instant": "4d8fb19bf614b577ebc60737e3f9c748087cc558f938400b0580c9f2a3589222",
-      "think": "9a4a1cef3717ea5c443a026e7624b0a63e246d43a2ed027cf6c6e19aebf9fffa"
+      "instant": "6c398ae274e86f36087c579a8b48b709bebe5153f583f589f04e7dcce18b2bb0",
+      "think": "c154f084645aaaa89415e913367f93d2209e30f3eb4d8558fa16d1ff528bafd9"
      },
      "instructions": {
-      "chars": 38422,
-      "sha256": "7ac5e45d0e269b75e0e5221e5cf6c6b419bef70a3f23d48bf0b2e021ee9957fc"
+      "chars": 38400,
+      "sha256": "1d560b122aa96f4be0ff3f8e6e4887af6ee64b7f5b3a7b7b5b61b450d38699b3"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search", "COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MULTI_EXECUTE_TOOL", "COMPOSIO_MANAGE_CONNECTIONS", "COMPOSIO_WAIT_FOR_CONNECTIONS", "COMPOSIO_REMOTE_WORKBENCH", "COMPOSIO_REMOTE_BASH_TOOL"]
     },
     "telegram_turn": {
-     "body_sha256": "9c852284ad5a79c8b22ca0847050a9a3bc06ee721d24bfc7d7d55bcfa1a2404a",
+     "body_sha256": "f07e795ebf08ee4c9407007db8288eea476ad4607beb1d4f11023b715d7c27e9",
      "instructions": {
-      "chars": 16100,
-      "sha256": "6ae365dfe9a7b623ffd6a47482c34889f068481ae7eecad432eb4fcf0c24401f"
+      "chars": 16078,
+      "sha256": "752d44f8fbabb9ea38482380e1968ebc323156b9a3d0af0aa447947b37235ded"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search"]
     },
     "telegram_turn_composio_tools": {
-     "body_sha256": "07e4a2d04b7ccf221e7ddba2b85269829a3a6d9ae3124d3345113bbf39bf5b6c",
+     "body_sha256": "03851bd51268d6ea6a02eac1b5ba7fef9f8e62ea0fbfd400f6dd1409dbde0003",
      "instructions": {
-      "chars": 17187,
-      "sha256": "83c64e514050e3b10f5c7a1a72e28aa06ab3f753be1cb5844f505ba5261cdad4"
+      "chars": 17165,
+      "sha256": "636ffad94fdf0fbbdd9fb5d1f336bef5e9863a317c19ba679a61ec82d84e1d4f"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search", "COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MULTI_EXECUTE_TOOL", "COMPOSIO_MANAGE_CONNECTIONS", "COMPOSIO_WAIT_FOR_CONNECTIONS", "COMPOSIO_REMOTE_WORKBENCH", "COMPOSIO_REMOTE_BASH_TOOL"]
     }
    },
    "telegram_on": {
     "app_turn": {
-     "body_sha256": "47a620cf01c5f98c82710381c58f95f19999cf7efdc70b2c2762eb23bc77700b",
+     "body_sha256": "eed8229fc551be27bcaf2ddc4e53f33e9a7abc6e02c55ec36a3d4a741cf98baf",
      "graded_sha256": {
-      "instant": "a6e1dd64e47ec8fb5e3df1d395d4325887a538c63c237034c4c3abff2c129726",
-      "think": "77ec26fa4240c551e20b4ee181ae08621221f441ca912ee2e043bb2a67fe5361"
+      "instant": "bc03aba69c380410e83a9e000e4026a906107e58a8498e06f1d3144cd162791e",
+      "think": "6afa085b1299bffd4b6aadf584c2a2cd7bce4ced21a2133ca9fcbfb6834d7731"
      },
      "instructions": {
-      "chars": 37292,
-      "sha256": "b7dc47570b6f7e25cefc4ddd1e955736431cb0d6d3dbfc298b2af98a308aa3a2"
+      "chars": 37270,
+      "sha256": "3fc14cb78de9c811fe477009ef7d421e061676888439ad35043896f4d9e1c437"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search"]
     },
     "app_turn_composio_tools": {
-     "body_sha256": "ff8db50d0a25a738cd3582c20489af904e95b9fb2e6549c8fb6051b9e586369f",
+     "body_sha256": "0d6707ca1971dad8768e88da61a1112d7882be0f9cc5175b353cad07d7f09f92",
      "graded_sha256": {
-      "instant": "681e91c0ac9046d5345d72a77dc3b0474d4aab75df385ec8a5394dec404ba1f6",
-      "think": "db073161dceb07ce414396f7c40f276e95442c5e24320037481d907436b2df57"
+      "instant": "86eedddb016c0249eeffba3076af2f574a19835163cafbd40a495a94d1e0e0c0",
+      "think": "ede5e0e11b8a0566785b15e5a96c9f5c933a584ede6a964295690cf4dc2ff67c"
      },
      "instructions": {
-      "chars": 38379,
-      "sha256": "f9603fa414f153cde2b25167727cbc3ddf4c0827d0b12035ece97ec02a50a93b"
+      "chars": 38357,
+      "sha256": "f85ad78d2b8ae133fe3dfb8b32d72e6dacc8aa0b5b77da9d79506b1bfc709895"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search", "COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MULTI_EXECUTE_TOOL", "COMPOSIO_MANAGE_CONNECTIONS", "COMPOSIO_WAIT_FOR_CONNECTIONS", "COMPOSIO_REMOTE_WORKBENCH", "COMPOSIO_REMOTE_BASH_TOOL"]
     },
     "telegram_turn": {
-     "body_sha256": "6d6b90e52d215f37e3e72b2a05e6db1563293a1a0d719f6901ac7d9088e89326",
+     "body_sha256": "62fb4484818a81d89a4c479a3e2e8decc8a88b3506090cbbbf8f5026248c7c8c",
      "instructions": {
-      "chars": 16057,
-      "sha256": "43565ca757ead4c7f452e69ddd1e7a2fd0ba57ef8605eacf81bc6c53eb8c7c9a"
+      "chars": 16035,
+      "sha256": "442f05ab14f2052fa687adf73fe2c41a9908b7f241fe8a1129418b496f9c76dc"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search"]
     },
     "telegram_turn_composio_tools": {
-     "body_sha256": "36b64da9327cfad3c877354b6c668511abd266a9d44a1d94dcd518723b64f75d",
+     "body_sha256": "4752d2b91f9294e676385a286dcb8367910fe7d4e0e9cf81bf04d18a0c021ecb",
      "instructions": {
-      "chars": 17144,
-      "sha256": "226e73848454930b0a602de528df00c75ec3bd8a769c756a9093fb2d100b9f3e"
+      "chars": 17122,
+      "sha256": "ba2e90b1e8475f449a9b55e20eb500ad1da96f8458eff8911b6c1cbad0b09c0f"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search", "COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MULTI_EXECUTE_TOOL", "COMPOSIO_MANAGE_CONNECTIONS", "COMPOSIO_WAIT_FOR_CONNECTIONS", "COMPOSIO_REMOTE_WORKBENCH", "COMPOSIO_REMOTE_BASH_TOOL"]
     }
    },
    "telegram_on_composio": {
     "app_turn": {
-     "body_sha256": "300ef5bf9c88cc4a6ea335f1ae0ffaebcad08e657d257e1433eef14426050609",
+     "body_sha256": "8a3cf59ae71d8441f841f7c0136e6620034f21c7b5fdd346d432ab5449df8467",
      "graded_sha256": {
-      "instant": "64f8a300f00f99ae7c0a283d39e2ced14192fb2824464b662acd94c976764d06",
-      "think": "018e4c65da9fc5f979f522e5b814071e57b545892e0b90ecb9b3588e69a1ee1a"
+      "instant": "f671c4bcf457b6b9918c89f797ba1581ba87b375ef4297fb6d693adbf5cfb285",
+      "think": "375875c6fe0dd83dbd8355852ed6adab76da91268a8a3f0ef7b9ad62a5736f54"
      },
      "instructions": {
-      "chars": 37335,
-      "sha256": "eed7fd09647f994da92f88989eca63d45b5f266b4f5f58e76918559eb950027a"
+      "chars": 37313,
+      "sha256": "8e6b2d144e6b620d18cf4049a590ed3532d49df23a34e9f3691bdfec88ef2057"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search"]
     },
     "app_turn_composio_tools": {
-     "body_sha256": "7ecf02bca3eeba19e3c5eec16ff08a19b436c7a41b672323ac87e2e55781d415",
+     "body_sha256": "08eff60b3599bf511072ba43c773a2f194a7ff11ec585e77c6e407ed426b8812",
      "graded_sha256": {
-      "instant": "4d8fb19bf614b577ebc60737e3f9c748087cc558f938400b0580c9f2a3589222",
-      "think": "9a4a1cef3717ea5c443a026e7624b0a63e246d43a2ed027cf6c6e19aebf9fffa"
+      "instant": "6c398ae274e86f36087c579a8b48b709bebe5153f583f589f04e7dcce18b2bb0",
+      "think": "c154f084645aaaa89415e913367f93d2209e30f3eb4d8558fa16d1ff528bafd9"
      },
      "instructions": {
-      "chars": 38422,
-      "sha256": "7ac5e45d0e269b75e0e5221e5cf6c6b419bef70a3f23d48bf0b2e021ee9957fc"
+      "chars": 38400,
+      "sha256": "1d560b122aa96f4be0ff3f8e6e4887af6ee64b7f5b3a7b7b5b61b450d38699b3"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search", "COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MULTI_EXECUTE_TOOL", "COMPOSIO_MANAGE_CONNECTIONS", "COMPOSIO_WAIT_FOR_CONNECTIONS", "COMPOSIO_REMOTE_WORKBENCH", "COMPOSIO_REMOTE_BASH_TOOL"]
     },
     "telegram_turn": {
-     "body_sha256": "9c852284ad5a79c8b22ca0847050a9a3bc06ee721d24bfc7d7d55bcfa1a2404a",
+     "body_sha256": "f07e795ebf08ee4c9407007db8288eea476ad4607beb1d4f11023b715d7c27e9",
      "instructions": {
-      "chars": 16100,
-      "sha256": "6ae365dfe9a7b623ffd6a47482c34889f068481ae7eecad432eb4fcf0c24401f"
+      "chars": 16078,
+      "sha256": "752d44f8fbabb9ea38482380e1968ebc323156b9a3d0af0aa447947b37235ded"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search"]
     },
     "telegram_turn_composio_tools": {
-     "body_sha256": "07e4a2d04b7ccf221e7ddba2b85269829a3a6d9ae3124d3345113bbf39bf5b6c",
+     "body_sha256": "03851bd51268d6ea6a02eac1b5ba7fef9f8e62ea0fbfd400f6dd1409dbde0003",
      "instructions": {
-      "chars": 17187,
-      "sha256": "83c64e514050e3b10f5c7a1a72e28aa06ab3f753be1cb5844f505ba5261cdad4"
+      "chars": 17165,
+      "sha256": "636ffad94fdf0fbbdd9fb5d1f336bef5e9863a317c19ba679a61ec82d84e1d4f"
      },
      "tools": ["start_task", "steer_task", "stop_task", "take_photo", "screenshot", "send_file", "list_files", "take_notes", "remember", "start_coding_session", "think_hard", "memory_search", "memory_read", "forget_preview", "forget_apply", "recent_messages", "web_search", "capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note", "list_todos", "second_brain_workflow", "spend_report", "daily_rundown", "claude_relay", "codex_relay", "set_stealth", "open_apps", "pair_eve_link", "read_file", "watch_add", "watch_list", "watch_remove", "watch_pause", "watch_resume", "watch_set_end", "science_search", "COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MULTI_EXECUTE_TOOL", "COMPOSIO_MANAGE_CONNECTIONS", "COMPOSIO_WAIT_FOR_CONNECTIONS", "COMPOSIO_REMOTE_WORKBENCH", "COMPOSIO_REMOTE_BASH_TOOL"]
     }
@@ -608,27 +608,27 @@
   },
   "self_context": {
    "app_only": {
-    "lines": ["Telegram brain (texts, calls, desk push-to-talk): claude-sonnet-5-5, low effort.", "think_hard: gpt-6-astra, high effort.", "Mini App builder: claude-opus-5-5.", "Web search: Jev picks per query among Perplexity through OpenRouter, TinyFish and Firecrawl.", "Tasks on the Mac: Codex; web reads try the routed search first.", "Watcher ladder: plain read, TinyFish, Perplexity search.", "Lights: Govee, WiZ and HappyLighting.", "Memory: day transcripts, records and profile, mem0 index (OpenAI) and second brain vault.", "Doors on: Telegram, the Mini App and the Meet notetaker.", "File sharing: iMessage, on the owner's Allow.", "Chief of staff: on."],
-    "sha256": "579af14d3317b854af39147dfc9979516e461a75683f625bb889ddbc6202d39d"
+    "lines": ["Telegram brain (texts, calls, desk push-to-talk): claude-sonnet-5-5, low effort.", "think_hard: gpt-6-astra, high effort.", "Mini App builder: claude-opus-5-5.", "Web search: Jev picks per query among Perplexity through OpenRouter, TinyFish and Firecrawl.", "Tasks on the Mac: Codex; web reads try the routed search first.", "Watcher ladder: plain read, TinyFish, Perplexity search.", "Lights: Govee, WiZ and HappyLighting.", "Memory: day transcripts, records and profile, mem0 index (OpenAI) and second brain vault.", "Doors on: Telegram, the Mini App and the Meet notetaker.", "File sharing: iMessage, on the owner's Allow."],
+    "sha256": "8f5a83a3ebd4ecbea319601afaf8a830bfd1eb3def05079788cd5aba7d780fcc"
    },
    "app_only_composio": {
-    "lines": ["Telegram brain (texts, calls, desk push-to-talk): claude-sonnet-5-5, low effort.", "think_hard: gpt-6-astra, high effort.", "Mini App builder: claude-opus-5-5.", "Web search: Jev picks per query among Perplexity through OpenRouter, TinyFish and Firecrawl.", "Tasks on the Mac: Codex; web reads try the routed search first.", "Watcher ladder: plain read, TinyFish, Perplexity search.", "Lights: Govee, WiZ and HappyLighting.", "Memory: day transcripts, records and profile, mem0 index (OpenAI) and second brain vault.", "Doors on: Telegram, the Mini App and the Meet notetaker.", "Composio apps: Slack, Notion and Linear.", "File sharing: iMessage, on the owner's Allow.", "Chief of staff: on."],
-    "sha256": "d44f841e2fd631ad4e53ecc43f7551a015a321fb8141bc482fbf30f2354acc11"
+    "lines": ["Telegram brain (texts, calls, desk push-to-talk): claude-sonnet-5-5, low effort.", "think_hard: gpt-6-astra, high effort.", "Mini App builder: claude-opus-5-5.", "Web search: Jev picks per query among Perplexity through OpenRouter, TinyFish and Firecrawl.", "Tasks on the Mac: Codex; web reads try the routed search first.", "Watcher ladder: plain read, TinyFish, Perplexity search.", "Lights: Govee, WiZ and HappyLighting.", "Memory: day transcripts, records and profile, mem0 index (OpenAI) and second brain vault.", "Doors on: Telegram, the Mini App and the Meet notetaker.", "Composio apps: Slack, Notion and Linear.", "File sharing: iMessage, on the owner's Allow."],
+    "sha256": "a07ba644c613ecf9f46f6350a3b00b6a5e656b30411caa9d8371671b268914cf"
    },
    "telegram_on": {
-    "lines": ["Telegram brain (texts, calls, desk push-to-talk): claude-sonnet-5-5, low effort.", "think_hard: gpt-6-astra, high effort.", "Mini App builder: claude-opus-5-5.", "Web search: Jev picks per query among Perplexity through OpenRouter, TinyFish and Firecrawl.", "Tasks on the Mac: Codex; web reads try the routed search first.", "Watcher ladder: plain read, TinyFish, Perplexity search.", "Lights: Govee, WiZ and HappyLighting.", "Memory: day transcripts, records and profile, mem0 index (OpenAI) and second brain vault.", "Doors on: Telegram, the Mini App and the Meet notetaker.", "File sharing: iMessage, on the owner's Allow.", "Chief of staff: on."],
-    "sha256": "579af14d3317b854af39147dfc9979516e461a75683f625bb889ddbc6202d39d"
+    "lines": ["Telegram brain (texts, calls, desk push-to-talk): claude-sonnet-5-5, low effort.", "think_hard: gpt-6-astra, high effort.", "Mini App builder: claude-opus-5-5.", "Web search: Jev picks per query among Perplexity through OpenRouter, TinyFish and Firecrawl.", "Tasks on the Mac: Codex; web reads try the routed search first.", "Watcher ladder: plain read, TinyFish, Perplexity search.", "Lights: Govee, WiZ and HappyLighting.", "Memory: day transcripts, records and profile, mem0 index (OpenAI) and second brain vault.", "Doors on: Telegram, the Mini App and the Meet notetaker.", "File sharing: iMessage, on the owner's Allow."],
+    "sha256": "8f5a83a3ebd4ecbea319601afaf8a830bfd1eb3def05079788cd5aba7d780fcc"
    },
    "telegram_on_composio": {
-    "lines": ["Telegram brain (texts, calls, desk push-to-talk): claude-sonnet-5-5, low effort.", "think_hard: gpt-6-astra, high effort.", "Mini App builder: claude-opus-5-5.", "Web search: Jev picks per query among Perplexity through OpenRouter, TinyFish and Firecrawl.", "Tasks on the Mac: Codex; web reads try the routed search first.", "Watcher ladder: plain read, TinyFish, Perplexity search.", "Lights: Govee, WiZ and HappyLighting.", "Memory: day transcripts, records and profile, mem0 index (OpenAI) and second brain vault.", "Doors on: Telegram, the Mini App and the Meet notetaker.", "Composio apps: Slack, Notion and Linear.", "File sharing: iMessage, on the owner's Allow.", "Chief of staff: on."],
-    "sha256": "d44f841e2fd631ad4e53ecc43f7551a015a321fb8141bc482fbf30f2354acc11"
+    "lines": ["Telegram brain (texts, calls, desk push-to-talk): claude-sonnet-5-5, low effort.", "think_hard: gpt-6-astra, high effort.", "Mini App builder: claude-opus-5-5.", "Web search: Jev picks per query among Perplexity through OpenRouter, TinyFish and Firecrawl.", "Tasks on the Mac: Codex; web reads try the routed search first.", "Watcher ladder: plain read, TinyFish, Perplexity search.", "Lights: Govee, WiZ and HappyLighting.", "Memory: day transcripts, records and profile, mem0 index (OpenAI) and second brain vault.", "Doors on: Telegram, the Mini App and the Meet notetaker.", "Composio apps: Slack, Notion and Linear.", "File sharing: iMessage, on the owner's Allow."],
+    "sha256": "a07ba644c613ecf9f46f6350a3b00b6a5e656b30411caa9d8371671b268914cf"
    }
   },
   "telegram": {
    "app_only": {
     "about": {
-     "chars": 900,
-     "sha256": "83abbf78d72b529de09973b8e5dbedd8ff92d702a7bf11b8514f4df5a739f823"
+     "chars": 878,
+     "sha256": "bc57217d5e9d5d015cd653082b11ad1a389e5d39174c6179d0715514338ca1e5"
     },
     "app_only": true,
     "app_think_effort": "medium",
@@ -655,8 +655,8 @@
    },
    "app_only_composio": {
     "about": {
-     "chars": 943,
-     "sha256": "2d6cb842756b559edbdda06d32dee5b895ef3123a95ae8afafb080c00e627182"
+     "chars": 921,
+     "sha256": "c7e6ede6f0ff3b2deacd72c87e0dd767768952dcf23ecded9afe766b8f7eb788"
     },
     "app_only": true,
     "app_think_effort": "medium",
@@ -683,8 +683,8 @@
    },
    "telegram_on": {
     "about": {
-     "chars": 900,
-     "sha256": "83abbf78d72b529de09973b8e5dbedd8ff92d702a7bf11b8514f4df5a739f823"
+     "chars": 878,
+     "sha256": "bc57217d5e9d5d015cd653082b11ad1a389e5d39174c6179d0715514338ca1e5"
     },
     "app_only": false,
     "app_think_effort": "medium",
@@ -711,8 +711,8 @@
    },
    "telegram_on_composio": {
     "about": {
-     "chars": 943,
-     "sha256": "2d6cb842756b559edbdda06d32dee5b895ef3123a95ae8afafb080c00e627182"
+     "chars": 921,
+     "sha256": "c7e6ede6f0ff3b2deacd72c87e0dd767768952dcf23ecded9afe766b8f7eb788"
     },
     "app_only": false,
     "app_think_effort": "medium",
@@ -825,9 +825,9 @@
     "taints": false
    },
    "close_card": {
-    "acting": true,
+    "acting": false,
     "source": "a tool result",
-    "taints": false
+    "taints": true
    },
    "codex_relay": {
     "acting": true,
@@ -886,7 +886,7 @@
    },
    "jobs_list": {
     "acting": false,
-    "source": "the job cards",
+    "source": "a tool result",
     "taints": true
    },
    "lights_control": {
@@ -1025,9 +1025,9 @@
     "taints": false
    },
    "take_on": {
-    "acting": true,
+    "acting": false,
     "source": "a tool result",
-    "taints": false
+    "taints": true
    },
    "take_photo": {
     "acting": true,
