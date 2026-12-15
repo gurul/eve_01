@@ -247,7 +247,7 @@ def test_daemon_passes_opt_in_without_network_or_partner_setup(monkeypatch: pyte
     for method in ("_make_apps", "_make_direct", "_make_canvas", "_make_share"):
         monkeypatch.setattr(AppsHost, method, lambda *a, **k: None)
     monkeypatch.setattr(AppsHost, "_app_hubs", lambda *a, **k: {})
-    for method in ("_make_meeter", "_make_chief"):
+    for method in ("_make_meeter",):
         monkeypatch.setattr(DoorsHost, method, lambda *a, **k: None)
     from eve_bridge.services import watch
     monkeypatch.setattr(watch, "make_watcher", lambda: None)

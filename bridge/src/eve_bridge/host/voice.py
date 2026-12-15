@@ -156,12 +156,6 @@ class VoiceHost:
             self._voice_session = None
             if getattr(self, "_think_aloud_state", "off") != "off":
                 VoiceHost._on_think_aloud(self, False, None)
-            chief = getattr(getattr(self, "_telegram", None), "chief", None)
-            if chief is not None:
-                try:
-                    chief.breakpoint("wake_end")         # a held reminder or a queued Mac step may go now
-                except Exception as e:  # noqa: BLE001 — the chief never costs the conversation its close
-                    log.warning("chief: the wake breakpoint failed (%s)", type(e).__name__)
             self._on_agent_state("idle")
             wish = getattr(self, "_think_aloud_wish", None)
             if wish is not None and not self._shutdown.is_set():

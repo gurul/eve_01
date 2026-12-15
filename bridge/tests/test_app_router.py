@@ -1086,7 +1086,7 @@ def test_a_rundown_turn_is_never_routed(clock: None) -> None:
 def test_eve_lite_never_calls_it(clock: None, monkeypatch: pytest.MonkeyPatch) -> None:
     lite_env = {"EVE_PROFILE": "lite", "EVE_TELEGRAM": "app", "EVE_TOOLSET_ROUTER": "off", "EVE_GRADE_ROUTER": "off",
                 "EVE_SEARCH_ROUTER": "off", "EVE_MENU_TOOLS": "off", "EVE_APPS": "0", "EVE_COMPOSIO": "0",
-                "EVE_CHIEF": "off", "EVE_ROBOT": "0", "EVE_COMPUTER_CONTROL": "0"}
+                "EVE_ROBOT": "0", "EVE_COMPUTER_CONTROL": "0"}
     for key, value in lite_env.items():
         monkeypatch.setenv(key, value)
     # even switched on by hand, with a Jev key: lite's inlet builds none

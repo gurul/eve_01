@@ -108,10 +108,10 @@ LITE_FORCED: dict[str, str] = {
     # devices: the owner's apps (app_registry; any app added later is forced off below) and the phone's faces
     "EVE_LIGHTS": "0", "EVE_SPOTIFY": "0", "EVE_FIRETV": "0", "EVE_PIKA": "0", "EVE_OBSBOT": "0",
     "EVE_PHONE_EXPRESSIONS": "0",
-    # other: Meet, America, OpenTable, AgentCard, Canvas, the chief of staff, Updates, phone location and the
+    # other: Meet, America, OpenTable, AgentCard, Canvas, Updates, phone location and the
     # command-risk gate on Claude Code's hooks
     "EVE_MEET": "0", "EVE_AMERICA": "0", "EVE_OPENTABLE": "0", "EVE_AGENTCARD": "0", "EVE_CANVAS": "0",
-    "EVE_CHIEF": "off", "EVE_UPDATES": "0", "EVE_PHONE_LOCATION": "0", "EVE_COMMAND_RISK": "off",
+    "EVE_UPDATES": "0", "EVE_PHONE_LOCATION": "0", "EVE_COMMAND_RISK": "off",
     # The New York Times (nyt.py): its key is secret-shaped and removed anyway; off, its keyless headlines go too
     "EVE_NYT": "0",
 }
@@ -307,8 +307,6 @@ LITE_CLASSIFIED: dict[str, str] = {
     **_why("inert while EVE_AGENTCARD is forced off: AgentCard", "EVE_AGENTCARD_ADDRESS_FILE",
            "EVE_AGENTCARD_TIMEOUT_SECS"),
     **_why("inert while EVE_AMERICA is forced off: America", "EVE_AMERICA_JEV", "EVE_AMERICA_TRANSPORT"),
-    **_why("inert while EVE_CHIEF is forced off: the chief of staff", "EVE_CHIEF_ASSESS_EFFORT",
-           "EVE_CHIEF_ASSESS_MODEL", "EVE_CHIEF_DIR", "EVE_CHIEF_PUSH", "EVE_CHIEF_REPLAN"),
     **_why("inert while EVE_MEET is forced off: the Meet notetaker", "EVE_MEET_GUEST_NAME", "EVE_MEET_LOBBY_MINUTES",
            "EVE_MEET_MAX_HOURS", "EVE_MEET_PROFILE", "EVE_MEET_QUIET", "EVE_MEET_SUMMARY_MODEL"),
     **_why("inert while EVE_UPDATES is forced off: the Updates pane", "EVE_UPDATES_EVERY_MIN", "EVE_UPDATES_MODEL",

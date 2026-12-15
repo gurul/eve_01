@@ -29,7 +29,7 @@ block rides the instructions, and Jev grades it as production does). ``--door ca
 turn is marked as a call's (what TelegramInlet.hear sets for a push-to-talk turn), so the call's note rides the
 turn's developer message, the app's block does not, and nothing is graded. A case may carry ``"door": "call" | "app"``
 (or ``"telegram"``: a typed Telegram turn) to choose for itself; ``--door`` is the default for the cases that do not. First every path TelegramInlet._handle answers
-before any model call is checked, in its order ("/spend", "claude on", a /rundown phrasing, the chief's words, then
+before any model call is checked, in its order ("/spend", "claude on", a /rundown phrasing, then
 the Fire TV, lights, Spotify and quick-answer matchers): such a message never reaches the brain, so it is scored by
 the code path (``code_route``) as the tool it runs. Everything else goes through TelegramInlet._think itself, with
 ``_turn_said`` set as _answer_turn sets it, so the request is the one a typed message makes: the same instructions,
@@ -40,8 +40,8 @@ toolsets), so the call it leads to is the one scored: the app the owner meant, n
 
 **The production configuration** (the owner's Mac, read 2026-10-08; names and values of switches only, never a key):
 EVE_TELEGRAM_MODEL=gpt-6-luna, EVE_JEV_ROUTE=openrouter (Jev over OpenRouter's decisions endpoint),
-EVE_TOOLSET_ROUTER unset (auto: Jev on, toolset_router.SHIPPED), EVE_OPENTABLE=1, the chief and the grade
-router at their defaults (auto: on). The harness sets each of those that the shell has not set (``PRODUCTION``), and
+EVE_TOOLSET_ROUTER unset (auto: Jev on, toolset_router.SHIPPED), EVE_OPENTABLE=1, the grade
+router at its default (auto: on). The harness sets each of those that the shell has not set (``PRODUCTION``), and
 EVE_MENU_TOOLS=on unless the shell sets it (pass --menu-tools off to score the switch off). The app router
 (app_router.py) follows EVE_APP_ROUTER as production does (auto: on only once it has SHIPPED); ``--app-router on`` or
 ``off`` forces it for one arm, and each case's line then shows what the router claimed and how many start_task calls
@@ -51,7 +51,7 @@ The run prints the configuration it used and refuses to run on keywords alone un
 **What is lent**, with real schemas where eve defines them and nothing that can act: eve's own tools, web_search,
 memory (its real tool schemas over an empty stub), the chat log (a temporary file), the second brain (its real tools
 over an empty temporary vault), the watcher (a temporary list), Meet, lights, Spotify, Fire TV, america, OpenTable,
-the chief (its real tools over an empty desk), the app maker, Share, the / menu (menu_tools.py, when this checkout
+the app maker, Share, the / menu (menu_tools.py, when this checkout
 has it), events_search (when this checkout has it and TICKETMASTER_API_KEY is set), the direct apps (Gmail, Calendar
 and Drive with google_rest's real tools; GitHub and Maps with a few canned tools, their MCP servers are remote) and
 the Composio workspace (two canned meta tools). Every model call goes through OpenRouter (openrouter.py).
@@ -119,6 +119,8 @@ TOOL_LABELS: dict[str, str] = {
     "science_search": "science_search", "place_pin": "place_pin",
     **dict.fromkeys(("nyt_search", "nyt_archive", "nyt_bestsellers", "nyt_popular", "nyt_headlines"), "nyt"),
 }
+# jobs_list, take_on and close_card were the chief of staff's, removed 2026-12-15; the names stay so the kept sets and an
+# older checkout still score.
 _PREFIXES = (("watch_", "price_watch"), ("meet_", "meet")) + app_registry.prefixes()
 _NOTES = ("capture_note", "search_notes", "read_note", "edit_note", "undo_note", "list_inbox", "file_note",
           "second_brain_workflow")
@@ -381,7 +383,7 @@ def code_route(text: str, inlet: Any = None) -> str:
     """The label TelegramInlet._handle answers by code before any model call, or "" when the words reach the
     brain: the same checks in the same order, read from this checkout's telegram.py (each only if it has it). With
     ``inlet`` (the harness's own, as _brain builds it) the inlet's own matchers run too, as _handle runs them: the
-    chief's words while the chief is lent, then the Fire TV, the lights, Spotify and the quick answers. A fresh
+    Fire TV, the lights, Spotify and the quick answers. A fresh
     chat has no open "new claude" tree and no question waiting, so those two paths never take a case here; each
     case's chat is fresh (_ask)."""
     from eve_bridge.chat import rundown
@@ -423,10 +425,6 @@ def code_route(text: str, inlet: Any = None) -> str:
                       ("STICK_NEW_WORDS", "phone_pairing")):
         if word in getattr(tg, attr, ()):
             return lab
-    if inlet is not None and getattr(inlet, "_chief_word", None) is not None and inlet._chief_word(text) is not None:
-        return "jobs_and_reminders"
-    if inlet is None and re.fullmatch(r"/jobs(?:@\w+)?", stripped, re.I):
-        return "jobs_and_reminders"
     for attr, lab in (("WATCH_WORDS", "price_watch"), ("STEALTH_ON", "stealth"), ("STEALTH_OFF", "stealth")):
         if word in getattr(tg, attr, ()):
             return lab
@@ -756,7 +754,7 @@ def _environment(scratch: Path, model: str, menu: str, app_router: str = "") -> 
         "EVE_PHONE_LOCATION_FILE": str(scratch / "phone-location.json"),
     })
     for key in ("EVE_TELEGRAM_MODEL", "EVE_JEV_ROUTE", "EVE_TOOLSET_ROUTER", "EVE_OPENTABLE",
-                "EVE_CHIEF", "EVE_GRADE_ROUTER", "EVE_MENU_TOOLS", "EVE_APP_ROUTER"):
+                "EVE_GRADE_ROUTER", "EVE_MENU_TOOLS", "EVE_APP_ROUTER"):
         notes.append(f"{key}={os.environ.get(key, '') or '(unset: default)'}")
     return notes
 
@@ -765,7 +763,6 @@ def _brain(scratch: Path, allow_keywords: bool) -> tuple[Any, list[str], Any]:
     from eve_bridge.apps import lights
     from eve_bridge.chat import chat_log, share
     from eve_bridge.chat import telegram as tg
-    from eve_bridge.chief import chief
     from eve_bridge.computer.computer_agent import make_response_creator
     from eve_bridge.link import apps_maker
     from eve_bridge.models import openrouter
@@ -802,8 +799,6 @@ def _brain(scratch: Path, allow_keywords: bool) -> tuple[Any, list[str], Any]:
         opentable_enabled=True, agent_factory=lambda *a, **k: None, brief=lambda: "")
     _phone_fix()
     inlet = tg.TelegramInlet(cfg, _NoApi(), create, **lent)
-    if chief.enabled():
-        inlet.chief = SimpleNamespace(live=chief.LIVE, for_turn=lambda: "")
     inlet._maker = apps_maker.ChatMaker(_Tunnel(), lambda coro, name: coro.close())
     # the lights' code path (_handle: "lights off", "lamp blue"), over the same two lights the brain is shown; it
     # only matches, it never reaches a light
@@ -816,13 +811,12 @@ def _brain(scratch: Path, allow_keywords: bool) -> tuple[Any, list[str], Any]:
     have = {"menu": _has("routing.menu_tools"), "events": _has("apps.events") and bool(os.environ.get("TICKETMASTER_API_KEY")),
             "taint gate": _has("core.tool_gate")}
     notes = [f"model {cfg.model}, effort {cfg.effort}",
-             f"toolset router: {toolset_router.mode()} ({'Jev' if jev else 'keywords only'}), "
-             f"chief {'on' if inlet.chief is not None else 'off'}",
+             f"toolset router: {toolset_router.mode()} ({'Jev' if jev else 'keywords only'})",
              "app router: " + ("on (Jev)" if getattr(inlet, "_app_route", None) is not None else "off"),
              "this checkout has: " + ", ".join(f"{k} {'yes' if v else 'no'}" for k, v in have.items()),
              "lent: own tools, web_search, memory, chat log, second brain, watch, meet, "
              + "".join(f"{slot}, " for slot in lent_apps) + "phone location, science search, "
-             "america, share, opentable, chief, maker, direct apps (" + ", ".join(direct.apps) + "), workspace"]
+             "america, share, opentable, maker, direct apps (" + ", ".join(direct.apps) + "), workspace"]
     writes = {n for n in direct.names if "__" in n and not direct.reads(n)}
     return inlet, notes, writes
 

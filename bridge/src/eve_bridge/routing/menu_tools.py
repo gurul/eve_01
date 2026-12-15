@@ -9,7 +9,7 @@ nothing here re-implements a command, and each keeps exactly the confirmations i
 relay's session picker, Codex's folder picker; the code words themselves still win before the brain).
 
 The commands that already had a tool are not repeated: /new_claude is start_coding_session, /screenshot is
-screenshot, /stop is stop_task, /watch is the watch tools, /meet the meet tools, /jobs the chief's, /america and
+screenshot, /stop is stop_task, /watch is the watch tools, /meet the meet tools, /america and
 /opentable their own.
 
 Which tools a turn carries (toolset_router.ALWAYS): these are small and fixed, so every turn carries them, outside

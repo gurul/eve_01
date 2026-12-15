@@ -12,10 +12,10 @@ enum TodayWidgetKind {
     static let workURL = URL(string: "evelink://work")!
 }
 
-/// One line on the widget: a job (needs you or going), a sign-in to redo, a watch, or what plays now.
+/// One line on the widget: a sign-in to redo, a watch, or what plays now.
 struct TodayRow: Codable, Equatable, Sendable {
     var id: String
-    var kind: String            // job | signin | watch | music | tv
+    var kind: String            // signin | watch | music | tv
     var title: String
     var line: String
 

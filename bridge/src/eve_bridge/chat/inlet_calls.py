@@ -166,13 +166,13 @@ class CallsMixin:
         itself can carry words from the web, and the brain reading them as its own words was a stored prompt
         injection (re-verification, 2026-09-25).
 
-        ``buttons`` (the chief's, 2026-09-29): SAY buttons under the message, whose tap types their words, so a
+        ``buttons`` (2026-09-29): SAY buttons under the message, whose tap types their words, so a
         tap and the typed code word take one path (``_on_tap``). A keyboard Telegram refuses leaves the message
         plain, never unsent.
 
         While the owner is in Eve Link (an app turn's work, ``_FROM_APP``, or Telegram app-only), the buttons
         reach the app the way a picker's do (``_send_choices``): as the words that answer them (``reply_words``),
-        which the owner types or taps back and which take the tap's own path (a code word, ``_chief_command``).
+        which the owner types or taps back and which take the tap's own path (a code word).
         An app turn's message goes to the app's open stream, not to Telegram, when its words are eve's own
         (no separate ``about``); the transcript line, which the app's chat shows, carries the reply words."""
         if self._chat_id is None:

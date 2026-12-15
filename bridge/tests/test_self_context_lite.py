@@ -22,7 +22,7 @@ PLACEHOLDER = "placeholder-not-a-key"
 # eve lite's environment as profile.apply leaves it, for the switches these lines read (profile.LITE_FORCED's)
 LITE_ENV = {"EVE_PROFILE": "lite", "OPENROUTER_API_KEY": PLACEHOLDER, "EVE_TELEGRAM": "app", "EVE_MEMORY": "1",
             "EVE_MEM0_EMBEDDER": "openrouter", "EVE_SECOND_BRAIN": "0", "EVE_MINIAPP": "0", "EVE_VOICE": "0",
-            "EVE_COMPUTER_CONTROL": "0", "EVE_LIGHTS": "0", "EVE_CANVAS": "0", "EVE_CHIEF": "off", "EVE_SHARE": "0",
+            "EVE_COMPUTER_CONTROL": "0", "EVE_LIGHTS": "0", "EVE_CANVAS": "0", "EVE_SHARE": "0",
             "EVE_AGENTCARD": "0", "EVE_SEARCH_ROUTER": "off", "EVE_WEB_READER": "0", "EVE_WATCH_TLS": "0",
             "EVE_WATCH_BROWSER": "0", "EVE_WATCH_HOSTED": "0", "EVE_APPS": "0", "EVE_COMPOSIO": "0"}
 FULL_ENV = {"OPENROUTER_API_KEY": PLACEHOLDER, "EVE_TELEGRAM": "1", "EVE_TELEGRAM_TOKEN": PLACEHOLDER,
@@ -30,7 +30,7 @@ FULL_ENV = {"OPENROUTER_API_KEY": PLACEHOLDER, "EVE_TELEGRAM": "1", "EVE_TELEGRA
             "EVE_WATCH_BROWSER": "0", "EVE_APPS": "0"}
 # What a lite block never says: the doors, devices and parts eve lite does not have (no "off" lines either)
 NOT_LITE = ("Telegram", "iPhone", "Mini App", "Eve Link", "Tasks on the Mac", "Lights", "Canvas", "File sharing",
-            "Chief of staff", "AgentCard", "Voice:", "Own apps", "Composio apps", "Running code")
+            "AgentCard", "Voice:", "Own apps", "Composio apps", "Running code")
 
 
 @pytest.fixture

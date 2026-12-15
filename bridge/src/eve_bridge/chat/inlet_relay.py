@@ -627,7 +627,6 @@ class RelayMixin:
         number, whose tap was already answered, so no reaction or "Typed." follows it."""
         if not tapped:
             self._retire_options()                         # typed instead: the option buttons are spent
-        self._chief_spoke(text)                            # a relayed message is the owner speaking too
         if not self.claude:
             await self._say(chat_id, CLAUDE_NOT_ON_LINE)
             return False
@@ -780,13 +779,6 @@ class RelayMixin:
             return
         self._signs.stop_thinking(self._chat_id)
         self._retire_options()                             # the turn is over: its question was answered
-        if self.chief is not None:
-            # chief_desk.BREAKPOINTS names relay_end, and until 2026-10-06 nothing sent it: a held reminder
-            # never went out while the owner worked through the relay.
-            try:
-                self.chief.breakpoint("relay_end")
-            except Exception as e:  # noqa: BLE001
-                log.warning("telegram: the chief missed a relay breakpoint (%s)", type(e).__name__)
 
     async def relay_notification(self, kind: str, message: str, waits: bool) -> None:
         if not self.claude or self._chat_id is None or not waits:

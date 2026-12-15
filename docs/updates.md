@@ -37,7 +37,7 @@ accident.
    there is no tool to hide them with.
 3. **Suggest.** One model call over the snapshot (`updates.suggest`):
    `gpt-6-luna` at low effort ([where it goes](openrouter.md)), the same background model as
-   records and the chief. The reply is strict JSON, `store=False`, and its cost
+   records. The reply is strict JSON, `store=False`, and its cost
    is recorded under "updates" in [spending](stackchan/spending.md).
    `EVE_UPDATES_MODEL` overrides the model.
 4. **Check.** Code checks every card (`updates.clean_cards`) before it is kept.
@@ -90,7 +90,7 @@ good:
   recurring meeting has its own Google id (`<series>_<start>`); a dismissal
   names the series, so next week's meeting stays away too. Every other ref is
   its own item: an email thread (a new email in a dismissed thread stays out
-  too), a note, a journal line, a chief card, a Notion page, a Linear issue. A
+  too), a note, a journal line, a Notion page, a Linear issue. A
   Slack item names its conversation's newest message, so when someone writes
   in that conversation again it is a new item and may show.
 - **Bounded.** Each rebuild notes which dismissed items a source still
@@ -106,7 +106,6 @@ good:
 | `calendar` | The events of the next 7 days. Declined and cancelled events are left out. An invitation you have not answered is marked as such. | The calendar is not signed in |
 | `note` | Notes in the second-brain vault with open to-dos, when the note changed in the last 14 days or a to-do is dated within 14 days (overdue too). At most 15 notes, the most recently changed first. The vault is walked note by note with rundown's rules (open `- [ ]` lines outside code fences, no `09-archive`, no dot folders or symlinks, files up to 1 MB, at most 5,000 files), and each note is filtered before any cap, so a busy vault never hides a note changed today. | The second brain is off |
 | `memory` | The "Still open" lines of the dream journal for the last 3 days, one item each, at most 20. | Memory is off |
-| `chief` | The chief's open jobs (status, whether they wait on you, the deadline), at most 15. | The chief is off |
 | `slack` | Direct messages and mentions of you from the last 3 days that you have not answered (no message of yours in that conversation after it), one item per conversation with its last 5 messages, at most 15. Slack's markup reads as words: your mention as "@you", a link as its label. | Slack is not connected in Composio |
 | `notion` | Pages edited in the last 14 days (the 50 most recent) that hold an open to-do, mention you, or are assigned to you (a people property holding you) and not done (a Status or State that reads as done, or a ticked Done box). The blocks of at most 10 pages are read. At most 15 items. | Notion is not connected in Composio |
 | `linear` | Open issues assigned to you (the first 100), due within 14 days or overdue, or updated in the last 7 days: state, priority, due date, project, team and the description. The nearest due date first, at most 15. | Linear is not connected in Composio |
@@ -114,7 +113,7 @@ good:
 | `work_calendar` | The same accounts' calendars: the next 7 days, read like your own (declined and cancelled events left out, an unanswered invitation marked). | No Google Calendar account in Composio has an alias other than `personal` |
 
 Each item in the snapshot has a stable id: `gmail:<thread>`, `cal:<event>`,
-`note:<path>`, `memory:<day>#<n>`, `chief:<card>`, `slack:<channel>/<ts>`,
+`note:<path>`, `memory:<day>#<n>`, `slack:<channel>/<ts>`,
 `notion:<page>`, `linear:<issue>`, `wgmail:<account>/<thread>` or
 `wcal:<account>/<event>` (`<account>` is the Composio alias, `work`). A card
 cites the ids it comes from (its "refs"). Every title and body is clipped (a
@@ -170,7 +169,6 @@ It is told to leave out:
 - information only;
 - anything a later item shows is already handled;
 - calendar events that need nothing from you beyond turning up;
-- a chief job that is not waiting on you;
 - anything whose date has passed, unless it is still undone and still matters
   (an overdue bill).
 
@@ -212,7 +210,7 @@ the chat:
 ```
 
 The second line is there only when the card has a source. `<kind>` is
-`email`, `calendar`, `notes`, `memory` or `projects` (the chief's jobs), or
+`email`, `calendar`, `notes` or `memory`, or
 `Slack`, `Notion`, `Linear`, `Work email` or `Work calendar`. A Composio
 source already starts with its app ("Slack: direct message from Ana"), so for
 those kinds the label is not said twice: the line is `(from <source>)`. For a

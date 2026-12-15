@@ -6577,7 +6577,7 @@ def _task_question_then(rig: Rig, then: dict[str, Any], box: dict[str, Any]) -> 
 
 def test_a_typed_yes_for_an_older_question_never_shares_a_file(tmp_path: Path) -> None:
     """Review, 2026-10-05: with a task's question open, an Allow question became the newest and the owner's "yes"
-    for the task approved it. An outward send is asked only while no other question waits (as chief_ask)."""
+    for the task approved it. An outward send is asked only while no other question waits."""
     from eve_bridge.chat import share
 
     (tmp_path / "Documents").mkdir()

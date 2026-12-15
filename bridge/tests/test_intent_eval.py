@@ -68,17 +68,17 @@ def test_a_reply_with_no_tool_is_ask_or_none(text: str, lab: str) -> None:
 @pytest.mark.parametrize("text,lab", [
     ("/spend", "spend_report"), ("stealth", "stealth"), ("claude on", "claude_relay"), ("/rundown", "daily_rundown"),
     ("/meet 3pm", "meet"), ("codex on", "codex"), ("stop", "stop_task"), ("new claude", "coding_session"),
-    ("/jobs", "jobs_and_reminders"), ("what did you spend today", ""), ("any concerts in seattle", ""),
+    ("what did you spend today", ""), ("any concerts in seattle", ""),
 ])
 def test_code_words_are_scored_by_their_code_path(text: str, lab: str) -> None:
     assert ev.code_route(text) == lab
 
 
 @pytest.mark.parametrize("text,lab", [
-    # v2 correctness review: the matchers _handle runs before any model call (firetv, lights, spotify, quick answers,
-    # the chief's words) were not run, so the harness scored the brain on words production never sends it
+    # v2 correctness review: the matchers _handle runs before any model call (firetv, lights, spotify, quick answers)
+    # were not run, so the harness scored the brain on words production never sends it
     ("turn on the tv", "tv_control"), ("lights off", "lights"), ("pause the music", "music"),
-    ("what time is it", "none"), ("/jobs", "jobs_and_reminders"), ("go c12", "jobs_and_reminders"),
+    ("what time is it", "none"),
     ("codex: fix the tests", "codex"), ("claude: run the tests", "claude_relay"), ("/america visa rules", "gov_legal_lookup"),
     ("i want to watch a movie tonight", ""), ("book dinner for 4 fri at 7", ""),
     ("camera left", "camera_aim"), ("zoom the camera in", "camera_aim"), ("point the camera at the door", ""),
@@ -87,7 +87,6 @@ def test_the_inlet_s_own_matchers_take_what_production_takes_by_code(text: str, 
     from eve_bridge.apps import lights
 
     rig = Rig(FakeApi(), FakeCreate(), firetv=object(), spotify=object(), obsbot=object())
-    rig.inlet.chief = type("Chief", (), {"live": None})()
     rig.inlet._eval_lights = lights.Lights([lights.Light(name="desk lamp", kind="govee", room="office")])
     assert ev.code_route(text, rig.inlet) == lab
 

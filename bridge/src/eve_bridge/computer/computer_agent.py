@@ -11,7 +11,7 @@ task is Codex's from the start.
 ledger, questions, the final answer and the bill, never a screenshot) under ~/.config/eve-bridge/agent-runs/.
 
 `make_response_creator` and `make_stream_creator` are the model calls themselves, with the retry on a dropped TLS
-connection; the chat, the chief and the evals use them too.
+connection; the chat and the evals use them too.
 """
 
 from __future__ import annotations

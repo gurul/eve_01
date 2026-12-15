@@ -37,7 +37,6 @@ Setting eve up starts in the [README](../README.md#get-started); an agent starts
 - [Google Meet](stackchan/meet.md): eve sits in and takes notes.
 - [What eve remembers](stackchan/memory.md): transcripts, the nightly dream, forgetting.
 - [The second brain](stackchan/second-brain.md): your Markdown notes vault.
-- [Chief of staff](stackchan/chief.md): jobs with several steps.
 - [Watches](stackchan/watch.md): prices, stocks and tickets.
 - [Lessons](learning.md): the whiteboard tutor.
 

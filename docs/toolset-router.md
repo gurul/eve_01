@@ -74,7 +74,7 @@ offered on that turn. No line names a wrong tool, even as a warning.
 `bridge/tools/intent_eval.py` scores which tool the brain picks for plain words. It takes a cases JSON of
 `{id, text, primary, expect[]}` and runs each case as an app turn through `TelegramInlet._think`, with the
 **production toolset router**: Jev over OpenRouter, as the owner's Mac runs it. Before any model call it runs every
-path `TelegramInlet._handle` answers by code, in its order (the code words, the chief's words, then the Fire TV,
+path `TelegramInlet._handle` answers by code, in its order (the code words, then the Fire TV,
 camera, lights, Spotify and quick-answer matchers), and scores such a message as the tool its code path runs.
 `--require LABEL=PCT` (repeatable) sets a bar for the run: each label's cases score at least PCT%, and no hard
 negative acts, no `never` label fires and no provider errors; it prints `INTENT_BAR_OK` and exits 0 only when all
@@ -89,7 +89,7 @@ negatives (primary `none` or `ask`) that fired an acting tool, Jev's errors and 
 The environment it needs, and sets when the shell has not: `EVE_TELEGRAM_MODEL=gpt-6-luna`
 (the harness still pins Luna; the chat's default is `claude-sonnet-5-5` since 2026-12-10, so pass the model you mean),
 `EVE_JEV_ROUTE=openrouter`, `EVE_OPENTABLE=1`, `EVE_MENU_TOOLS=on` (pass `--menu-tools off` to score
-the switch off). `EVE_TOOLSET_ROUTER`, `EVE_CHIEF` and `EVE_GRADE_ROUTER` stay at their defaults,
+the switch off). `EVE_TOOLSET_ROUTER` and `EVE_GRADE_ROUTER` stay at their defaults,
 as in production. `--app-router on|off` forces `EVE_APP_ROUTER` for one arm, and `--door call` (or a case's
 own `"door": "call"`) scores the push-to-talk call's turn, not the app's
 ([app router](app-router.md#the-end-to-end-arms)). Keys: only `OPENROUTER_API_KEY` (with no maker's key in the command, every model call and Jev use it) and `TICKETMASTER_API_KEY` (for
@@ -103,7 +103,7 @@ cd bridge && env $(grep -E '^(OPENROUTER_API_KEY|TICKETMASTER_API_KEY)=' ~/.conf
 
 It refuses to run on keywords alone unless `--allow-keywords` is given. It lends every service with eve's own
 schemas and nothing that can act: memory, the chat log, the second brain, the watcher, Meet, lights, Spotify, Fire
-TV, america, Share, OpenTable, the chief, the app maker, the direct apps (Gmail, Calendar and Drive with their real
+TV, america, Share, OpenTable, the app maker, the direct apps (Gmail, Calendar and Drive with their real
 tools; GitHub and Maps with a few canned tools, because their servers are remote) and the Composio workspace (two
 canned meta tools). It imports only what the checkout has, so it scores an older checkout too when it is copied
 there alone. The dev set is `bridge/tests/fixtures/intent_dev.json` (15 cases, written by the builder): 15/15 on this
@@ -317,7 +317,7 @@ keywords only). Each turn then works like this:
    `both`. With no router, the line ends `jev off`; a Jev that missed its budget ends `(timeout)`.
 
 With `EVE_TOOLSET_ROUTER=off`, none of this runs: no router pass, no gating, and every request body is byte
-for byte what it was before the router (`test_telegram_chief.py` compares it with `origin/main`). The rundown
+for byte what it was before the router (the owner golden pins it). The rundown
 keeps its fixed sources in every mode. The tests are in `bridge/tests/test_telegram_toolsets.py`.
 
 ## Settings

@@ -35,11 +35,9 @@ STATIC: tuple[tuple[str, str], ...] = (
 
 
 def _dynamic() -> dict[str, list[Any]]:
-    from eve_bridge.chief import chief
     from eve_bridge.services import agentcard, apps_mcp
 
     return {
-        "chief.tools": chief.tools(),
         "agentcard.AgentCard.tools": agentcard.AgentCard.tools(None),      # builds its list without self
         "apps_mcp.open_tool_spec": [apps_mcp.open_tool_spec([("an_app", "An app")])],
     }
@@ -92,7 +90,7 @@ def test_the_collector_sees_every_source() -> None:
     assert len(names) >= 90                                       # 92 + the dynamic ones on 2026-10-26
     for name in ("start_task", "recent_messages", "web_search", "end_conversation", "join_meeting", "remember",
                  "forget_apply", "claude_relay", "send_file", "canvas_due", "place_name", "share_file",
-                 "vault_fill", "take_on", "agentcard_confirm", "open_app", "lights_set", "firetv_screenshot",
+                 "vault_fill", "agentcard_confirm", "open_app", "lights_set", "firetv_screenshot",
                  "camera_control", "spotify_control"):
         assert name in names, name
 

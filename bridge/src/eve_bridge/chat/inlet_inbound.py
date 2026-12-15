@@ -21,7 +21,6 @@ from .inbound import FORWARDED, NOT_TEXT, Inbound, Tap, _code_match, accept, acc
 from .lines import (
     AMERICA_COMMAND,
     APPS_WORDS,
-    CHIEF_WORD,
     CLAUDE_OFF,
     CLAUDE_ON,
     CLAUDE_PREFIX,
@@ -29,7 +28,6 @@ from .lines import (
     EVE_PREFIX,
     FORWARDED_LINE,
     HELLO_LINE,
-    JOBS_COMMAND,
     LITE_NOT_HERE,
     MEET_COMMAND,
     MUSE_OFF,
@@ -196,7 +194,6 @@ class InboundMixin:
                 and word not in STICK_WORDS + STICK_NEW_WORDS
                 and not watch_ask
                 and not SCREEN_NOW.match(inbound.text)
-                and self._chief_word(inbound.text) is None
                 and not self._answers_pending(inbound.text)):
             for_eve = EVE_PREFIX.match(inbound.text)
             if for_eve is None:
@@ -216,8 +213,7 @@ class InboundMixin:
             return
         if (word in STEALTH_ON or word in STEALTH_OFF or word in APPS_WORDS or word in SPEND_WORDS
                 or word in STICK_WORDS or word in STICK_NEW_WORDS
-                or word in WATCH_WORDS or SCREEN_NOW.match(inbound.text)
-                or self._chief_word(inbound.text) is not None):
+                or word in WATCH_WORDS or SCREEN_NOW.match(inbound.text)):
             pass                                          # eve's own code words, relay or not
         elif self.muse and not watch_ask and not self._answers_pending(inbound.text):
             # Muse on: the owner's words are for Muse, "eve: ..." for eve. eve's own code words stay eve's (above).
@@ -253,12 +249,6 @@ class InboundMixin:
         if word in STICK_WORDS or word in STICK_NEW_WORDS:
             self._note("user", inbound.text, "command")
             self._spawn(self._stick_link(inbound.chat_id, word in STICK_NEW_WORDS), "telegram-stick")
-            return
-        chief_word = self._chief_word(inbound.text)
-        if chief_word is not None:
-            # the chief's own words, by code: never a model call, never an answer to a question waiting
-            self._note("user", inbound.text, "command")
-            self._spawn(self._chief_command(inbound, *chief_word), "telegram-chief")
             return
         if word in WATCH_WORDS:
             self._note("user", inbound.text, "command")
@@ -323,23 +313,21 @@ class InboundMixin:
 
     def _lite_code_word(self, inbound: Inbound) -> bool:
         """eve lite: the code word of a feature eve lite does not have (the Claude Code relay, a new coding session,
-        Codex, stealth, the Mini App, pairing the phone app, the screen, Meet, /america, OpenTable, the chief's
-        jobs) is answered LITE_NOT_HERE by code, and nothing else happens. True when it was one. Stop, spend and
+        Codex, stealth, the Mini App, pairing the phone app, the screen, Meet, /america, OpenTable) is
+        answered LITE_NOT_HERE by code, and nothing else happens. True when it was one. Stop, spend and
         watch words, quick answers and every other message go on as in full eve, as does a message with an
         attachment, which is never a code word."""
         if inbound.image is not None:
             return False
         text = inbound.text.strip()
         word = inbound.text.lower().rstrip(".! ")
-        said = text.rstrip(".! ")
         if not (opentable.COMMAND.fullmatch(text) or AMERICA_COMMAND.fullmatch(text) or MEET_COMMAND.match(text)
                 or claude_launch.TRIGGER.match(text) or word in CLAUDE_ON or word in CLAUDE_OFF
                 or re.fullmatch(r"/?claude[ _]on\s+(.+)", word) or CLAUDE_PREFIX.match(inbound.text)
                 or re.fullmatch(r"/?codex(?:\s+([^:].*))?", text, re.I)
                 or re.match(r"^/?codex\s*:\s*(.+)$", inbound.text, re.I | re.S)
                 or word in STEALTH_ON or word in STEALTH_OFF or word in APPS_WORDS
-                or word in STICK_WORDS or word in STICK_NEW_WORDS or SCREEN_NOW.match(inbound.text)
-                or JOBS_COMMAND.fullmatch(said) or CHIEF_WORD.fullmatch(said)):
+                or word in STICK_WORDS or word in STICK_NEW_WORDS or SCREEN_NOW.match(inbound.text)):
             return False
         log.info("telegram: lite: answered a code word of a feature eve lite does not have")
         self._note("user", inbound.text)
@@ -419,7 +407,6 @@ class InboundMixin:
         live = self._live_question()
         permission = self._permission_future is not None and not self._permission_future.done()
         confirming = permission or (live is not None and (live.firm or live.strict or {"yes", "no"} <= live.words))
-        chief_waiting, chief_running = self._chief_waits()
         purchase = self._purchases is not None and self._purchases.active(inbound.chat_id)
         # a relay on (Claude Code or Codex) is a conversation with an agent: its questions arrive as chat lines
         relay = bool(self.claude) or self._codex_chat is not None
@@ -430,8 +417,8 @@ class InboundMixin:
         return small_talk.State(
             attachment=inbound.image is not None or bool(inbound.uploads),
             awaiting_confirmation=confirming or purchase,
-            awaiting_answer=self._awaiting_answer or live is not None or chief_waiting or relay,
-            running_task=(self.task_running or chief_running or desk
+            awaiting_answer=self._awaiting_answer or live is not None or relay,
+            running_task=(self.task_running or desk
                           or (self._claude_on_job is not None and not self._claude_on_job.done())),
             tapped=inbound.tapped)
 
@@ -483,6 +470,5 @@ class InboundMixin:
         self._note("user", inbound.text, "say", at=arrived)
         self._note("eve", answer.reply)
         await self._say(inbound.chat_id, answer.reply)
-        await self._chief_heard(inbound.chat_id, inbound.text)
         log.info("telegram: turn answered in %.1f s (small talk, %s)", self._clock() - t0, answer.model)
         return True

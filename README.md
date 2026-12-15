@@ -36,8 +36,6 @@ Every feature, its switch and its default are in [the feature list](docs/feature
 - **Tasks on the Mac** through Codex Computer Use: ask, follow the progress, say "stop"
   ([how a task is routed](docs/stackchan/routing.md#how-a-computer-task-is-routed-now)). Saved
   logins and cards are filled by code, and no model sees them ([the vault](docs/vault.md)).
-- **Work with several steps** becomes a card with a stated outcome, done only when its checks
-  find evidence ([chief of staff](docs/stackchan/chief.md)).
 - **Mail, calendar, files and contacts** ([connected accounts](docs/apps.md)), and
   [sharing a file with someone](docs/share.md).
 - **Claude Code sessions** on the Mac, watched and answered from the phone

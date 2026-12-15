@@ -1,4 +1,4 @@
-"""The doors to the chat brain: Telegram's inlet, the Mini App and Eve Link, with the chief and the notetaker."""
+"""The doors to the chat brain: Telegram's inlet, the Mini App and Eve Link, with the notetaker."""
 
 from __future__ import annotations
 
@@ -79,34 +79,10 @@ class DoorsHost:
             # Live sessions only: one whose terminal died without a SessionEnd is dropped (claude_live).
             # Awaited by the inlet: the ps/lsof probe runs on a worker thread, never on this loop.
             claude_sessions=lambda: claude_live.picker_sessions_off_loop(self.state))
-        if inlet is not None:
-            inlet.chief = DoorsHost._make_chief(self, inlet, watcher)
-        elif self._agentcard is not None:
+        if inlet is None and self._agentcard is not None:
             self._agentcard.close()
             self._agentcard = None
         return inlet
-
-    def _make_chief(self, inlet: Any, watcher: Any) -> Any:
-        """The chief of staff (chief.py) when EVE_CHIEF has it on, else None (today's behaviour: the door is
-        byte for byte what it was). It is built from the door itself: a Mac step runs through the door's task slot
-        (chief_start, chief_stop, chief_mac_free), a Go is the door's question (chief_ask), a message goes through
-        tell_owner (chief_notify), and the options call through the door's own Responses creator. A chief that
-        cannot be built costs the chief, never the door."""
-        from ..chief import chief as chief_mod
-
-        if not chief_mod.enabled():
-            log.info("chief: off (EVE_CHIEF=%s)", chief_mod.mode())
-            return None
-        try:
-            chief = chief_mod.make_chief(start_task=inlet.chief_start, stop_task=inlet.chief_stop,
-                                         mac_free=inlet.chief_mac_free, watcher=watcher, create=inlet._create,
-                                         ask=inlet.chief_ask, notify=inlet.chief_notify)
-        except Exception:  # noqa: BLE001
-            log.exception("chief: could not start; it is off this run")
-            return None
-        if chief is not None:
-            log.info("chief: on (EVE_CHIEF=%s); %d open card(s)", chief_mod.mode(), len(chief.ledger.open()))
-        return chief
 
     def _make_meeter(self, apps: Any) -> Any:
         """The Meet notetaker (meet.py): joins from the owner's Chrome (attach mode) on a browser lane of its own,

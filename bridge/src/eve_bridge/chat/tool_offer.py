@@ -114,7 +114,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "type": "function", "name": "take_notes", "strict": True,
-        # Unchanged since origin/main (the chief-off byte-for-byte guard, test_telegram_chief.py): asked on a
+        # Unchanged since origin/main (the owner golden, test_owner_golden.py): asked on a
         # Eve Link call, take_notes records the phone instead, and that is routed by code (_phone_notes), whose
         # result says "on": "your phone".
         "description": "Start or stop the robot taking notes of what is said in the room (its microphone, "
@@ -204,8 +204,6 @@ INTENT_TALK = ("When the owner is just telling you something (how their day went
 # messages, the room's notes, the TV, the owner's own to-do list, tracking, official pages, stopping a task, and
 # words that name no device. Each line still needs every tool it names to be offered.
 INTENT_LINES: tuple[tuple[tuple[str, ...], str], ...] = (
-    (("jobs_list",), "What you are working on for the owner, their open jobs and reminders, and anything waiting "
-                     "on them (\"what are you working on\", \"anything waiting on me?\") is jobs_list."),
     (("list_todos",), "The owner's own to-do list (\"my todos\", \"what do I still need to do\", \"what's left on "
                       "my plate\") is list_todos."),
     (("web_search", "firetv_control"),
@@ -274,10 +272,6 @@ INTENT_LINES: tuple[tuple[tuple[str, ...], str], ...] = (
     (("meet_join",), "Joining a video call or a meeting for the owner, to sit in, listen or take notes on it, is "
                      "meet_join, at once, with the time or name they gave: it finds the meeting on their calendar "
                      "itself."),
-    (("jobs_list", "take_on", "close_card"),
-     "Reminders and anything you do for the owner on a schedule (daily, weekly, every morning) are jobs: what is "
-     "set or scheduled is jobs_list; setting one up is take_on; cancelling or stopping one is close_card, after "
-     "jobs_list when its card is not known."),
     (("make_app",), "Making an app, a tracker or a small tool for the owner (it shows their data, a live number "
                     "or a timetable) is make_app, at once, with their words."),
     (("set_stealth",), "Stealth (eve quiet and asleep at the desk, also for a job the owner wants done "

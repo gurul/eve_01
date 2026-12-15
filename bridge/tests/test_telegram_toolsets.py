@@ -2,7 +2,7 @@
 
 A turn starts with the toolsets its words or Jev call for (keywords ∪ Jev), direct apps and Share and the
 workspace alike; open_app opens the rest, and a call to a closed toolset's tool opens it and runs. With
-EVE_TOOLSET_ROUTER=off the turn is the one before the router (test_telegram_chief pins it to origin/main's).
+EVE_TOOLSET_ROUTER=off the turn is the one before the router (test_owner_golden pins it).
 Everything here is faked: no Jev, no model, no file is sent, no message leaves the test.
 """
 

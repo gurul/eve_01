@@ -20,7 +20,6 @@ from test_link_chat import FakeInlet, events, store_at, two_lines
 
 from eve_bridge.link import link_chat
 from eve_bridge.link.link_chat import LinkChat
-from eve_bridge.link.link_jobs import HiddenJobs
 from eve_bridge.link.link_uploads import UploadStore
 from eve_bridge.lite import lite_rtc
 from eve_bridge.lite.lite_rtc import ChannelWriter, LinkChannel
@@ -108,7 +107,7 @@ def door(tmp_path: Path, inlet: Any, **kw: Any) -> LinkChat:
     tmp_path.mkdir(parents=True, exist_ok=True)
     kw.setdefault("settle_secs", 0.01)
     return LinkChat(lambda: inlet, uploads=UploadStore(tmp_path / "uploads"),
-                    hidden=HiddenJobs(tmp_path / "hidden-jobs.json"), **kw)
+                    **kw)
 
 
 # ---- a turn ----------------------------------------------------------------------------------------------------

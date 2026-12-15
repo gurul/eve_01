@@ -460,33 +460,6 @@ def card(status: str = "active", waiting_for: Optional[str] = None, *phases: str
                            phases=[SimpleNamespace(status=p) for p in phases])
 
 
-@pytest.mark.parametrize("cards, waiting, running", [
-    ([], False, False),
-    ([card("active", None, "queued")], False, False),
-    ([card("waiting", "mac_slot", "queued")], False, False),
-    ([card("waiting", "go", "queued")], True, False),
-    ([card("waiting", "question")], True, False),
-    ([card("waiting", "budget")], True, False),
-    ([card("active", None, "done", "running")], False, True),
-])
-def test_the_chiefs_cards_are_read(cards: list[Any], waiting: bool, running: bool) -> None:
-    rig = lane_rig(FakeLane())
-    rig.inlet.chief = SimpleNamespace(ledger=SimpleNamespace(open=lambda: cards))
-    assert rig.inlet._chief_waits() == (waiting, running)
-    s = rig.inlet._small_talk_state(inbound())
-    assert (s.awaiting_answer, s.running_task) == (waiting, running)
-
-
-def test_an_unreadable_ledger_is_read_as_waiting() -> None:
-    rig = lane_rig(FakeLane())
-
-    def broken() -> list[Any]:
-        raise OSError("disk")
-
-    rig.inlet.chief = SimpleNamespace(ledger=SimpleNamespace(open=broken))
-    assert rig.inlet._chief_waits() == (True, True)
-
-
 # ---- the app ----------------------------------------------------------------------------------------------------
 
 def test_an_app_hi_is_answered_by_the_lane_in_the_app(tmp_path: Path) -> None:

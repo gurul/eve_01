@@ -2,7 +2,7 @@
 
 The owner asked on 2026-10-08 to "turn on notis for eve". With Telegram app-only (EVE_TELEGRAM=app,
 telegram.MutedBotApi) nothing reaches Telegram, so nothing buzzed the phone when eve spoke unasked: a watch
-alert, a chief nudge, a task finishing, a Claude relay reply. Apple's push is out (Eve Link is signed with a free
+alert, a task finishing, a Claude relay reply. Apple's push is out (Eve Link is signed with a free
 personal team), so eve posts to an ntfy.sh topic and the free ntfy app on the phone shows it.
 
 * **What notifies.** Exactly what Telegram would have pushed: MutedBotApi hands every sendMessage, sendPhoto and

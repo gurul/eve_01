@@ -377,7 +377,7 @@ class HistoryMixin:
         """One line into the transcript only (a relay line, a tool result) → whether it was written. Nothing
         without a Memory lent. The chat's conversation id is minted by the first line after a close. A ``media``
         line (a picture or file eve sent, _keep_for_app) is not talk: it keeps an open chat's quiet clock as it
-        was, so a task's or the chief's picture never puts off the idle close; it starts the clock only when it
+        was, so a task's picture never puts off the idle close; it starts the clock only when it
         opened the conversation itself, so that one still closes."""
         if self._memory is None:
             return False

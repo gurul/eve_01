@@ -75,14 +75,14 @@ def test_muted_sends_make_exactly_one_coalesced_post():
     async def go():
         await api.send_message(OWNER, "first")
         await api.send_message(OWNER, "the price **dropped**")
-        await api.send_inline(OWNER, "Go on the chief's job?", [[("Go", "k1", "success"), ("No", "k2", "")]])
+        await api.send_inline(OWNER, "Go ahead with the order?", [[("Go", "k1", "success"), ("No", "k2", "")]])
         await asyncio.sleep(0.1)
 
     asyncio.run(go())
     assert len(post.calls) == 1 and n.posts == 1
     url, body, headers = post.calls[0]
     assert url == "https://ntfy.sh/" + notify.notify_topic(TOKEN)
-    assert body == "Go on the chief's job? (+2 more)"
+    assert body == "Go ahead with the order? (+2 more)"
     assert headers == {"Title": "eve", "Click": "evelink://chat"}
 
 

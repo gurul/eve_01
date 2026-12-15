@@ -15,14 +15,11 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 import pytest
-from test_chief import DESK_JOB, Clock, Fakes, dispatched, make, take
-from test_chief import at as chief_clock
 from test_telegram import CFG, OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say
 
-from eve_bridge.chat import bot_api, choices, prompts, telegram
+from eve_bridge.chat import choices, prompts, telegram
 from eve_bridge.chat import config as chat_config
-from eve_bridge.chat import lines as chat_lines
-from eve_bridge.link import link_cards, link_chat, link_jobs, stick_link
+from eve_bridge.link import link_cards, link_chat, stick_link
 from eve_bridge.link.apps_store import AppStore
 from eve_bridge.link.link_chat import LinkChat, read_messages
 from eve_bridge.link.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_app_token
@@ -107,7 +104,6 @@ async def serve(tmp_path: Path, inlet: Any, **kw: Any) -> tuple[MiniAppServer, i
     server = MiniAppServer(cfg, SpendLedger(cfg.ledger_path), page=b"home", store=kw.pop("store", None))
     server.stick = stick_link.LinkToken(tmp_path / "stick-link.json")
     token = server.stick.ensure()
-    kw.setdefault("hidden", link_jobs.HiddenJobs(tmp_path / "hidden-jobs.json"))
     server.link = LinkChat(lambda: inlet, **kw)
     port = await server.start()
     return server, port, token
@@ -126,8 +122,6 @@ class FakeInlet:
         self.script = script
         self.delivered: list[bool] = []
         self.grades: list[str] = []
-        self.chief: Any = None
-        self.filed: dict[str, str] = {}               # app turn id -> the card its take_on filed (app_filed)
 
     def hear(self, text: str, *, on_call: bool = True, app: Optional[str] = None, grade: str = "auto") -> None:
         self.heard.append((text, on_call, app))
@@ -138,9 +132,6 @@ class FakeInlet:
 
     def owner_busy(self) -> bool:
         return self.busy
-
-    def app_filed(self, turn: str) -> Optional[str]:
-        return self.filed.get(turn)
 
     def out(self, app: str, text: str, kind: str = "say") -> None:
         self.delivered.append(self.app_out(app, text, kind))
@@ -581,7 +572,8 @@ def test_a_question_asked_in_telegram_is_answered_from_the_app(tmp_path: Path) -
 
     async def go() -> None:
         server, port, token = await serve(tmp_path, rig.inlet, settle_secs=0.01)
-        ask = asyncio.ensure_future(rig.inlet.chief_ask("c1, Order the desk: order it.\nGo?"))
+        ask = asyncio.ensure_future(rig.inlet._ask_user(
+            "Order the desk: order it.\nGo?", OWNER, choices=choices.YES_NO, firm=True))
         for _ in range(100):
             await asyncio.sleep(0.01)
             if rig.inlet._awaiting_answer:
@@ -600,7 +592,8 @@ def test_a_new_request_typed_in_the_app_while_a_go_waits_is_a_turn_not_dropped(t
 
     async def go() -> None:
         server, port, token = await serve(tmp_path, rig.inlet, settle_secs=0.01)
-        ask = asyncio.ensure_future(rig.inlet.chief_ask("c1, Order the desk: order it.\nGo?"))
+        ask = asyncio.ensure_future(rig.inlet._ask_user(
+            "Order the desk: order it.\nGo?", OWNER, choices=choices.YES_NO, firm=True))
         for _ in range(100):
             await asyncio.sleep(0.01)
             if rig.inlet._awaiting_answer:
@@ -932,510 +925,40 @@ def test_the_app_think_settings_come_from_the_environment() -> None:
     assert telegram.graded(payload, cfg, "bogus") is payload
 
 
-# ---- the chief's cards: the Work view ------------------------------------------------------------------------
-
-def chief_at(tmp_path: Path, hour: int = 10) -> tuple[Any, Fakes, Clock]:
-    """A real Chief (test_chief's fakes) with three Standing desk cards, each waiting on its Go."""
-    f, clock = Fakes(), Clock(chief_clock(hour))
-    c = make(tmp_path / "chief", f, clock)
-
-    async def three() -> None:
-        for _ in range(3):
-            await take(c)
-        await c.drain()
-
-    asyncio.run(three())
-    return c, f, clock
-
-
-async def jobs(port: int, token: str) -> dict[str, Any]:
-    status, _, body = await http(port, "GET", link_chat.JOBS_PATH, token=token)
-    assert status == 200, body
-    return json.loads(body)
-
-
-async def act(port: int, token: str, cid: str, verb: str, body: Any = None) -> tuple[int, dict[str, Any]]:
-    status, _, raw = await http(port, "POST", f"{link_chat.JOBS_PATH}/{cid}/{verb}", body, token=token)
-    return status, json.loads(raw)
-
+# ---- the owner's apps ---------------------------------------------------------------------------------------
 
 def test_every_new_path_needs_the_link_token_and_no_origin(tmp_path: Path) -> None:
-    c, _, _ = chief_at(tmp_path)
     store = AppStore(tmp_path / "apps")
     store.save("<title>Tip jar</title><p>tips</p>", "a tip jar", slug="tip-jar")
 
     async def go() -> None:
         inlet = FakeInlet(store_at(tmp_path))
-        inlet.chief = c
         server, port, token = await serve(tmp_path, inlet, store=store)
-        doors = (("GET", link_chat.JOBS_PATH), ("POST", f"{link_chat.JOBS_PATH}/c1/drop"),
-                 ("GET", link_chat.APPS_PATH), ("POST", f"{link_chat.APPS_PATH}/tip-jar/open"))
+        doors = (("GET", link_chat.APPS_PATH), ("POST", f"{link_chat.APPS_PATH}/tip-jar/open"))
         for method, path in doors:
             assert (await http(port, method, path))[0] == 401, path                           # no token
             assert (await http(port, method, path, token=token[:-1]))[0] == 401, path          # nearly right
             assert (await http(port, method, path, token=token, origin="https://evil.example"))[0] == 403, path
             assert (await http(port, method, path, token=token, origin="null"))[0] == 403, path
-        assert c.ledger.get("c1").status == "waiting"                                         # nothing was done
         for method, path in doors:
             assert (await http(port, method, path, token=token))[0] == 200, path               # positive controls
-        assert c.ledger.get("c1").status == "dropped"
         await server.close()
 
     asyncio.run(go())
 
 
-def test_jobs_list_open_cards_first_needs_you_first_then_the_finished(tmp_path: Path) -> None:
-    c, _, clock = chief_at(tmp_path)
-
+def test_the_removed_job_paths_are_not_found(tmp_path: Path) -> None:
+    """The chief of staff went on 2026-12-15. An app built before that still asks for its jobs: a plain 404."""
     async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path))
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet)
-        got = await jobs(port, token)
-        assert [j["id"] for j in got["jobs"]] == ["c1", "c2", "c3"] and got["needs_you"] == 3
-        first = got["jobs"][0]
-        assert first == {**c._as_data(c.ledger.get("c1")), **{k: first[k] for k in (
-            "rev", "updated", "line", "steps", "steps_done", "needs_you", "actions")}}      # _as_data, plus
-        assert (first["line"], first["needs_you"], first["actions"]) == ("Waiting on your Go", True, ["go", "drop"])
-        assert (first["steps"], first["steps_done"], first["rev"]) == (3, 2, 1)
-        clock.t += 60
-        assert (await act(port, token, "c2", "done"))[1]["ok"]
-        clock.t += 60
-        assert (await act(port, token, "c3", "go"))[1]["ok"]          # approved, not yet run: no longer needs you
-        got = await jobs(port, token)
-        assert [j["id"] for j in got["jobs"]] == ["c1", "c3", "c2"] and got["needs_you"] == 1
-        c3, c2 = got["jobs"][1], got["jobs"][2]
-        assert (c3["needs_you"], c3["actions"]) == (False, ["drop"])
-        assert (c2["line"], c2["needs_you"], c2["actions"]) == ("Done", False, ["hide"])
-        # owner, 2026-10-26: "I don't need to see Dropped jobs": a dropped card leaves the list at once
-        assert (await act(port, token, "c3", "drop"))[1]["ok"]
-        got = await jobs(port, token)
-        assert [j["id"] for j in got["jobs"]] == ["c1", "c2"] and got["needs_you"] == 1
-        assert c.ledger.get("c3").status == "dropped"                 # the chief's ledger keeps it
-        inlet.chief = None
-        status, _, body = await http(port, "GET", link_chat.JOBS_PATH, token=token)
-        assert status == 503 and json.loads(body)["error"] == link_chat.NO_CHIEF
+        server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)), store=AppStore(tmp_path / "apps"))
+        for method, path in (("GET", "/api/link/jobs"), ("POST", "/api/link/jobs"), ("POST", "/api/link/jobs/c1/go")):
+            assert (await http(port, method, path, token=token))[0] == 404, path
+            assert (await http(port, method, path))[0] == 401, path                    # the token is asked first
+        assert (await http(port, "GET", link_chat.APPS_PATH, token=token))[0] == 200    # positive control
         await server.close()
 
     asyncio.run(go())
 
-
-def test_a_finished_job_can_be_removed_from_work_for_good(tmp_path: Path) -> None:
-    """Owner, 2026-10-10: "i should also have ability to delete completed jobs i dont want to be forced to see
-    them". A finished card leaves the list, stays gone after a restart, and stays in the chief's ledger."""
-    c, f, _ = chief_at(tmp_path)
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path))
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet)
-        assert (await act(port, token, "c2", "hide"))[1] == {"ok": False, "reason": "c2 is still open; drop it first"}
-        await act(port, token, "c2", "done")
-        assert "c2" in [j["id"] for j in (await jobs(port, token))["jobs"]]
-        assert (await act(port, token, "c2", "hide"))[1] == {"ok": True, "hidden": "c2"}
-        assert "c2" not in [j["id"] for j in (await jobs(port, token))["jobs"]]
-        assert c.ledger.get("c2").status == "done"                                 # the chief's record is whole
-        assert (await act(port, token, "c99", "hide"))[0] == 404
-        await server.close()
-
-    asyncio.run(go())
-    again = link_jobs.HiddenJobs(tmp_path / "hidden-jobs.json")                    # a restart reads it back
-    assert again.ids == {"c2"} and "c2" not in [j["id"] for j in link_jobs.list_jobs(c, again.ids)["jobs"]]
-    assert (tmp_path / "hidden-jobs.json").stat().st_mode & 0o777 == 0o600
-    (tmp_path / "bad.json").write_text("{not json")
-    assert link_jobs.HiddenJobs(tmp_path / "bad.json").ids == set()                # unreadable: all shown again
-
-
-def test_only_the_last_twenty_finished_cards_are_listed(tmp_path: Path) -> None:
-    f, clock = Fakes(), Clock(chief_clock(10))
-    c = make(tmp_path / "chief", f, clock)
-
-    async def many() -> None:
-        for _ in range(23):
-            out = await take(c)
-            clock.t += 1
-            await c.done(out["id"])
-        for _ in range(3):                                                      # newer, but dropped: never listed
-            out = await take(c)
-            clock.t += 1
-            c.drop(out["id"])
-
-    asyncio.run(many())
-    got = link_jobs.list_jobs(c)
-    assert len(got["jobs"]) == link_jobs.FINISHED_SHOWN == 20 and got["needs_you"] == 0
-    assert got["jobs"][0]["id"] == "c23" and got["jobs"][-1]["id"] == "c4"      # the newest done, newest first
-    assert all(j["status"] == "done" for j in got["jobs"])
-
-
-def test_each_action_is_the_chiefs_own_method(tmp_path: Path) -> None:
-    c, f, _ = chief_at(tmp_path)
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path))
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet)
-        status, r = await act(port, token, "c1", "go")
-        assert status == 200 and r == {"ok": True, "id": "c1", "phase": 3}
-        approved = [e for e in c.ledger.events("c1") if e["e"] == "approved"]
-        assert len(approved) == 1 and approved[0]["via"] == "id"                     # as "go c1" in Telegram
-        assert c.ledger.get("c1").phase(3).approval is not None
-        assert (await act(port, token, "c2", "raise"))[1] == {"ok": True, "id": "c2", "usd": c.ledger.get("c2").budget.usd,
-                                                             "minutes": c.ledger.get("c2").budget.wall_min}
-        assert c.ledger.get("c2").budget.usd == 2 * c.ledger.get("c3").budget.usd
-        assert (await act(port, token, "c2", "drop"))[1] == {"ok": True, "id": "c2"}
-        assert c.ledger.get("c2").status == "dropped"
-        assert (await act(port, token, "c2", "drop"))[1]["ok"] is False             # the chief's own refusal
-        assert (await act(port, token, "c3", "done"))[1] == {"ok": True, "id": "c3"}
-        assert c.ledger.get("c3").status == "done"
-        assert any(t == "Done: Standing desk (your call)." for t, _ in f.sent)
-        status, r = await act(port, token, "c99", "go")
-        assert status == 404 and r["ok"] is False
-        assert (await http(port, "POST", f"{link_chat.JOBS_PATH}/c1/delete", token=token))[0] == 404
-        assert (await http(port, "GET", f"{link_chat.JOBS_PATH}/c1/go", token=token))[0] == 405
-        assert (await http(port, "POST", link_chat.JOBS_PATH, {"x": 1}, token=token))[0] == 400   # New job: no goal
-        assert (await http(port, "PUT", link_chat.JOBS_PATH, token=token))[0] == 405
-        assert (await act(port, token, "c1", "go", {"rev": "1"}))[0] == 400
-        assert (await act(port, token, "c1", "go", {"rev": True}))[0] == 400
-        assert (await act(port, token, "c1", "go", b"[1]"))[0] == 400
-        await server.close()
-
-    asyncio.run(go())
-    asyncio.run(c.drain())
-    assert [t["card_id"] for t in f.tasks] == ["c1"]                                  # the app's Go ran c1's act
-
-
-def test_a_go_from_the_app_keeps_the_chiefs_rules(tmp_path: Path) -> None:
-    c, f, clock = chief_at(tmp_path)
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path))
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet)
-        assert c.change("c1", {"never": ["over $550"]}, said="keep it under $550")["rev"] == 2
-        status, r = await act(port, token, "c1", "go", {"rev": 1})                    # the card the app showed
-        assert status == 200 and r["ok"] is False and "changed" in r["reason"]
-        assert c.ledger.get("c1").phase(3).approval is None
-        assert (await jobs(port, token))["jobs"][0]["rev"] == 2
-        assert (await act(port, token, "c1", "go", {"rev": 2}))[1]["ok"]              # positive control
-        clock.t = chief_clock(23)                                                              # quiet hours
-        assert (await act(port, token, "c2", "go", {"rev": 1}))[1]["ok"]              # recorded, as in Telegram
-        await server.close()
-
-    asyncio.run(go())
-    asyncio.run(c.drain())
-    assert [t["card_id"] for t in f.tasks] == [] and dispatched(c, "c2", 3) == []     # nothing acts at 23:00
-    clock.t = chief_clock(8, 5, day=30)
-    asyncio.run(c.drain())
-    assert sorted(t["card_id"] for t in f.tasks) == ["c1", "c2"]
-
-
-def doubt(c: Any, cid: str, n: int) -> None:
-    """The act was dispatched and its result will never come (a restart): "I may have done …"."""
-    assert c.ledger.event("dispatched", cid, phase=n)
-    asyncio.run(c._doubt(c.ledger.get(cid), c.ledger.get(cid).phase(n), "restarted"))
-
-
-def test_an_act_that_may_have_happened_gets_no_go_only_the_question(tmp_path: Path) -> None:
-    c, f, _ = chief_at(tmp_path)
-    doubt(c, "c1", 3)
-    doubt(c, "c2", 3)
-    assert c._doubtful(c.ledger.get("c1")) is not None
-    assert [w for _, w in c.choices("c1")] == ["happened c1", "didnt c1"]               # Telegram: no Go button
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path))
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet)
-        first = (await jobs(port, token))["jobs"][0]
-        assert first["id"] == "c1" and first["line"] == "May have happened: check" and first["needs_you"]
-        assert first["actions"] == ["happened", "didnt", "drop"]                       # never "go"
-        status, r = await act(port, token, "c1", "go")
-        assert status == 200 and r["ok"] is False and "may already have done" in r["reason"]
-        status, r = await act(port, token, "c1", "go", {"rev": c.ledger.get("c1").rev})
-        assert r["ok"] is False
-        assert c.ledger.get("c1").phase(3).approval is None                           # nothing approved
-        assert [e for e in c.ledger.events("c1") if e["e"] == "approved"] == []
-        assert (await act(port, token, "c1", "didnt"))[1]["ok"]                      # it didn't: a new Go is asked
-        assert c._doubtful(c.ledger.get("c1")) is None
-        after = (await jobs(port, token))["jobs"]
-        assert next(j for j in after if j["id"] == "c1")["actions"] == ["go", "drop"]
-        assert (await act(port, token, "c1", "go"))[1]["ok"]                         # positive control: now it may
-        assert (await act(port, token, "c2", "happened"))[1]["ok"]                   # it happened: taken as done
-        assert c.ledger.get("c2").phase(3).status == "ok" and c._doubtful(c.ledger.get("c2")) is None
-        assert (await act(port, token, "c3", "happened"))[1]["ok"] is False           # c3 has nothing in doubt
-        await server.close()
-
-    asyncio.run(go())
-
-
-# ---- New job: starting a card from the Work tab ----------------------------------------------------------------
-
-GOAL = "find me a standing desk under $600 and order it"
-
-
-async def new_job(port: int, token: str, body: Any) -> tuple[int, dict[str, Any]]:
-    status, _, raw = await http(port, "POST", link_chat.JOBS_PATH, body, token=token)
-    return status, json.loads(raw)
-
-
-def take_on_script(args: dict[str, Any] = DESK_JOB, *, reply: bool = True) -> Callable[[FakeInlet, str], Any]:
-    """The turn as the brain would take it: the chief's own take_on with the words heard, then its backbrief."""
-
-    async def script(inlet: FakeInlet, app: str) -> None:
-        await asyncio.sleep(0.01)
-        words = inlet.heard[-1][0]
-        out = await inlet.chief.handle("take_on", args, said=words, said_ref="2026-09-29 10:00:00")
-        if out.get("ok"):
-            inlet.filed.setdefault(app, out["id"])           # as TelegramInlet._chief_tool records it
-        if reply:
-            inlet.out(app, out["backbrief"] if out.get("ok") else "Which desk do you mean?")
-        inlet.busy = False
-
-    return script
-
-
-def fresh_chief(tmp_path: Path) -> tuple[Any, Fakes]:
-    f = Fakes()
-    return make(tmp_path / "chief", f, Clock(chief_clock(10))), f
-
-
-def test_the_job_lead_names_no_act() -> None:
-    from eve_bridge.chief import chief_card
-
-    assert chief_card.verbs(link_chat.JOB_LEAD + link_chat.JOB_DETAIL_LEAD) == frozenset()
-    assert chief_card.verbs("order it") == frozenset({"order"})                     # positive control
-
-
-def test_a_new_job_is_heard_as_an_app_turn_and_answers_the_card_it_filed(tmp_path: Path) -> None:
-    c, _ = fresh_chief(tmp_path)
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path), script=take_on_script())
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet, settle_secs=0.01)
-        status, got = await new_job(port, token, {"goal": f"  {GOAL} ", "detail": "  black, 120 cm  "})
-        assert status == 200 and got["ok"] is True, got
-        [(heard, on_call, app)] = inlet.heard
-        assert heard == f"{link_chat.JOB_LEAD}{GOAL}\n\n{link_chat.JOB_DETAIL_LEAD}black, 120 cm"
-        assert on_call is False and app                                    # typed, and an app turn's
-        card = c.ledger.get("c1")
-        assert got["job"] == link_jobs.job_entry(c, card)                    # GET's shape for one job
-        assert got["job"]["id"] == "c1" and got["job"]["title"] == "Standing desk"
-        assert got["said"][0].startswith("On it: Standing desk.") and inlet.delivered == [True]   # read here
-        # the chief's own rules: the act is grounded by the owner's word, and it still waits on a Go
-        assert card.phase(3).door == "one_way" and card.phase(3).grounded and card.phase(3).approval is None
-        listed = await jobs(port, token)
-        assert [j["id"] for j in listed["jobs"]] == ["c1"]
-        await server.close()
-
-    asyncio.run(go())
-
-
-def test_a_new_job_the_brain_does_not_file_says_so_and_files_nothing(tmp_path: Path) -> None:
-    c, _ = fresh_chief(tmp_path)
-    bad = {**DESK_JOB, "kind": "bogus"}                                      # chief_card.parse refuses it
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path), script=take_on_script(bad))
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet, settle_secs=0.01)
-        status, got = await new_job(port, token, {"goal": GOAL})
-        assert status == 200 and got == {"ok": False, "said": ["Which desk do you mean?"],
-                                          "reason": "eve answered without starting a job"}
-        assert c.ledger.all() == [] and len(inlet.heard) == 1
-        await server.close()
-
-    asyncio.run(go())
-
-
-def test_a_new_job_retried_with_its_client_id_is_heard_once(tmp_path: Path) -> None:
-    c, _ = fresh_chief(tmp_path)
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path), script=take_on_script())
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet, settle_secs=0.01)
-        body = {"goal": GOAL, "client_id": "job-1234abcd"}
-        first, second = await asyncio.gather(new_job(port, token, body), new_job(port, token, body))
-        assert first[1]["job"]["id"] == second[1]["job"]["id"] == "c1"
-        third = await new_job(port, token, body)                             # after it finished: the same card
-        assert third[1]["ok"] and third[1]["job"]["id"] == "c1"
-        assert len(inlet.heard) == 1 and [x.id for x in c.ledger.all()] == ["c1"]
-        other = await new_job(port, token, {"goal": GOAL, "client_id": "job-5678efgh"})   # positive control
-        assert other[1]["job"]["id"] == "c2" and len(inlet.heard) == 2
-        await server.close()
-
-    asyncio.run(go())
-
-
-def test_a_new_job_answers_the_card_its_own_turn_filed_not_a_newer_one(tmp_path: Path) -> None:
-    """Gap 2 (2026-10-09): while the New job's turn runs, another turn (a chat turn) files a card after it. The
-    endpoint answers the card its own turn's take_on filed, never the newest."""
-    f, clock = Fakes(), Clock(chief_clock(10))
-    c = make(tmp_path / "chief", f, clock)
-    other_job = {**DESK_JOB, "title": "Dentist", "end_state": "A dentist visit is booked."}
-
-    async def script(inlet: FakeInlet, app: str) -> None:
-        await asyncio.sleep(0.01)
-        words = inlet.heard[-1][0]
-        out = await inlet.chief.handle("take_on", DESK_JOB, said=words, said_ref="2026-09-29 10:00:00")
-        inlet.filed.setdefault(app, out["id"])
-        clock.t += 60                                       # a minute later, another turn files its own card
-        other = await inlet.chief.handle("take_on", other_job, said="book the dentist and order it",
-                                         said_ref="2026-09-29 10:01:00")
-        inlet.filed.setdefault("another-turn-0001", other["id"])
-        await asyncio.sleep(0.05)
-        inlet.out(app, out["backbrief"])
-        inlet.busy = False
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path), script=script)
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet, settle_secs=0.01)
-        status, got = await new_job(port, token, {"goal": GOAL})
-        assert status == 200 and got["ok"] is True, got
-        assert [x.id for x in c.ledger.all()] == ["c1", "c2"]                    # two cards, c2 the newer
-        assert c.ledger.get("c2").created > c.ledger.get("c1").created
-        assert got["job"]["id"] == "c1" and got["job"]["title"] == "Standing desk"   # its own, not the newest
-        await server.close()
-
-    asyncio.run(go())
-
-
-def test_a_new_job_whose_turn_filed_nothing_is_not_handed_another_turns_card(tmp_path: Path) -> None:
-    """The New job's turn files no card while another turn files one: the answer is the no-card answer."""
-    c, _ = fresh_chief(tmp_path)
-
-    async def script(inlet: FakeInlet, app: str) -> None:
-        await asyncio.sleep(0.01)
-        other = await inlet.chief.handle("take_on", DESK_JOB, said=GOAL, said_ref="2026-09-29 10:00:00")
-        inlet.filed.setdefault("another-turn-0001", other["id"])
-        inlet.out(app, "Which desk do you mean?")
-        inlet.busy = False
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path), script=script)
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet, settle_secs=0.01)
-        status, got = await new_job(port, token, {"goal": GOAL})
-        assert status == 200 and got == {"ok": False, "said": ["Which desk do you mean?"],
-                                          "reason": "eve answered without starting a job"}
-        assert [x.id for x in c.ledger.all()] == ["c1"]                          # positive control: it was filed
-        await server.close()
-
-    asyncio.run(go())
-
-
-def test_a_new_job_still_running_at_its_limit_says_so(tmp_path: Path) -> None:
-    c, _ = fresh_chief(tmp_path)
-
-    async def never(inlet: FakeInlet, app: str) -> None:
-        await asyncio.sleep(30)
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path), script=never)
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet, settle_secs=0.01, job_secs=0.2)
-        status, got = await new_job(port, token, {"goal": GOAL})
-        assert status == 200 and got["ok"] is False and "still on it" in got["reason"]
-        await server.close()
-
-    asyncio.run(go())
-
-
-@pytest.mark.parametrize("body,status", [
-    ({}, 400),
-    ({"goal": ""}, 400),
-    ({"goal": "   "}, 400),
-    ({"goal": 5}, 400),
-    ({"goal": "x" * (link_chat.MAX_GOAL_CHARS + 1)}, 400),
-    ({"goal": "ok", "detail": "x" * (link_chat.MAX_DETAIL_CHARS + 1)}, 400),
-    ({"goal": "ok", "detail": ["no"]}, 400),
-    ({"goal": "ok", "client_id": "x" * (link_chat.MAX_CLIENT_ID_CHARS + 1)}, 400),
-    (b"[1]", 400),
-    (b"not json", 400),
-    ({"goal": "x" * (link_chat.MAX_BODY_BYTES + 10)}, 413),
-])
-def test_the_limits_on_a_new_job(tmp_path: Path, body: Any, status: int) -> None:
-    c, _ = fresh_chief(tmp_path)
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path), script=take_on_script())
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet)
-        assert (await http(port, "POST", link_chat.JOBS_PATH, body, token=token))[0] == status
-        assert inlet.heard == [] and c.ledger.all() == []
-        await server.close()
-
-    asyncio.run(go())
-
-
-def test_a_new_job_needs_the_token_the_chief_and_the_chat(tmp_path: Path) -> None:
-    c, _ = fresh_chief(tmp_path)
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path), script=take_on_script())
-        inlet.chief = c
-        server, port, token = await serve(tmp_path, inlet, settle_secs=0.01)
-        body = {"goal": GOAL}
-        assert (await http(port, "POST", link_chat.JOBS_PATH, body))[0] == 401
-        assert (await http(port, "POST", link_chat.JOBS_PATH, body, token=token[:-1]))[0] == 401
-        assert (await http(port, "POST", link_chat.JOBS_PATH, body, token=token, origin="null"))[0] == 403
-        inlet.chief = None
-        assert await new_job(port, token, body) == (503, {"ok": False, "error": link_chat.NO_CHIEF})
-        inlet.chief, inlet._chat_id = c, None
-        assert await new_job(port, token, body) == (503, {"ok": False, "error": link_chat.NO_CHAT})
-        assert inlet.heard == [] and c.ledger.all() == []
-        inlet._chat_id = OWNER
-        assert (await new_job(port, token, body))[1]["ok"]                    # positive control
-        await server.close()
-
-    asyncio.run(go())
-
-
-def test_a_new_job_through_the_real_chat_is_the_brains_take_on(tmp_path: Path,
-                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
-    """The real TelegramInlet and a real Chief: one model call, its take_on filed by the chief's own handle with
-    its door floor, the same tools and instructions as any chat turn, and the backbrief sent as take_on's always is."""
-    from test_telegram_chief import CLOCK_NOTE
-    from test_telegram_chief import Rig as ChiefRig
-
-    from eve_bridge.chief import chief
-    from eve_bridge.core import system_context
-
-    monkeypatch.setattr(system_context, "context", lambda: CLOCK_NOTE)
-    monkeypatch.delenv("EVE_CHIEF", raising=False)
-    rig = ChiefRig(tmp_path, FakeApi(), FakeCreate(call("take_on", DESK_JOB)), with_chief=True)
-    rig.inlet._chat_id = OWNER
-
-    async def go() -> None:
-        server, port, token = await serve(tmp_path, rig.inlet, settle_secs=0.01)
-        status, got = await new_job(port, token, {"goal": GOAL})
-        assert status == 200 and got["ok"], got
-        assert len(rig.create.requests) == 1                                 # take_on ends the turn
-        body = rig.create.requests[0]
-        assert "take_on" in {t.get("name") for t in body["tools"]}
-        assert chief.instructions() in body["instructions"]
-        assert any(f"{link_chat.JOB_LEAD}{GOAL}" in json.dumps(item) for item in body["input"])
-        card = rig.chief.ledger.get("c1")
-        assert got["job"] == link_jobs.job_entry(rig.chief, card)
-        assert card.phase(3).door == "one_way" and card.phase(3).grounded and card.phase(3).approval is None
-        # the card is the one this turn's take_on filed, recorded against the app turn's id (gap 2)
-        [(turn, cid)] = rig.inlet._app_filed.items()
-        assert cid == "c1" and rig.inlet.app_filed(turn) == "c1" and rig.inlet.app_filed("another") is None
-        # the backbrief goes through tell_owner as every take_on's does, and, the owner being in the app, to the
-        # app with its Change and Drop as the words that answer them; nothing went to Telegram (gap 1)
-        assert rig.api.sent == [] and rig.api.buttons == []
-        [said] = got["said"]
-        assert said.startswith(f"**{chat_lines.CHIEF_TITLE}**\n\nOn it: Standing desk.")
-        assert said.endswith('Reply "change c1" or "drop c1".')
-        await server.close()
-
-    asyncio.run(go())
-    bot_api.unhide_tokens()
-
-
-# ---- the owner's apps ---------------------------------------------------------------------------------------
 
 def test_apps_are_listed_and_open_with_a_fresh_app_token(tmp_path: Path) -> None:
     store = AppStore(tmp_path / "apps")
@@ -1653,9 +1176,6 @@ def updates_at(tmp_path: Path, client: Any = None, env: Optional[dict[str, str]]
             root.mkdir(exist_ok=True)
             (root / "bills.md").write_text("# Bills\n- [ ] Pay the water bill by Oct 20\n")
             return root
-
-        def chief(self) -> Any:
-            return None
 
     return Updates(path=tmp_path / "updates.json", sources=OneNote(records_dir=lambda: None, hidden=lambda: None),
                    client=lambda: client, environ=env if env is not None else {})

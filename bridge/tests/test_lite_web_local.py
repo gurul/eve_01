@@ -29,7 +29,6 @@ from test_link_chat import FakeInlet, events, store_at, two_lines
 
 from eve_bridge.chat import bot_api
 from eve_bridge.link.link_chat import LinkChat
-from eve_bridge.link.link_jobs import HiddenJobs
 from eve_bridge.link.link_uploads import UploadStore
 from eve_bridge.lite import lite_web, onboarding, web_auth
 from eve_bridge.lite.composio_connect import APPS
@@ -319,7 +318,7 @@ async def until(pred: Any, secs: float = 10.0) -> None:
 
 def link_door(tmp_path: Path, inlet: Any) -> LinkChat:
     return LinkChat(lambda: inlet, uploads=UploadStore(tmp_path / "uploads"),
-                    hidden=HiddenJobs(tmp_path / "hidden-jobs.json"), settle_secs=0.01)
+                    settle_secs=0.01)
 
 
 @pytest.fixture(autouse=True)

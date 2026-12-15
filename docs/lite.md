@@ -213,7 +213,7 @@ Mac. It lasts 5 years; the certificate the LAN door serves lasts 397 days.
   room notes.
 - Claude Code: its hooks, the relay, coding sessions and the Work tab.
 - The desk voice and wake word, the robot, the Voice PE, lights, Spotify, the Fire TV, Pika and the OBSBOT camera.
-- The chief of staff, Updates, the app builder, phone location, file sharing, the second-brain vault, AgentCard,
+- Updates, the app builder, phone location, file sharing, the second-brain vault, AgentCard,
   America, OpenTable, Canvas, the rundown and the learning server.
 - Direct Google, GitHub and Maps (no Google keys, no Google OAuth client), TinyFish, Firecrawl, Monid and the hosted
   page reader.

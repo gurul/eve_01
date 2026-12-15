@@ -9,7 +9,7 @@ view and does all its networking natively (ios/EveLink); this module is the daem
   inlet's ``_FROM_APP``). The answer streams back as OpenAI Chat Completions SSE chunks, one eve line at a time
   (lines after the first are joined by a blank line), then ``data: [DONE]``. A ``: ping`` comment every
   ``PING_SECS`` keeps the tunnel from timing out a quiet stream. The stream ends when no turn the owner started is
-  in flight (``TelegramInlet.owner_busy``), when the turn asks the owner something (a chief's Go, an approval: the
+  in flight (``TelegramInlet.owner_busy``), when the turn asks the owner something (an approval: the
   answer is the owner's next text from the app), or after ``TURN_SECS``. The same ``client_id`` again within
   ``DEDUPE_SECS`` (the phone retried after a drop) is never heard twice: it streams the first turn's reply.
 * ``GET /api/link/messages?after=<cursor>&wait=<0..25>``: the conversation as the transcript has it
@@ -26,32 +26,6 @@ view and does all its networking natively (ios/EveLink); this module is the daem
 * ``POST /api/link/turn`` also takes ``"cards"``: the card engine the client draws. The iPhone app draws cards
   natively and sends ``"json-render"``; that turn writes json-render blocks whatever EVE_CARD_ENGINE says
   (``turn_engine``, ``drawing``). Any other value, or none, follows the switch.
-* ``GET /api/link/jobs``: the chief's cards (chief.py) for the app's Work view, each ``Chief._as_data`` plus
-  ``rev``, a status ``line``, the steps done, ``needs_you`` and the ``actions`` that apply now; open cards first
-  (the ones that need the owner first), then the last ``FINISHED_SHOWN`` done. A dropped card is never listed. 503
-  when the chief is off.
-* ``POST /api/link/jobs`` ``{"goal", "detail"?, "client_id"?}`` (owner, 2026-10-09: "work tab should allow me to start
-  long horizon task not only just track"): the Work tab's New job. A card comes only from the brain's ``take_on``
-  (chief_card.parse needs its whole shape), so the words are heard as an app turn, exactly as ``POST
-  /api/link/turn`` hears typed words, led by ``JOB_LEAD``: the brain, its tools, take_on's parse, door floor and
-  backbrief, and every chief rule after it are the chat's own, and nothing here files a card. The request waits
-  for that turn (at most ``JOB_SECS``) and answers ``{"ok": true, "job": <one card as GET gives it>, "said": [...]}``
-  for the card that turn's own take_on filed (``TelegramInlet.app_filed``, keyed by the turn's id: a card another
-  turn files meanwhile is never returned), or ``{"ok": false, "reason", "said"}`` when the brain answered without
-  one (a question back, a one-step task, a refused card). ``said``: eve's lines on that turn, OpenUI programs made
-  plain; take_on's backbrief is one of them, with its Change and Drop as the words that answer them
-  (``telegram.reply_words``), and the chat shows it from the transcript.
-  The same ``client_id`` within ``DEDUPE_SECS`` (the phone retried) waits for the first request's turn, never a
-  second card. 503 ``NO_CHIEF`` when the chief is off, ``NO_CHAT`` when the chat is not running.
-* ``POST /api/link/jobs/<id>/<go|done|drop|raise|happened|didnt>``: the chief's own methods (``approve(via="id")``,
-  ``done``, ``drop``, ``raise_budget``, ``happened``, ``didnt``), exactly as "go c12" and the other code words in
-  Telegram, with every chief rule they keep; a Go may carry the ``rev`` the app showed, and a card changed since is
-  refused. A Go on a card whose act may already have happened is refused: the app offers "It happened" and "It
-  didn't" there, as Telegram's buttons do (Chief.choices), and a deliberate re-run stays the typed "go c12".
-  Their dict is the answer.
-* ``POST /api/link/jobs/<id>/hide`` (owner, 2026-10-10: "i should also have ability to delete completed jobs i dont
-  want to be forced to see them"): a finished card leaves the Work list for good (``HiddenJobs``); the chief's
-  ledger keeps it, so its record and memory stay whole. An open card is refused: Drop ends it first.
 * ``POST /api/link/upload``: one attachment (a photo, a PDF, a text file or an Office document; link_uploads.py),
   the raw bytes as the body, its name in ``X-Filename`` (percent-encoded), at most ``link_uploads.MAX_BYTES``. The
   answer is ``{"ok": true, "id", "kind", "name", "mime", "size"}``; 413 too large, 415 a type eve does not take.
@@ -122,7 +96,7 @@ view and does all its networking natively (ios/EveLink); this module is the daem
   are"): iOS's visits (arrived / departed at a place, with its nearest point of interest), the Settings row's
   counts, and forgetting the whole history. 403 while ``EVE_PLACES`` or ``EVE_PHONE_LOCATION`` is off.
 * ``GET /api/link/today`` (link_today.py, docs/widget.md): the home-screen widget's one read. What needs the owner
-  and what is going (the chief's open cards and the watches), the calendar's events left today and what plays now
+  and what is going (the watches), the calendar's events left today and what plays now
   (Spotify, the TV), each source within its own short limit; one that is off or fails is left out and named in
   ``sources``, never failing the answer.
 * ``GET /api/link/topics?limit=<1..60>`` and ``POST /api/link/topics/bookmark`` ``{"id", "on"}`` (link_topics.py,
@@ -131,7 +105,7 @@ view and does all its networking natively (ios/EveLink); this module is the daem
 * ``GET /api/link/updates``, ``POST /api/link/updates/dismiss`` ``{"id"}`` and ``POST /api/link/updates/refresh``
   (updates.py, docs/updates.md; owner, 2026-10-12: "find actionable steps from our emails notes everything we have and
   suggest things"): the Updates pane's cards, each one sentence (a verb and the rest), made in the background from
-  the owner's mail, calendar, notes, journal and the chief's cards. Dismiss hides every card citing the dismissed
+  the owner's mail, calendar, notes and journal. Dismiss hides every card citing the dismissed
   card's sources for 30 days; refresh starts one rebuild and never waits for the model (``started: false`` while one
   runs). With ``EVE_UPDATES=0`` the list is empty and nothing is read.
 
@@ -162,7 +136,7 @@ nothing is lost and the owner still gets a notification; an OpenUI Lang program 
 program as written (``history_text``), so a follow-up has what the block held. Photos and files reach the app as
 transcript lines (above) and still go through the Bot API as before (Telegram, or the notifier when it is muted). Web
 App buttons and a task's progress card (its Stop button is edited in place) stay in Telegram: the app has no channel
-for them yet. The SAY buttons under eve's own messages (take_on's Change and Drop, a card's buttons) reach the app
+for them yet. The SAY buttons under eve's own messages (an app's ask) reach the app
 as the words that answer them, as a picker's do (TelegramInlet.tell_owner, ``_send_choices``).
 
 **Generative UI.** For an app turn the brain's instructions also carry when to use OpenUI (``APP_RULE``, first, with
@@ -202,20 +176,18 @@ from .link_cards import PROMPT_PATH as PROMPT_PATH
 from .link_cards import app_after_tool as app_after_tool
 from .link_cards import app_block as app_block
 from .link_cards import card_words as card_words
-from .link_cards import controls_listing, strip_openui, turn_engine
+from .link_cards import controls_listing, turn_engine
 from .link_cards import drawing as drawing
 from .link_cards import history_text as history_text
 from .link_cards import repair_cards as repair_cards
-from .link_jobs import HiddenJobs, job_entry, list_jobs
+from .link_cards import strip_openui as strip_openui
 
 log = logging.getLogger(__name__)
 
 TURN_PATH = "/api/link/turn"
 MESSAGES_PATH = "/api/link/messages"
-JOBS_PATH = "/api/link/jobs"
 APPS_PATH = "/api/link/apps"
 UPLOAD_PATH = "/api/link/upload"
-JOB_ACTION_RE = re.compile(r"^/api/link/jobs/(c\d{1,6})/([a-z]{1,16})$")
 APP_OPEN_RE = re.compile(r"^/api/link/apps/([A-Za-z0-9_-]{1,80})/open$")
 CONTROLS_PATH = "/api/link/controls"
 CONTROL_RE = re.compile(r"^/api/link/controls/([a-z][a-z0-9]{0,15})$")   # an app's slot (app_registry.name_problem)
@@ -246,22 +218,13 @@ SESSION_RE = re.compile(r"^/api/link/sessions/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{
                         r"(?:/(reply|stop|continue))?$")
 # one kept upload's bytes, full size; anything after the prefix that is not 32 hex is a 404 (never a path)
 FILE_RE = re.compile(r"^/api/link/file/([^/]{0,64})$")
-PATHS = (TURN_PATH, MESSAGES_PATH, JOBS_PATH, APPS_PATH, UPLOAD_PATH, CONTROLS_PATH, TODAY_PATH, *STREAM_PATHS,
+PATHS = (TURN_PATH, MESSAGES_PATH, APPS_PATH, UPLOAD_PATH, CONTROLS_PATH, TODAY_PATH, *STREAM_PATHS,
          UPDATES_PATH, UPDATES_DISMISS_PATH, UPDATES_REFRESH_PATH, LOCATION_PATH, SESSIONS_PATH, SESSION_START_PATH,
          SESSION_FOLDERS_PATH, TOPICS_PATH, TOPICS_BOOKMARK_PATH, MUSE_PATH, VISIT_PATH, PLACES_PATH, PLACES_FORGET_PATH, TRACK_PATH)
 POST_PATHS = (TURN_PATH, UPLOAD_PATH, UPDATES_DISMISS_PATH, UPDATES_REFRESH_PATH, LOCATION_PATH, SESSION_START_PATH,
               TOPICS_BOOKMARK_PATH, VISIT_PATH, PLACES_FORGET_PATH, TRACK_PATH)
 MAX_CARD_ID_CHARS = 64                # a dismissed Updates card's id (updates.card_id: 12 hex)
 GRADES = ("auto", "instant", "think")    # telegram.GRADES: the speed dial
-JOB_ACTIONS = ("go", "done", "drop", "raise", "happened", "didnt", "hide")
-MAX_GOAL_CHARS = 1000                 # a New job's goal, after trimming
-MAX_DETAIL_CHARS = 2000               # and its details
-# What a New job's words are led by when heard: the Work tab's button said it, so the brain hears it. No word in it
-# is consequential (chief_card.verbs), so it never grounds a one-way step the owner did not name (test_link_chat).
-JOB_LEAD = "Take this on as a job: "
-JOB_DETAIL_LEAD = "Details: "
-JOB_SECS = 90.0                       # the longest a New job waits for its turn (the app waits 120 s)
-JOB_GRACE_SECS = 5.0                  # once the card is filed, how long the turn gets to finish its backbrief
 MAX_TEXT_CHARS = 4000                 # one message from the app, after trimming
 MAX_CLIENT_ID_CHARS = 64
 MAX_ATTACHMENTS = 4                   # attachments on one turn
@@ -296,7 +259,6 @@ REASONS = {200: "OK", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden",
            405: "Method Not Allowed", 409: "Conflict", 411: "Length Required", 413: "Payload Too Large",
            415: "Unsupported Media Type", 500: "Internal Server Error", 503: "Service Unavailable"}
 NO_CHAT = "eve's chat isn't running, or no owner has texted it yet"
-NO_CHIEF = "eve's chief of staff is off on this Mac (EVE_CHIEF), so there are no jobs"
 NO_APPS = "the app builder is off on this Mac, so there are no apps"
 NO_CONTROL = {**{a.slot: a.no_control for a in app_registry.APPS},
               "memory": "eve's memory is off on this Mac (EVE_MEMORY).",
@@ -521,7 +483,7 @@ class LinkChat:
     def __init__(self, inlet: Callable[[], Any], *, clock: Callable[[], float] = time.monotonic,
                  turn_secs: float = TURN_SECS, ping_secs: float = PING_SECS, settle_secs: float = SETTLE_SECS,
                  poll_secs: float = POLL_SECS, uploads: Any = None, today: Any = None,
-                 job_secs: float = JOB_SECS, hidden: Optional[HiddenJobs] = None, updates: Any = None,
+                 updates: Any = None,
                  work: Optional[Callable[[], Any]] = None, bookmarks: Any = None,
                  titler: Any = None) -> None:
         from ..link.link_today import Today
@@ -539,9 +501,6 @@ class LinkChat:
         self.uploads = uploads if uploads is not None else UploadStore()   # link_uploads.UploadStore
         self._clock = clock
         self.turn_secs, self.ping_secs, self.settle_secs, self.poll_secs = turn_secs, ping_secs, settle_secs, poll_secs
-        self.job_secs = job_secs
-        self.hidden = hidden if hidden is not None else HiddenJobs()     # finished cards removed from Work
-        self._job_starts: dict[str, _Turn] = {}             # New job client_id -> its turn
         self._turns: dict[str, _Turn] = {}                 # by turn id, oldest first
         self._by_client: dict[str, _Turn] = {}
         self._drivers: set[asyncio.Task] = set()
@@ -645,19 +604,17 @@ class LinkChat:
         if scheme.lower() != "bearer" or token_check is None or not token_check(presented.strip()):
             await self._json(writer, 401, {"ok": False, "error": "the link token is missing or wrong"})
             return
-        action = JOB_ACTION_RE.match(path)
         app_open = APP_OPEN_RE.match(path)
         control = CONTROL_RE.match(path)
         file = FILE_RE.match(path)
         session = SESSION_RE.match(path)
         if (path not in PATHS and app_open is None and file is None and session is None
-                and (action is None or action.group(2) not in JOB_ACTIONS)
                 and (control is None or control.group(1) not in CONTROLS)):
             await self._json(writer, 404, {"ok": False, "error": "not found"})
             return
-        if path in (JOBS_PATH, MUSE_PATH) and method in ("GET", "POST"):
-            pass                                            # GET lists or reads; POST starts a job or flips Muse
-        elif method != ("POST" if path in POST_PATHS or action or app_open or control
+        if path == MUSE_PATH and method in ("GET", "POST"):
+            pass                                            # GET reads; POST flips Muse
+        elif method != ("POST" if path in POST_PATHS or app_open or control
                         or (session is not None and session.group(2)) else "GET"):
             await self._json(writer, 405, {"ok": False, "error": "wrong method"})
             return
@@ -666,9 +623,6 @@ class LinkChat:
             return
         if path in (SESSIONS_PATH, SESSION_START_PATH, SESSION_FOLDERS_PATH) or session is not None:
             await self._sessions(path, session, headers, reader, writer)
-            return
-        if path == JOBS_PATH or action is not None:
-            await self._jobs(headers, reader, writer, action, method)
             return
         if path == APPS_PATH or app_open is not None:
             await self._apps(apps, headers, writer, app_open.group(1) if app_open else None)
@@ -1041,160 +995,6 @@ class LinkChat:
                      + data)
         await writer.drain()
         log.info("link chat: file %s sent (%s, %d bytes)", upload.id, upload.kind, len(data))
-
-    async def _jobs(self, headers: dict[str, str], reader: asyncio.StreamReader, writer: asyncio.StreamWriter,
-                    action: Optional[re.Match[str]], method: str = "GET") -> None:
-        """``GET /api/link/jobs`` or ``POST /api/link/jobs/<id>/<action>``: the chief's cards and its own methods,
-        as the Telegram code words call them (telegram.TelegramInlet._chief_command). ``POST /api/link/jobs``: a
-        New job (``_new_job``)."""
-        inlet = self._inlet()
-        chief = getattr(inlet, "chief", None) if inlet is not None else None
-        if chief is None:
-            if method == "POST":
-                await self._discard(reader, _length(headers))
-            await self._json(writer, 503, {"ok": False, "error": NO_CHIEF})
-            return
-        if action is None and method == "POST":
-            await self._new_job(inlet, chief, headers, reader, writer)
-            return
-        if action is None:
-            await self._json(writer, 200, list_jobs(chief, self.hidden.ids))
-            return
-        cid, verb = action.group(1), action.group(2)
-        body = await self._optional_body(headers, reader, writer)
-        if body is None:
-            return
-        rev = body.get("rev")
-        if rev is not None and (not isinstance(rev, int) or isinstance(rev, bool)):
-            await self._json(writer, 400, {"ok": False, "error": "rev must be a whole number"})
-            return
-        if chief.ledger.get(cid) is None:
-            await self._json(writer, 404, {"ok": False, "reason": f"there is no card {cid}"})
-            return
-        if verb == "go" and chief._doubtful(chief.ledger.get(cid)) is not None:
-            # via="id" skips the chief's own in-doubt refusal (typed "go c12" is a deliberate re-run); a tap is not
-            await self._json(writer, 200, {"ok": False, "reason": f"{cid} may already have done that; "
-                                                                    "say whether it happened first"})
-            return
-        if verb == "hide":
-            if not chief.ledger.get(cid).terminal:
-                await self._json(writer, 200, {"ok": False, "reason": f"{cid} is still open; drop it first"})
-                return
-            try:
-                self.hidden.add(cid)
-            except OSError as e:
-                log.warning("link chat: could not hide %s (%s)", cid, type(e).__name__)
-                await self._json(writer, 500, {"ok": False, "reason": "I couldn't remove that just now."})
-                return
-            log.info("link chat: hide %s from the app: ok", cid)
-            await self._json(writer, 200, {"ok": True, "hidden": cid})
-            return
-        try:
-            if verb == "go":
-                result = chief.approve(cid, via="id", rev=rev)   # the owner's yes, as "go c12" in Telegram
-            elif verb == "done":
-                result = await chief.done(cid)
-            elif verb == "drop":
-                result = chief.drop(cid)
-            elif verb == "happened":
-                result = await chief.happened(cid)
-            elif verb == "didnt":
-                result = chief.didnt(cid)
-            else:
-                result = chief.raise_budget(cid)
-        except asyncio.CancelledError:
-            raise
-        except Exception as e:  # noqa: BLE001 — the type only
-            log.warning("link chat: the chief's %s on %s failed (%s)", verb, cid, type(e).__name__)
-            await self._json(writer, 500, {"ok": False, "reason": "I couldn't do that just now."})
-            return
-        log.info("link chat: %s %s from the app: %s", verb, cid, "ok" if result.get("ok") else "refused")
-        await self._json(writer, 200, result)
-
-    async def _new_job(self, inlet: Any, chief: Any, headers: dict[str, str], reader: asyncio.StreamReader,
-                       writer: asyncio.StreamWriter) -> None:
-        """``POST /api/link/jobs``: the owner's goal heard as an app turn led by ``JOB_LEAD``; the card is whatever
-        that turn's take_on filed. Nothing here parses, files or approves a card: the brain and the chief do, on
-        their own path, with every gate they keep (a one-way step still waits on its Go)."""
-        body = await self._optional_body(headers, reader, writer)
-        if body is None:
-            return
-        goal, detail, client_id = body.get("goal"), body.get("detail", ""), body.get("client_id", "")
-        detail = "" if detail is None else detail
-        if not isinstance(goal, str) or not isinstance(detail, str) or not isinstance(client_id, str):
-            await self._json(writer, 400, {"ok": False, "error": "goal, detail and client_id must be strings"})
-            return
-        goal, detail = goal.strip(), detail.strip()
-        if not 1 <= len(goal) <= MAX_GOAL_CHARS:
-            await self._json(writer, 400, {"ok": False, "error": f"goal must be 1 to {MAX_GOAL_CHARS} characters"})
-            return
-        if len(detail) > MAX_DETAIL_CHARS:
-            await self._json(writer, 400, {"ok": False, "error": f"detail is at most {MAX_DETAIL_CHARS} characters"})
-            return
-        if len(client_id) > MAX_CLIENT_ID_CHARS:
-            await self._json(writer, 400, {"ok": False, "error": f"client_id is at most {MAX_CLIENT_ID_CHARS}"})
-            return
-        if getattr(inlet, "_chat_id", None) is None:
-            await self._json(writer, 503, {"ok": False, "error": NO_CHAT})
-            return
-        self._attach(inlet)
-        self._prune()
-        now = self._clock()
-        for key, old in list(self._job_starts.items()):
-            if old.done and now - old.born >= DEDUPE_SECS:
-                del self._job_starts[key]
-        kept = self._job_starts.get(client_id) if client_id else None
-        if kept is not None:
-            log.info("link chat: the same New job again; its turn %s is waited on, not heard twice", kept.id)
-            turn = kept
-            turn.readers += 1
-        else:
-            turn = _Turn(id=turn_id("", self._turns), client_id="", born=now)
-            # This request reads the turn before the words are heard: its lines come back here, never to Telegram
-            # for want of a reader (as _turn does).
-            turn.readers += 1
-            self._start(inlet, turn, JOB_LEAD + goal + (f"\n\n{JOB_DETAIL_LEAD}{detail}" if detail else ""))
-            if turn.done and not turn.chunks:
-                turn.readers -= 1
-                await self._json(writer, 500, {"ok": False, "reason": "eve couldn't start that just now."})
-                return
-            if client_id:
-                self._job_starts[client_id] = turn
-        try:
-            card = await self._await_card(inlet, chief, turn)
-        finally:
-            turn.readers -= 1
-        said = [s for s in (strip_openui(c).strip() for c in turn.chunks) if s]
-        log.info("link chat: New job, turn %s (%d+%d chars): %s", turn.id, len(goal), len(detail),
-                 card.id if card is not None else "no card")
-        if card is not None:
-            await self._json(writer, 200, {"ok": True, "job": job_entry(chief, card), "said": said})
-        elif turn.done:
-            await self._json(writer, 200, {"ok": False, "said": said,
-                                           "reason": "eve answered without starting a job"})
-        else:
-            await self._json(writer, 200, {"ok": False, "said": said,
-                                           "reason": "eve is still on it; the job shows in Work once it is filed"})
-
-    async def _await_card(self, inlet: Any, chief: Any, turn: _Turn) -> Any:
-        """The card this turn's own take_on filed (``TelegramInlet.app_filed``, recorded against the turn's id),
-        or None, once the turn is over; the turn gets at most ``job_secs``, and ``JOB_GRACE_SECS`` once the card is
-        there (its backbrief is said right after it is filed). A card another turn files meanwhile (a chat turn, a
-        second New job) is never this one's."""
-        filed = getattr(inlet, "app_filed", None)
-        found_at: Optional[float] = None
-        while True:
-            changed = turn.changed                          # taken before the read: no poke is missed
-            cid = filed(turn.id) if filed is not None else None
-            card = chief.ledger.get(cid) if cid else None
-            now = self._clock()
-            if card is not None and found_at is None:
-                found_at = now
-            if (turn.done or now - turn.born >= self.job_secs
-                    or (found_at is not None and now - found_at >= JOB_GRACE_SECS)):
-                return card
-            with contextlib.suppress(asyncio.TimeoutError):
-                await asyncio.wait_for(changed.wait(), self.settle_secs)
 
     async def _optional_body(self, headers: dict[str, str], reader: asyncio.StreamReader,
                              writer: asyncio.StreamWriter) -> Optional[dict[str, Any]]:

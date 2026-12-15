@@ -13,9 +13,7 @@ Its character, physical controls and ability to act belong together.
   give you direct control alongside speech. The robot's
   [personality](stackchan/personality.md) adds expression to that interface.
 - **Help with getting things done.** Computer tasks, room controls and notes
-  sit alongside each other. Multi-step
-  [job cards](stackchan/chief.md) state their intended outcome and check
-  evidence before calling the work done.
+  sit alongside each other.
 - **Memory you can inspect and correct.** The diary of observations and the record
   of what you said are separate. Conversation memory is off by default; when
   enabled, its files live on the Mac, its records can be edited, and forgetting

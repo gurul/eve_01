@@ -30,7 +30,6 @@ from test_telegram import (
 from eve_bridge.chat import bot_api, choices, self_context, telegram
 from eve_bridge.chat import lines as chat_lines
 from eve_bridge.daemon import Daemon
-from eve_bridge.host.doors import DoorsHost
 from eve_bridge.services import agentcard
 from eve_bridge.voice import phone_call
 
@@ -362,7 +361,7 @@ def test_real_client_through_chat_waits_for_owner_then_sends_exact_vault_request
 def test_daemon_prerequisites_factory_and_safe_self_context(monkeypatch: pytest.MonkeyPatch) -> None:
     env = {"EVE_TELEGRAM": "1", "EVE_TELEGRAM_TOKEN": "mock-telegram-token",
            "EVE_TELEGRAM_OWNER": str(OWNER), "EVE_WATCH": "0", "EVE_COMPOSIO": "0", "EVE_APPS": "0",
-           "EVE_CHIEF": "off", "EVE_AGENTCARD": "1", "AGENTCARD_ACCESS_TOKEN": "SECRET_TOKEN"}
+           "EVE_AGENTCARD": "1", "AGENTCARD_ACCESS_TOKEN": "SECRET_TOKEN"}
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
@@ -374,7 +373,6 @@ def test_daemon_prerequisites_factory_and_safe_self_context(monkeypatch: pytest.
     monkeypatch.setattr(agentcard, "make_agentcard", factory)
     assert Daemon._make_telegram(_bare_daemon()) is None and not built
     monkeypatch.setenv("OPENROUTER_API_KEY", "mock-openrouter")
-    monkeypatch.setattr(DoorsHost, "_make_chief", lambda *args: None)
     lent: list[Any] = []
     def inlet_factory(config: Any, **kwargs: Any) -> Any:
         lent.append(kwargs)

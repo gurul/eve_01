@@ -1,5 +1,5 @@
-// The Updates pane's data (docs/updates.md): things to act on, found by eve in the owner's mail, calendar, notes, memory
-// and projects, read from the daemon through the tunnel with the link token (the same calls as WorkClient.swift). A
+// The Updates pane's data (docs/updates.md): things to act on, found by eve in the owner's mail, calendar, notes and
+// memory, read from the daemon through the tunnel with the link token (the same calls as WorkClient.swift). A
 // tapped card sends its own visible sentence to the chat, and nothing else: email text is untrusted, so the owner sees
 // on the card everything that gets sent. Foundation only, so Tests/main.swift checks the decoding, the requests, the
 // tap text and the list's dismiss bookkeeping on the Mac.
@@ -17,7 +17,7 @@ import Foundation
 /// Where a card came from: the first source it cites.
 /// The owner's own sources first, then the apps connected through Composio (their raw values are the daemon's kinds).
 enum UpdateKind: String, CaseIterable, Sendable {
-    case email, calendar, note, memory, chief
+    case email, calendar, note, memory
     case slack, notion, linear
     case workEmail = "work_email"
     case workCalendar = "work_calendar"
@@ -29,7 +29,6 @@ enum UpdateKind: String, CaseIterable, Sendable {
         case .calendar: "calendar"
         case .note: "notes"
         case .memory: "memory"
-        case .chief: "projects"
         case .slack: "Slack"
         case .notion: "Notion"
         case .linear: "Linear"
@@ -45,7 +44,6 @@ enum UpdateKind: String, CaseIterable, Sendable {
         case .calendar: "calendar"
         case .note: "note.text"
         case .memory: "brain"
-        case .chief: "folder"
         case .slack: "number"
         case .notion: "doc.text"
         case .linear: "checklist"
@@ -56,7 +54,7 @@ enum UpdateKind: String, CaseIterable, Sendable {
 
     /// An app connected through Composio: its source line already starts with the app ("Slack: direct message from
     /// Ana", "Linear EX-12: …", "Work email: Q3 plan").
-    var isConnectedApp: Bool { ![.email, .calendar, .note, .memory, .chief].contains(self) }
+    var isConnectedApp: Bool { ![.email, .calendar, .note, .memory].contains(self) }
 
     /// "<label>: <source>", except for a connected app's source that already starts with the label: saying it twice
     /// reads as a stutter. The owner's own kinds always carry their label.

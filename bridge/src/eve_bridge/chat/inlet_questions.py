@@ -60,7 +60,7 @@ class QuestionsMixin:
         return self._pending_answer is not None and not self._pending_answer.done()
 
     async def _settle_open_asks(self) -> None:
-        """Every firm question still waiting with buttons (the taint gate's, the chief's Go, an app's ask) is
+        """Every firm question still waiting with buttons (the taint gate's, an app's ask) is
         edited at shutdown to say ``ASK_RESTARTED_LINE``, and its buttons go. After the restart, a tap on one
         answered only "This button has expired." Its keys are forgotten and it leaves the question slot first, so
         no tap and no typed or spoken yes answers it now; its
@@ -103,7 +103,7 @@ class QuestionsMixin:
             await self._drop_buttons(board.chat_id, board.message_id)
 
     def waiting_on_owner(self) -> bool:
-        """A question is waiting on the owner's answer (a chief's Go, an approval, a task's question). The app's
+        """A question is waiting on the owner's answer (an approval, a task's question). The app's
         ``busy`` is False meanwhile (link_chat ``_messages``): waiting on the owner is not working, so no typing
         dots under the question. ``owner_busy`` itself is unchanged, since a stream's end is decided by it and a
         new request typed while a question waits must keep its stream open."""
@@ -117,8 +117,8 @@ class QuestionsMixin:
         with a yes-word but is a message for Claude, and it must not allow an rm on the way (owner,
         2026-09-23). Other text is not the answer only while a relay (Claude or Codex) is on to take it: with
         no relay, the next message answers even a prompt with buttons, as it always has, so a task's
-        "yes, but the cheaper one" is still its answer. ``None`` (an image) never is. A firm question (the
-        chief's Go) is strict like a permission prompt, relay or not, buttons or not: with no relay on, "ok, also
+        "yes, but the cheaper one" is still its answer. ``None`` (an image) never is. A firm question
+        (a one-way act) is strict like a permission prompt, relay or not, buttons or not: with no relay on, "ok, also
         what's the weather tomorrow?" approved a one-way act and never reached the brain (reviewer after P4,
         2026-09-29)."""
         if not self._awaiting_answer:
@@ -157,7 +157,7 @@ class QuestionsMixin:
         withdraws that question instead (consent.Withdrawn, a no: the call does not run), and the same turn goes on
         with the words as the refused call's result (tool_gate.withdrawn). Before, the text queued behind the turn
         until the question timed out as a no, and a second turn answered it. Only a ``withdrawable`` question (_gate,
-        _app_tool, _direct_tool; never a Work session's, the chief's Go, a share, a task's or a relay's), only the
+        _app_tool, _direct_tool; never a Work session's, a share, a task's or a relay's), only the
         newest live one, only in its own chat, and only one already open when the message arrived. Only text that
         got this far: a bare yes or no, a button's words, a tap, a code word, a quick answer, "eve: …" while a strict
         prompt waits and text for a relay have all been routed above, as before. Nothing here can approve. True when
@@ -188,7 +188,7 @@ class QuestionsMixin:
         """A spoken answer to a question with choices. The exact choice or a plain yes/no counts at once; a
         Claude permission prompt takes nothing else. Other words are read against the question by the model
         ("Can you search, bro?" to "press Return?" is a yes); when it cannot tell, eve asks again, and the
-        words never start a new request while the question waits. A firm question (the chief's Go) is read as a
+        words never start a new request while the question waits. A firm question is read as a
         permission prompt is: a model's reading of the owner's words never approves a one-way act (design
         principle 3; reviewer after P4, 2026-09-29: "hmm, I'll think about it after lunch" was judged a yes)."""
         if (asked.future.done() or self._live_question() is not asked
@@ -275,7 +275,7 @@ class QuestionsMixin:
 
     async def _ask_alone(self, question: str, chat_id: int, *, title: str, about: Optional[str] = None,
                          read_all: bool = False) -> str:
-        """A firm Allow/Deny for an outward send, asked only while no other question waits (as chief_ask).
+        """A firm Allow/Deny for an outward send, asked only while no other question waits.
         Review, 2026-10-05: a task's "Reply yes or no." was open when an Allow question opened; the
         newest question takes a typed yes, so the owner's yes for the task approved the other one. Checked again
         here, after the preview's awaits, as the caller's check may be stale by now. Any live question counts, not
@@ -337,8 +337,8 @@ class QuestionsMixin:
         it again, instead of going to Claude while the prompt waits out its timeout (review, 2026-09-23;
         ``_questions``).
 
-        ``about``: the history's line in place of the question (the chief's Go, whose pick is quoted from the web:
-        as tell_owner's ``about``, web words never become eve's own words in the history). ``firm``: only a bare
+        ``about``: the history's line in place of the question, when that quotes the web (as
+        tell_owner's ``about``: web words never become eve's own words in the history). ``firm``: only a bare
         yes or no or a button answers it, relay or not, on a call too (``_Question.firm``). ``outside``: the question's
         words are not eve's (a task's or Codex's question, written after reading screens and pages): its history
         line is marked, so a later turn that shows it starts tainted (tool_gate.py; v3 safety review).

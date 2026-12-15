@@ -240,12 +240,12 @@ def test_the_block_stays_under_its_budget_with_everything_on(monkeypatch: pytest
     fake_router(monkeypatch, ("perplexity", "tinyfish", "firecrawl"))
     env = owner_env(EVE_VOICE="1", EVE_WEB_READER="1", TINYFISH_API_KEY="test-tinyfish",
                     EVE_WATCH_TLS="1", EVE_WATCH_BROWSER="1",
-                    EVE_CHIEF="on", CANVAS_BASE_URL="https://canvas.example.edu", CANVAS_API_TOKEN="test-canvas")
+                    CANVAS_BASE_URL="https://canvas.example.edu", CANVAS_API_TOKEN="test-canvas")
     env.update({k: v for k, v in apps_env(tmp_path).items() if k not in env})
     text = self_context.block(env, lights_path=path, commit="abcdef123456")
     assert len(text) < self_context.BUDGET, len(text)
     assert "Voice:" in text and "Jev picks" in text and "Sylvania (Tuya)" in text and "Tasks on the Mac: Codex" in text
-    assert "Canvas (" in text and "Chief of staff: on." in text
+    assert "Canvas (" in text
     assert "Own apps:" in text and "Composio apps:" in text and "File sharing:" in text
 
 

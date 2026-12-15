@@ -547,8 +547,8 @@ def bounded(work: Callable[[Callable[[], bool]], dict[str, Any]], budget: float)
         finally:
             done.set()
 
-    # The caller's context goes with the work: the spend rows a chief card's search writes keep its card id
-    # (spend.job; a bare Thread starts with an empty context, 2026-09-29).
+    # The caller's context goes with the work: the spend rows a search writes keep the turn's trace id (turn_ledger.py;
+    # a bare Thread starts with an empty context, 2026-09-29).
     threading.Thread(target=contextvars.copy_context().run, args=(run,), name="search-router", daemon=True).start()
     if not done.wait(max(0.0, budget)):
         gone.set()

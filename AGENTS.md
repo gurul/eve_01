@@ -12,8 +12,8 @@ directives, no `era-code`.
 
 A Python daemon on a Mac (`bridge/`) is the host. It runs one chat brain for every
 door: the **Eve Link** iPhone app (`ios/EveLink/`, chat, photos, voice on the
-Action Button, the owner's apps (lights, music, a camera, a TV, a car) and the chief's
-jobs; the apps are examples, not a fixed set, and yours can be different), Telegram (optional, muted by
+Action Button, the owner's apps (lights, music, a camera, a TV, a car);
+the apps are examples, not a fixed set, and yours can be different), Telegram (optional, muted by
 default now), a hold-to-talk desk controller, and an optional robot face. Claude
 models are called on `ANTHROPIC_API_KEY`, OpenAI models on `OPENAI_API_KEY`, and everything
 else on `OPENROUTER_API_KEY`, which also covers the other two when their keys are missing

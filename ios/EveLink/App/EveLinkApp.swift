@@ -1,5 +1,5 @@
 // Eve Link: talk to eve from the iPhone (docs/action-button.md). One screen (docs/app-chat.md): Chat texts eve,
-// Updates (left of it) lists things to act on (docs/updates.md), Work lists the chief's jobs and the owner's apps, voice mode (and the Action Button through TalkIntent) carries each
+// Updates (left of it) lists things to act on (docs/updates.md), Work lists the Claude Code sessions on the Mac, voice mode (and the Action Button through TalkIntent) carries each
 // turn to eve as a call, and Settings holds pairing and diagnostics.
 import SwiftUI
 import UIKit
@@ -94,7 +94,7 @@ final class EveLinkAppDelegate: NSObject, UIApplicationDelegate {
 }
 
 /// The home-screen widget (docs/widget.md) reads eve itself every 15 minutes; the app asks for a fresh read when it
-/// comes to the front and when the jobs change, so the widget does not lag what the owner just saw or did.
+/// comes to the front, so the widget does not lag what the owner just saw.
 enum HomeWidget {
     static func reload() { WidgetCenter.shared.reloadTimelines(ofKind: TodayWidgetKind.kind) }
 }

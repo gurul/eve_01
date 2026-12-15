@@ -46,7 +46,7 @@ answers). Then the lane does three things:
    Everything else goes to the brain, including words that could answer eve or give a command, and any message
    that adds to a phrase ("thanks, now send it", "good morning what's on today").
 2. **Code stands aside** (`small_talk.gate`) even on a match when the message has an attachment, is a tapped
-   button's words, or eve is waiting on the owner: a confirmation, a question, a running task, a chief card, a
+   button's words, or eve is waiting on the owner: a confirmation, a question, a running task, a
    relay, the desk holding the Mac. `_small_talk_state` reads these. When it cannot read one, it treats the chat
    as waiting. Words heard on a phone call and app turns on the "think" grade also go to the brain.
 3. **One Haiku call** (`small_talk.ask`): model `EVE_SMALL_TALK_MODEL` (default `anthropic/claude-haiku-5.5`),
@@ -61,7 +61,7 @@ was written or said. The brain answers the message as it always did.
 ## What a lane reply does
 
 It is written like any eve reply: the owner's line and eve's line go into the transcript, the chat log and the
-history (`_note`). The reply is sent with `_say`. The chief hears the turn. The log line is:
+history (`_note`). The reply is sent with `_say`. The log line is:
 
     telegram: turn answered in 1.5 s (small talk, anthropic/claude-haiku-5.5)
 

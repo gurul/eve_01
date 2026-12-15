@@ -89,7 +89,7 @@ describe("link framing", () => {
     ]) {
       expect(decodeServerFrame(bad)).toBeNull();
     }
-    expect(decodeClientFrame(JSON.stringify({ t: "req", id: 1, m: "GET", p: "/api/link/jobs", q: "", h: {}, b: "" }))).toBeNull();
+    expect(decodeClientFrame(JSON.stringify({ t: "req", id: 1, m: "GET", p: "/api/link/today", q: "", h: {}, b: "" }))).toBeNull();
     expect(decodeClientFrame(JSON.stringify({ t: "req", id: 1, m: "PUT", p: "/api/link/turn", q: "", h: {}, b: "" }))).toBeNull();
   });
 

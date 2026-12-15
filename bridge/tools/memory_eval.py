@@ -50,7 +50,7 @@ one build. The cost estimate is printed before anything is spent, and a build ov
 ### Asking
 
 Each question goes through ``TelegramInlet._think``, the live brain's own loop, with the model and effort from
-the owner's env file (loaded as ``tools/chief_eval.py`` does), the memory tools from ``Memory.tools()`` and the
+the owner's env file (loaded as ``tools/intent_eval.py`` does), the memory tools from ``Memory.tools()`` and the
 profile and today block the daemon would put in the prompt. The clocks (the transcripts' wall, the turn's
 system context and the opening brief) read ``asked_on``. The tool loop runs at most ``MAX_ROUNDS`` rounds, then
 the brain's own out-of-rounds summary. Only memory tools run, through ``TelegramInlet._memory_tool``; any other

@@ -121,7 +121,7 @@ class _Question:
     words: frozenset[str] = frozenset()
     text: str = ""                                  # the question as asked: what a spoken answer is judged against
     # Firm: answered only by a bare yes or no or a button, relay or not, typed or spoken, as a permission prompt
-    # is. The chief's Go (a one-way act): a sentence that opens with "ok" is a new request, never a yes.
+    # is. A firm question (a one-way act): a sentence that opens with "ok" is a new request, never a yes.
     firm: bool = False
     # Withdrawable (EVE_GATE_WITHDRAW): the chat turn's own gate or app question, waiting inside that turn. Other
     # text typed in its chat settles it as consent.Withdrawn, a no, and the same turn reads the words (_withdraw).

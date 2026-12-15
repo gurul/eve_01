@@ -4,8 +4,7 @@ Owner, 2026-10-08: "make an eve widget for my phone that just tracks everything 
 command center type dashboard". One read-only call gathers what the daemon already knows, so the widget makes one
 request per refresh:
 
-* ``needs`` and ``going``: the chief's open cards (link_chat.list_jobs), the ones waiting on the owner first, then
-  the ones running; and the watcher's watches (watch.Watcher) that are not paused, as more of ``going``.
+* ``going``: the watcher's watches (watch.Watcher) that are not paused. ``needs``: what waits on the owner (below).
 * ``today``: the owner's calendar from now to the end of the local day, through the direct Google apps
   (apps_mcp.AppsBridge, ``calendar__list_events``), only when the calendar is already signed in, and the work
   calendars connected through Composio (owner, 2026-10-29: "on eve widget i dont see calendar event from work
@@ -30,12 +29,12 @@ from typing import Any, Awaitable, Callable, Optional
 
 log = logging.getLogger(__name__)
 
-SOURCE_SECS = 4.0            # each quick source's own limit (the chief, the watches, Spotify, the TV)
+SOURCE_SECS = 4.0            # each quick source's own limit (the watches, Spotify, the TV)
 CALENDAR_SECS = 8.0          # the calendar reads every calendar the owner sees, one request each
 WORK_CALENDAR_SECS = 10.0    # the work calendars, one Composio call per account after listing the accounts
 CALENDAR_KEEP_SECS = 300.0   # a calendar answer is reused this long
-NEEDS_SHOWN = 6              # cards waiting on the owner, listed (``needs_you`` counts them all)
-GOING_SHOWN = 10             # running cards and watches, listed
+NEEDS_SHOWN = 6              # what waits on the owner, listed (``needs_you`` counts them all)
+GOING_SHOWN = 10             # watches, listed
 TODAY_SHOWN = 8              # events left today, listed
 TITLE_CHARS = 80             # one line on a phone
 LINE_CHARS = 60
@@ -48,21 +47,6 @@ def _clip(text: Any, limit: int) -> str:
 
 
 # ---- the sources ------------------------------------------------------------------------------------------
-
-def jobs_part(chief: Any) -> dict[str, Any]:
-    """The chief's open cards: ``needs`` (waiting on the owner) and ``going`` (the rest), as link_chat lists them."""
-    from ..link.link_chat import list_jobs
-
-    listed = list_jobs(chief)
-    needs, going = [], []
-    for j in listed["jobs"]:
-        if j.get("status") in ("done", "dropped"):
-            continue
-        row = {"id": str(j.get("id") or ""), "kind": "job", "title": _clip(j.get("title"), TITLE_CHARS),
-               "line": _clip(j.get("line"), LINE_CHARS)}
-        (needs if j.get("needs_you") else going).append(row)
-    return {"needs_you": int(listed.get("needs_you") or 0), "needs": needs, "going": going}
-
 
 def _soon(at: datetime, now: datetime) -> str:
     """When a lapse comes, as a widget line says it: "now", "in 3 h", "tomorrow 11:40 am", "Fri 5:33 pm"."""
@@ -280,7 +264,6 @@ class Today:
     async def gather(self, inlet: Any, server: Any) -> dict[str, Any]:
         """Every source at once, each within its limit; what failed is left out and named in ``sources``."""
         now = self._now()
-        chief = getattr(inlet, "chief", None) if inlet is not None else None
         watcher = getattr(inlet, "_watcher", None) if inlet is not None else None
         apps = getattr(inlet, "_direct", None) if inlet is not None else None
         calendar_on = apps is not None and "calendar" in (getattr(apps, "apps", None) or [])
@@ -291,8 +274,7 @@ class Today:
         async def quick(value: Callable[[], Any]) -> Any:
             return value()
 
-        jobs: list[tuple[str, Optional[Callable[[], Awaitable[Any]]], float]] = [
-            ("jobs", (lambda: quick(lambda: jobs_part(chief))) if chief is not None else None, self.source_secs),
+        reads: list[tuple[str, Optional[Callable[[], Awaitable[Any]]], float]] = [
             ("watches", (lambda: quick(lambda: watches_part(watcher))) if watcher is not None else None,
              self.source_secs),
             ("calendar", (lambda: self._calendar_raw(apps, now)) if calendar_on else None, self.calendar_secs),
@@ -319,18 +301,13 @@ class Today:
                 log.warning("link today: %s failed (%s); left out", name, type(e).__name__)
                 return name, "failed", None
 
-        got = await asyncio.gather(*(one(n, m, s) for n, m, s in jobs))
+        got = await asyncio.gather(*(one(n, m, s) for n, m, s in reads))
         sources = {name: state for name, state, _ in got}
         value = {name: v for name, _, v in got}
         out: dict[str, Any] = {"at": now.timestamp(), "needs_you": 0, "needs": [], "going": [], "today": [],
                                "now": [], "sources": sources}
-        if value["jobs"] is not None:
-            out["needs_you"] = value["jobs"]["needs_you"]
-            out["needs"] = value["jobs"]["needs"][:NEEDS_SHOWN]
-            out["going"] = value["jobs"]["going"]
         if value["watches"] is not None:
-            out["going"] = out["going"] + value["watches"]
-        out["going"] = out["going"][:GOING_SHOWN]
+            out["going"] = value["watches"][:GOING_SHOWN]
         calendars = [value[k] for k in ("calendar", "work_calendar") if value[k] is not None]
         if calendars:
             out["today"] = events_part(calendars, now)[:TODAY_SHOWN]
@@ -348,8 +325,8 @@ class Today:
             log.warning("link today: the sign-in check failed (%s); left out", type(e).__name__)
             signin = []
         if signin:
-            out["needs"] = (signin + out["needs"])[:NEEDS_SHOWN]
-            out["needs_you"] += len(signin)
+            out["needs"] = signin[:NEEDS_SHOWN]
+            out["needs_you"] = len(signin)
         log.info("link today: %d need you (%d sign-in), %d going, %d today, %d now (%s)", out["needs_you"],
                  len(signin), len(out["going"]), len(out["today"]), len(out["now"]),
                  ", ".join(f"{k} {v}" for k, v in sources.items() if v != "ok") or "all ok")

@@ -52,7 +52,6 @@ These are role defaults; existing environment overrides still apply.
 | App Think | `gpt-6.1-sol` | medium |
 | Think hard | `gpt-6-astra` | high |
 | Auto/tool/search routing | `typesafe/jev-1.13` on the OpenRouter route | typed decisions |
-| Chief task assessment and replanning | `gpt-6-luna` | low |
 | Web answer synthesis | `openai/gpt-6-luna` | low |
 | Watches: page text, screenshots and search answers | `deepseek/deepseek-v4.1-flash` | disabled |
 | Task and diary reflection | `gpt-6-luna` | medium |
@@ -89,9 +88,9 @@ flash and turbo models 0.46 s, `deepgram/aura-2` 0.52 s. Set
 Neither switch disables phone calls. The local Gemma embedder is an
 experiment, on with `EVE_MEM0_EMBEDDER=gemma`; the default is `openrouter`. This model update does not rebuild or erase either vector store.
 
-Web synthesis, watch checks and reflection have independent defaults. Changing
-one no longer silently changes the others. Reasoning-capable calls reserve
-room for internal tokens: web synthesis, chief reflection and scene requests
+Web synthesis and watch checks have independent defaults. Changing
+one no longer silently changes the other. Reasoning-capable calls reserve
+room for internal tokens: web synthesis and scene requests
 allow 2,048 total output tokens; exploration notes allow 1,024. Their prompts
 still bound the visible answer. Watch replies keep the 200/300-token limits
 with reasoning disabled. mem0 sends low effort explicitly and preserves its

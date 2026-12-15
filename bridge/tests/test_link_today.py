@@ -1,7 +1,6 @@
 """link_today.py: the home-screen widget's one read, ``GET /api/link/today`` (docs/widget.md).
 
-The real Mini App server on a loopback port and test_link_chat's raw HTTP client, a real Chief with three cards
-waiting on their Go, real watch.Watch rows, and fakes for the calendar (apps_mcp.AppsBridge.execute's shape) and the
+The real Mini App server on a loopback port and test_link_chat's raw HTTP client, real watch.Watch rows, and fakes for the calendar (apps_mcp.AppsBridge.execute's shape) and the
 Music and TV remote cards (``panel(body)``)."""
 from __future__ import annotations
 
@@ -13,7 +12,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
-from test_link_chat import FakeInlet, FakePanel, chief_at, http, serve, store_at
+from test_link_chat import FakeInlet, FakePanel, http, serve, store_at
 
 from eve_bridge.link import link_chat
 from eve_bridge.link.link_today import Today, events_part, music_part, signin_part, tv_part
@@ -130,26 +129,22 @@ def test_today_needs_the_link_token_no_origin_and_a_get(tmp_path: Path) -> None:
 
 # ---- what it gathers -------------------------------------------------------------------------------------
 
-def test_today_gathers_jobs_watches_calendar_and_what_plays(tmp_path: Path) -> None:
-    c, _, _ = chief_at(tmp_path)
+def test_today_gathers_watches_calendar_and_what_plays(tmp_path: Path) -> None:
     apps = FakeApps()
 
     async def go() -> None:
         inlet = FakeInlet(store_at(tmp_path))
-        inlet.chief = c
         inlet._watcher = watches()
         inlet._direct = apps
         server, port, token = await serve(tmp_path, inlet, today=today_door())
         server.spotify = FakePanel({"ok": True, "playing": True, "track": "A song", "artists": ["Someone", "Else"]})
         server.firetv = FakePanel({"ok": True, "power": "on", "app": "YouTube", "volume": 40, "line": "TV on"})
         got = await today(port, token)
-        assert got["sources"] == {"jobs": "ok", "watches": "ok", "calendar": "ok", "work_calendar": "off", "music": "ok",
+        assert got["sources"] == {"watches": "ok", "calendar": "ok", "work_calendar": "off", "music": "ok",
                                   "tv": "ok"}
         assert got["at"] == NOW.timestamp()
-        # the chief: three cards waiting on their Go, all needing the owner, none merely going
-        assert got["needs_you"] == 3 and [n["id"] for n in got["needs"]] == ["c1", "c2", "c3"]
-        assert all(n["kind"] == "job" and n["line"] == "Waiting on your Go" and n["title"] for n in got["needs"])
-        # the watches that are on, after the chief's going cards (none here); the paused lamp is left out
+        assert got["needs_you"] == 0 and got["needs"] == []
+        # the watches that are on; the paused lamp is left out
         assert [(g["id"], g["kind"]) for g in got["going"]] == [("w1", "watch"), ("w3", "watch"), ("w4", "watch")]
         assert got["going"][0]["title"] == "Desk chair" and got["going"][0]["line"] == watch.now_line(
             inlet._watcher.watches[0])
@@ -233,30 +228,12 @@ def test_no_work_calendar_connected_is_off(tmp_path: Path) -> None:
     asyncio.run(go())
 
 
-def test_open_cards_that_do_not_need_the_owner_are_going(tmp_path: Path) -> None:
-    c, _, _ = chief_at(tmp_path)
-
-    async def go() -> None:
-        inlet = FakeInlet(store_at(tmp_path))
-        inlet.chief = c
-        assert c.approve("c2", via="id")["ok"]                     # approved, not yet run: going, not needing you
-        c.drop("c3")                                               # finished: on neither list
-        server, port, token = await serve(tmp_path, inlet, today=today_door())
-        got = await today(port, token)
-        assert got["needs_you"] == 1 and [n["id"] for n in got["needs"]] == ["c1"]
-        assert [g["id"] for g in got["going"]] == ["c2"] and got["going"][0]["kind"] == "job"
-        assert got["sources"]["watches"] == "off" and got["sources"]["calendar"] == "off"
-        await server.close()
-
-    asyncio.run(go())
-
-
 def test_nothing_on_is_an_empty_answer_not_an_error(tmp_path: Path) -> None:
     async def go() -> None:
-        server, port, token = await serve(tmp_path, None, today=today_door())    # no chat, no chief, no cards
+        server, port, token = await serve(tmp_path, None, today=today_door())    # no chat
         got = await today(port, token)
         assert got == {"at": NOW.timestamp(), "needs_you": 0, "needs": [], "going": [], "today": [], "now": [],
-                       "sources": {k: "off" for k in ("jobs", "watches", "calendar", "work_calendar", "music", "tv")}}
+                       "sources": {k: "off" for k in ("watches", "calendar", "work_calendar", "music", "tv")}}
         await server.close()
 
     asyncio.run(go())
@@ -277,11 +254,9 @@ def test_a_calendar_that_is_not_signed_in_is_off(tmp_path: Path) -> None:
 # ---- partial results -------------------------------------------------------------------------------------
 
 def test_a_slow_or_broken_source_is_left_out_and_the_rest_still_come(tmp_path: Path) -> None:
-    c, _, _ = chief_at(tmp_path)
 
     async def go() -> None:
         inlet = FakeInlet(store_at(tmp_path))
-        inlet.chief = c
         inlet._direct = FakeApps(fail=True)
         door = today_door(source_secs=0.3, calendar_secs=0.3)
         server, port, token = await serve(tmp_path, inlet, today=door)
@@ -290,13 +265,12 @@ def test_a_slow_or_broken_source_is_left_out_and_the_rest_still_come(tmp_path: P
         started = time.monotonic()
         got = await today(port, token)
         assert time.monotonic() - started < 3.0                    # the slow card did not hold the answer
-        assert got["sources"] == {"jobs": "ok", "watches": "off", "calendar": "failed", "work_calendar": "off",
+        assert got["sources"] == {"watches": "off", "calendar": "failed", "work_calendar": "off",
                                   "music": "failed", "tv": "failed"}
-        assert got["needs_you"] == 3 and got["today"] == [] and got["now"] == []
-        inlet.chief = None
+        assert got["needs_you"] == 0 and got["today"] == [] and got["now"] == []
         inlet._watcher = type("Broken", (), {"watches": property(lambda self: 1 / 0)})()
         got = await today(port, token)
-        assert got["sources"]["jobs"] == "off" and got["sources"]["watches"] == "failed" and got["going"] == []
+        assert got["sources"]["watches"] == "failed" and got["going"] == []
         await server.close()
 
     asyncio.run(go())
@@ -384,17 +358,15 @@ def test_a_sign_in_or_install_that_lapses_soon_shows_before_it_does() -> None:
 
 
 def test_sign_ins_come_first_in_needs_you_on_the_widget(tmp_path: Path) -> None:
-    c, _, _ = chief_at(tmp_path)
 
     async def go() -> None:
         inlet = FakeInlet(store_at(tmp_path))
-        inlet.chief = c
         app = NOW + timedelta(hours=2)
         server, port, token = await serve(tmp_path, inlet, today=today_door(app_expiry=lambda: app))
         got = await today(port, token)
         assert got["needs"][0] == {"id": "signin-app", "kind": "signin", "title": "Eve Link stops opening in 2 h",
                                    "line": "build.sh --install on the Mac"}
-        assert got["needs_you"] == 4 and [n["id"] for n in got["needs"][1:]] == ["c1", "c2", "c3"]
+        assert got["needs_you"] == 1 and len(got["needs"]) == 1
         await server.close()
 
     asyncio.run(go())

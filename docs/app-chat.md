@@ -9,8 +9,7 @@ now"): the chat has no web view. See [How it is built](#how-it-is-built).
 
 The app opens on Chat every time (owner, 2026-10-12: "when I open, chat should
 still be main pane"). Left of Chat is **Updates**, a short list of things to
-act on that eve found in your mail, calendar, notes, memory and the chief's
-jobs. See [Updates](updates.md).
+act on that eve found in your mail, calendar, notes and memory. See [Updates](updates.md).
 
 [eve lite](lite.md) runs the same chat as a web page in a browser, on the Mac and on phones
 on the same Wi-Fi, with a shell of its own around it and WebRTC in place of the
@@ -22,8 +21,7 @@ Pure black in dark mode (the system background in light). Nothing is on the
 screen but the controls below until there are messages.
 
 - **Top bar.** At left, a round 44 pt button with a two-line menu glyph opens
-  **Settings**. A small blue dot is on it when a job waits on the owner (a Go,
-  an answer or a budget raise). In the center, a capsule pill **Updates | Chat |
+  **Settings**. In the center, a capsule pill **Updates | Chat |
   Apps | Work** (owner, 2026-10-08: "chat, apps, work"; Updates added left of
   Chat on 2026-10-12); the selected segment is a lighter filled capsule. The
   labels are subheadline size so four fit on a 375 pt screen. A tap swaps the
@@ -73,13 +71,11 @@ screen but the controls below until there are messages.
   sentence, with a second line naming where it came from; long-press to
   dismiss; pull down or tap the refresh button to refresh. See [Updates](updates.md).
 - **Changing panes** is the tab pill only (owner, 2026-10-13: "remove swiping between panes"; it was added
-  2026-10-12 and fought the history cards' sideways swipe). A finished job's Delete is a long press, as an Updates
-  card's Dismiss.
+  2026-10-12 and fought the history cards' sideways swipe).
 - **Apps** and **Work** (`App/WorkView.swift`, one plain list each). **Apps**
   is Notes and the Mac's apps (the owner's are Music, Lights, Remote, Pika and
   Camera; any app added to the registry shows up too); **Work** is the Mac's
-  Claude Code sessions ([Work sessions](work-sessions.md)), with the chief's
-  jobs in a small section under them while there are any.
+  Claude Code sessions ([Work sessions](work-sessions.md)).
   Pull down to refresh; each also refreshes when its tab opens, and both are
   read at launch, so a tab opens on data, not "Loading…".
   - **Sessions** (`App/WorkView.swift`, `Shared/WorkSessions.swift`). Every
@@ -123,34 +119,7 @@ screen but the controls below until there are messages.
     sessions list, and the sheet stays where it is.)
   - A live session eve can't reach says so in place of the box. **Stop**
     (it asks first) is there for the sessions eve started from Work.
-  - A job shows its title, one muted status line ("Waiting on your Go",
-    "Researching", "Done": the daemon's `line`) and a thin line of the steps
-    done. Open jobs come first. A blue dot marks one that waits on the owner.
-    A tap opens a sheet with the end state, the steps, spent and budget, and
-    only the actions that apply now: **Go**, **Done**, **Raise budget**,
-    **Drop** (Drop asks first). A Go sends the revision the sheet showed, so a
-    job changed since is refused and the list refreshes. A job whose act may
-    already have happened (after a restart, or a step stopped at its ceiling)
-    gets **It happened** and **It didn't**, never a Go: a tap must not run the
-    act twice. After "It didn't", the Go comes back.
-  - **New job** (owner, 2026-10-09: "work tab should allow me to start long
-    horizon task not only just track"). Work has its own bar over the list:
-    "Jobs" and a round **+**. It opens a **New job** sheet: a multiline goal
-    ("Plan my trip to Rome in December, flights and a hotel under $200 a
-    night"), optional details, Cancel and **Start**. eve hears it as a chat
-    turn ("Take this on as a job: …") and files the card through `take_on`, as
-    it would in the chat, with the same rules: a step it cannot undo still
-    waits on your Go. On success the sheet closes, the list refreshes and the
-    new job's sheet opens: the job this request's own turn filed, never one
-    another chat turn filed at the same moment. eve's "On it: …" shows in
-    the chat, ending `Reply "change c12" or "drop c12".`; typing either back
-    does what Telegram's Change and Drop buttons do. When eve files no card (it asks a question back,
-    or answers another way), the sheet shows eve's words, or why, in red;
-    the question waits in the chat. The same words sent again (a dropped
-    connection, a slow turn) wait for the first try, never a second job;
-    changed words are a new job.
-  - An error says which part is off: "eve's chief is off." for Jobs, "eve's
-    Work sessions are off." for the sessions.
+  - An error says which part is off: "eve's Work sessions are off."
   - **Apps** are eve's own controls (owner, 2026-10-08: "like the spotify,
     lights and remote"): **Notes** (2026-10-10, below), then **Music**, **Lights** and **Remote**, the Telegram
     Mini App's three cards, then **Pika** (2026-10-10, the robot car; [pika.md](pika.md)) and **Camera**
@@ -241,8 +210,8 @@ screen but the controls below until there are messages.
       the phone (`Shared/MemoryText.swift`): sections by heading, one fact per row
       with the day it was said, record names as words, the front matter and the
       title left out. Counts only, never the words, leave the Mac in a log.
-  - An empty section says one short line ("No jobs.", "No notes, music, lights
-    or TV on this Mac."). A failure says one line ("eve's chief is off.").
+  - An empty section says one short line ("No notes, music, lights
+    or TV on this Mac."). A failure says one line.
 - **Voice mode** (`App/VoiceCall.swift`, docs/voice-mode.md): full screen,
   black, StackChan's face with captions (2026-10-09). The Action Button talks (2026-10-09: "hold to talk on the
   app should also be action not screen hold"): press to talk, press again to send. Nothing listens until it is
@@ -252,8 +221,7 @@ screen but the controls below until there are messages.
 - **Settings** (`App/SettingsSheet.swift`): what the old main screen had except
   Hold to talk (which is voice mode's orb): the phone's call state and End call, the pairing and link
   status, **Memory** (the card described under Apps, pushed in Settings' own navigation; shown while the Mac's
-  memory is on), **Location**, pairing from a pasted link, and the diagnostics log. A line at the
-  top says when jobs wait on the owner.
+  memory is on), **Location**, pairing from a pasted link, and the diagnostics log.
 - **Location** (2026-10-12, owner: "give access to live phone location through app"; `App/LocationSharer.swift`,
   `Shared/PhoneLocation.swift`): a **Share location** switch, on by default, with what iOS allows (Always, While
   using the app, approximate when Precise Location is off, Not allowed, Restricted), when the Mac last heard, and an
@@ -270,11 +238,9 @@ screen but the controls below until there are messages.
 - **Not paired:** Chat and Work both say how to pair and take a pasted pairing
   link. The app never shows an empty page.
 - **Haptics:** a light tap on send, a soft one when the first words of a reply
-  arrive (the page asks for it), a selection tick on the pill and the dial, and
-  a success haptic when a job action goes through (Go, for example).
+  arrive (the page asks for it), and a selection tick on the pill and the dial.
 - **Dynamic Type and VoiceOver** everywhere: the system text styles, and a
-  label (and a hint where the action is not obvious) on every control. A job
-  row reads as "Book the dentist. Waiting on your Go. 1 of 2 steps done."
+  label (and a hint where the action is not obvious) on every control.
 
 ### What the owner sees in the chat
 
@@ -325,9 +291,9 @@ works. Before this, the composer had only Stop while eve replied.
   reply that is on the screen then. So Stop does not change what she does;
   it only stops the phone waiting on that reply.
 - **A reply that asks you something.** When eve's reply ends on a question
-  to you (a task asking which one, a chief's Go, an approval), the stream
+  to you (a task asking which one, an approval), the stream
   ends there, and the next queued message goes as your answer, as a second
-  message typed in Telegram would. A Go or an approval still takes only a
+  message typed in Telegram would. An approval still takes only a
   plain yes or no (or its button's word); anything else goes to eve as a new
   message and the question keeps waiting.
 - **A queued message never joins the running reply.** Folding a second
@@ -511,8 +477,7 @@ that sends nothing, and the app showed only text lines.
 place eve sends the owner media: `take_photo`, `screenshot` (the desktop, the
 Chrome lane's page, a Codex task's tab), `send_file`, a finished task's files
 and its end-of-task screen, the TV's screenshot, and a built app's picture
-(`apps_maker.ChatMaker`, through `_send_app_photo`). The chief and the tasks it
-runs reach these through the same methods. For each one it:
+(`apps_maker.ChatMaker`, through `_send_app_photo`). For each one it:
 
 1. keeps a copy for the app (`_keep_for_app`): the bytes go into the link door's
    upload store (`UploadStore.keep`, the same folder and 24 h rule as the
@@ -532,7 +497,7 @@ copies to make room, never an owner upload, and they do not count toward the
 owner's 200, so a busy day of screenshots never refuses the owner's upload.
 
 A `media` line is not talk: it does not restart an open chat's ten-minute quiet
-clock, so a task's or the chief's picture never puts off the idle close. When
+clock, so a task's picture never puts off the idle close. When
 the chat was already closed, the line opens a conversation of its own, which
 closes after ten quiet minutes like any other.
 
@@ -566,8 +531,8 @@ with no refresh (`LedgerSink.insertBeforeReply`: the reply is taken out and put
 back after the picture, both through the store's functional updates). Read back
 from history later, it is in the same place. A picture that comes in after the
 reply's own line, or once the stream has ended, goes after the reply, as the
-transcript has it too. A picture sent with nothing streaming (a task finishing,
-the chief) shows at once. When turns run back to back (a queued message starts
+transcript has it too. A picture sent with nothing streaming (a task finishing)
+shows at once. When turns run back to back (a queued message starts
 the moment the reply before it ends), a picture of the earlier turn that the
 poll brings only while the next one streams is never put before the new reply:
 the ledger knows which turn's owner line came last, and appends it once the
@@ -809,10 +774,6 @@ same one retry at a new address as the chat:
 
 | Call | Answer |
 |---|---|
-| `GET /api/link/jobs` | `{"jobs": [card + "line", "steps_done", "needs_you", "actions"], "needs_you": n}`: open cards first, then the last 20 done. A dropped job is never listed (owner, 2026-10-26: "I don't need to see Dropped jobs"; the chief's ledger keeps it), and the app leaves one out if an older eve sends it. 503 when the chief is off. |
-| `POST /api/link/jobs` | New job. Body `{"goal", "detail"?, "client_id"?}`: goal 1 to 1000 characters after trimming, detail at most 2000, client_id at most 64; a JSON object of at most 64 kB. The words are heard as an app turn, as `POST /api/link/turn` hears typed words, led by `"Take this on as a job: "` (`link_chat.JOB_LEAD`, which names no act, so it never grounds a one-way step) and the details after `"Details: "`. The brain's own `take_on` files the card, with its parse, door floor, backbrief and every chief rule; nothing in the endpoint files or approves anything. The request waits for that turn (90 s at most) and answers `{"ok": true, "job": <one card, as GET gives it>, "said": [...]}` for the card that turn's own `take_on` filed (`TelegramInlet.app_filed`, keyed by the app turn's id; a card another turn files during the wait is never returned), or `{"ok": false, "reason", "said"}` when it filed none (`said`: eve's lines on the turn, OpenUI made plain). The same `client_id` within 10 minutes waits for the first request's turn, never a second card. 503 when the chief is off or the chat is not running; 400 or 413 for a bad body. |
-| `POST /api/link/jobs/<id>/<go\|done\|drop\|raise\|happened\|didnt>` | The chief's own `approve` / `done` / `drop` / `raise_budget` / `happened` / `didnt`, and its dict: `{"ok": true, ...}` or `{"ok": false, "reason": ...}`. A Go here is the owner's yes, as "go c12" in Telegram, and may carry `{"rev": n}`. A Go on a card whose act may already have happened is refused (`ok: false`); answer `happened` or `didnt` first. |
-| `POST /api/link/jobs/<id>/hide` | A finished job leaves the Work list for good: long-press it, Delete in its sheet, or Clear finished in the bar. Only the list forgets it (`~/.config/eve-bridge/chat/hidden-jobs.json`); the chief's ledger keeps the card. An open job is refused (`ok: false`): Drop it first. |
 | `GET /api/link/sessions` | The Mac's Claude Code sessions, in any folder and terminal: `{"ok": true, "folder": "work", "sessions": [{"id", "folder", "title", "state", "last_activity", "last_line", "from_work", "can_reply", "can_stop", "can_continue", "where"}]}`. `can_reply`: live and eve can reach it; `can_continue`: ended and it can be resumed; `where`: the app it runs in ("Warp", "Terminal", "VS Code") or "". An app build older than `where` ignores it, and an older daemon's rows without it read as before. See [Work sessions](work-sessions.md). |
 | `POST /api/link/sessions/start` | `{"task", "client_id"?}`: one Terminal window running `claude` in the work folder, the task its first prompt; `{"ok": true, "session"}`. The same `client_id` within 10 minutes is the same session. |
 | `GET /api/link/sessions/<id>` | `{"ok": true, "session", "turns": [{"role": "owner"\|"claude", "text", "at"}], "cut", "ended"}`: the last 20 turns, words only, secrets masked. |
@@ -842,15 +803,12 @@ same one retry at a new address as the chat:
 - The app sheet loads the open answer's URL only when it is on the paired
   tunnel (same scheme, host and port: `WorkApp.decodeOpen`). The web view stays
   on that origin; any other link opens in Safari.
-- The menu button's dot is `needs_you`. The app reads `/api/link/jobs` when it
-  becomes active and then every 60 seconds while it is active and paired, and
-  after every action.
-- A job id or app slug is one escaped path part, so a `/` in it cannot climb
+- An app slug is one escaped path part, so a `/` in it cannot climb
   the path.
 
-The home-screen widget ([widget.md](widget.md)) shows the same jobs, plus the
+The home-screen widget ([widget.md](widget.md)) shows what needs you, the
 watches, the calendar and what plays, from its own read. A tap on it opens
-Work (`evelink://work`). The app asks it to refresh when Work's jobs change.
+Work (`evelink://work`).
 
 ## Why native, and why it was a web view before
 
@@ -884,18 +842,12 @@ end of the same 25 seconds like any other.
 
 - Text from the app takes the same answer rules as text typed in Telegram. A
   bare "yes" or "no" answers a waiting question. A new request typed while a
-  question waits (for example a chief's Go) is a new turn, and its reply
+  question waits (for example an approval) is a new turn, and its reply
   streams to the app.
 - The app has no buttons for eve's own messages. A message with buttons
   reaches the app as the words that answer them (`telegram.reply_words`):
-  a question's `Reply "yes" or "no".`, and a chief message's, such as the
-  `take_on` backbrief's `Reply "change c12" or "drop c12".`
-  (`TelegramInlet.tell_owner`). Typed back, the words take the button's own
-  path. An app turn's backbrief goes to the app's stream, not to Telegram.
-  While Telegram is app-only, a backbrief from any other turn keeps its
-  buttons for Telegram's place (the notifier), and its transcript line, which
-  the app's chat shows, ends with the same words. The model's history keeps
-  the message without them.
+  a question's `Reply "yes" or "no".` Typed back, the words take the button's
+  own path.
 - When no app stream is reading a line of an app turn, the line goes to
   Telegram. Each OpenUI Lang program in it becomes one plain line, "(A table or
   chart is here: open Eve Link to see it.)" (`link_chat.strip_openui`). The
@@ -1411,8 +1363,7 @@ only. `ATTACHMENTS_OK` covers the ids a turn may carry (and the ones it may
 not), the upload request and its percent-encoded name, the daemon's upload
 answer, and the JSON the page gets. In `ios/EveLink/Web`, `pnpm test` checks `setInsets` on the bridge and
 the pinned-to-bottom rule (`insets.test.ts`). For Work (`WORK_CLIENT_OK`) it
-checks the jobs and apps decoding, the status lines, the steps done, the four
-action requests and their paths, the open URL refused off the tunnel, and the
+checks the sessions and apps decoding, the request paths, the open URL refused off the tunnel, and the
 failure words. `CONTROLS_OK` checks the controls listing (only what the Mac
 has, Music first), the two requests, the lights choices, the colour hex both
 ways, each card's answer (artwork only from Spotify's image host), the remote's
@@ -1523,7 +1474,6 @@ source's words escaped.
   text a block at a time, and shows a card in the older OpenUI format as one
   line rather than drawing it.
 - No voice notes from the composer, and no camera in the "+" menu.
-- Work cannot answer a chief's question; answer it in the chat.
 - No Apple push notifications (a free personal team cannot use them). eve
   notifies through the ntfy app instead: see [notifications.md](notifications.md).
   The reply itself shows in the chat when the app opens.
@@ -1580,7 +1530,7 @@ two ways:
 - **HTTPS** (or loopback HTTP on the Mac): `/api/web/link/{turn,messages,upload,file/<id>}`, behind
   the device cookie. The door removes `Origin` and the cookie and passes the request to `LinkChat.serve`
   with a nonce of the daemon's own as its Bearer token. Every other `/api/web/link/` path, and the
-  app's jobs, apps, controls, streams, today, updates, location and sessions routes, are a 404 at the
+  app's apps, controls, streams, today, updates, location and sessions routes, are a 404 at the
   door. The iOS app's rule stays: any `Origin` on `/api/link` itself is refused.
 
 The Mac's own page always uses loopback. A phone uses the link: when the page opens it waits up to

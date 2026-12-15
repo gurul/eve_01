@@ -24,8 +24,9 @@ the index, the archive, meeting notes — and hands back a single-use token that
 bound to that query. It never returns the matched words: a preview is a count, so the owner decides on
 numbers, not on eve reading their secret back to them. ``forget_apply`` runs only with the token, after
 the owner confirms in a new message. The git histories that held the words are squashed to one commit, so
-the words are gone from history too. claude-mem and the Obsidian vault are not eve's stores, and the chief of
-staff's ledger is not reached yet; the preview names them as not covered rather than pretending.
+the words are gone from history too. claude-mem and the Obsidian vault are not eve's stores, and the cards of
+the chief of staff (removed 2026-12-15, its files left in place) are not
+reached; the preview names them as not covered rather than pretending.
 
 ### The move, once
 
@@ -73,9 +74,8 @@ MAX_PENDING_TOKENS = 16
 RECENT_CHARS = VOICE_CHARS                     # recent_conversation: the other channel, newest kept
 MIGRATED_FILE = ".migrated"
 RETRY_DAYS_BACK = 365                          # EVE_MEMORY_RETRY: an empty search is tried again this far back
-# Places eve cannot forget in: named, never pretended. The chief ledger (chief_ledger.py, the cards and their
-# events under ~/.config/eve-bridge/chief) holds card titles and goals; it is named here until a forget
-# layer covers it (chief design, 2026-09-29, P6).
+# Places eve cannot forget in: named, never pretended. The chief ledger is the files the removed chief of staff left
+# under ~/.config/eve-bridge/chief: they still hold card titles and goals while the folder is there.
 NOT_COVERED = ("claude-mem", "vault", "chief ledger")
 LAYERS = ("transcripts", "records", "index", "archive", "meetings")
 CHAT_LOG_NOT_COVERED = "telegram chat log"     # named while no chat log is attached (Memory.chat_log is None)

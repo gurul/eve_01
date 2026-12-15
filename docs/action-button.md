@@ -213,7 +213,7 @@ accepts Telegram's initData, and `/api/call` never accepts the token.
 
 The owner asked on 2026-10-08 to text eve in Eve Link instead of Telegram.
 The app draws the conversation natively in SwiftUI ([app-chat.md](app-chat.md#how-it-is-built)). The daemon's half is `link_chat.py`. It adds HTTP
-paths (the chat, the conversation, jobs and apps) to the Mini App's server, next to `/api/stick`, and the app reaches them
+paths (the chat, the conversation and apps) to the Mini App's server, next to `/api/stick`, and the app reaches them
 through the same tunnel.
 
 **Auth.** Each request carries `Authorization: Bearer <link token>`, the token
@@ -244,7 +244,7 @@ line from the one before. A `: ping` comment goes out after 15 quiet seconds.
 The stream ends with `[DONE]` in three cases:
 
 - No turn the owner started is still in flight.
-- The turn asks the owner something, such as a chief's Go or an approval.
+- The turn asks the owner something, such as an approval.
 - 300 seconds have passed.
 
 When the app sends the same `client_id` again within 10 minutes, for example on
@@ -283,11 +283,11 @@ app, not to Telegram:
 - When a question from the app turn waits on the owner, the app gets the
   question and the replies that answer it, such as `Reply "yes" or "no".` The
   stream then ends. The owner's next text from the app answers the question
-  through `hear`'s usual answer handling. A firm question, such as the chief's
-  Go, still takes only a plain yes or no. The rest of the reply streams on that
+  through `hear`'s usual answer handling. A firm question, such as a send's
+  approval, still takes only a plain yes or no. The rest of the reply streams on that
   next turn's stream.
-- A question asked outside an app turn, such as a chief's Go from a running
-  card, still goes to Telegram with buttons. The owner can answer it either in
+- A question asked outside an app turn, such as one from a running
+  task, still goes to Telegram with buttons. The owner can answer it either in
   Telegram or with a text from the app.
 - When no stream is reading, the line goes to Telegram as before, so the owner
   still gets it and a notification. This happens when the phone hung up
@@ -333,34 +333,6 @@ The grade was fitted on a tuning set of 220 messages and then scored once on a
 blind holdout of 100 messages written by a different writer, against a bar set
 before any answer existed. On the holdout: think recall 0.943 (bar 0.90),
 over-think 0 (bar 0.15), Jev p95 482 ms (bar 800 ms) and 0 errors (bar 2%).
-
-**Jobs.** The app's Work view shows the chief's cards. Both paths answer 503
-when the chief is off (`EVE_CHIEF`).
-
-- **`GET /api/link/jobs`** returns `{"jobs": [...], "needs_you": <count>}`.
-  Each job is the chief's own card data (`id`, `title`, `status`,
-  `waiting_for`, `phases`, `checks`, `spent`, `budget` and the rest) and also:
-  `rev`, `updated`, `line` (one status line, such as "Waiting on your Go",
-  "Researching" or "Done"), `steps`, `steps_done`, `needs_you` and `actions`.
-  `needs_you` is true when the card waits on a Go, a budget raise or an
-  answer, when its receipt is not confirmed, or when an act may have happened.
-  `actions` lists the ones that do something now, from `go`, `done`, `drop`,
-  `raise`, `happened` and `didnt`. A card whose act may already have happened
-  gets `happened`, `didnt` and `drop`, never `go`, as Telegram's buttons do. Open cards come first, the ones that need the owner first, then
-  the newest. The last 20 done cards follow, newest first. A dropped card is
-  never listed.
-- **`POST /api/link/jobs/<id>/<action>`**, where the action is `go`, `done`,
-  `drop`, `raise`, `happened` or `didnt`. Each runs the chief's own method, as
-  the Telegram words `go c12`, `done c12`, `drop c12`, `raise c12`,
-  `happened c12` and `didnt c12` do. The answer is that
-  method's dict, such as `{"ok": true, "id": "c12", "phase": 3}` or
-  `{"ok": false, "reason": …}`. A Go keeps every chief rule. The body may carry
-  `{"rev": <n>}`, the revision the app showed: a card changed since then is
-  refused. A Go on a card whose act may already have happened is refused with
-  `{"ok": false, "reason": …}`: the chief's `approve(via="id")` would run the
-  act again, and a tap is not the typed `go c12`. Answer `happened` or `didnt`
-  first. A Go given in quiet hours is recorded, and the act waits for the
-  morning. An unknown card is a 404.
 
 **Apps.** Both paths answer 503 when the app builder is off.
 

@@ -159,7 +159,7 @@ def test_the_daemon_makes_one_lane_and_the_switch_turns_it_off(monkeypatch) -> N
     assert desk_lane.enabled({}) is desk_lane.DEFAULT
 
 
-def test_the_chiefs_codex_floor_never_gets_the_lane(monkeypatch) -> None:
+def test_the_codex_floor_never_gets_the_lane(monkeypatch) -> None:
     monkeypatch.setenv("EVE_DESK_LANE", "1")
     host = SimpleNamespace(_codex_warm=None, _active_agent=None)
     agent = Daemon._make_agent(host, lambda e: None, lambda q: None, floor="codex")

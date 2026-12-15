@@ -379,11 +379,6 @@ class Daemon(IpcHost, BoardEvents, BoardLink, VoiceHost, LessonsHost, ExploreHos
             if watcher is not None:
                 watcher.notify = self._telegram.tell_owner
                 tasks.append(asyncio.create_task(watcher.run(), name="watch"))
-            # The chief of staff (chief.py), when EVE_CHIEF has it on: its loop, beside the watcher's. It sends
-            # through the door's own tell_owner (chief_notify), built with it in _make_telegram.
-            chief = getattr(self._telegram, "chief", None)
-            if chief is not None:
-                tasks.append(asyncio.create_task(chief.run(), name="chief"))
             # The Meet notetaker (meet.py) texts through the same door: in the call, the lobby, the notes.
             meeter = getattr(self, "_meeter", None)
             if meeter is not None:

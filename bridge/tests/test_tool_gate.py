@@ -60,14 +60,14 @@ async def _answer(rig: Rig, label: str) -> None:
     ("lights_set", {}, True), ("meet_join", {}, True),
     ("camera_control", {"action": "turn"}, True), ("camera_control", {"action": "track_on"}, True),
     ("camera_status", {}, False),
-    ("take_on", {}, True), ("forget_apply", {}, True), ("make_app", {}, True), ("watch_add", {}, True),
+    ("forget_apply", {}, True), ("make_app", {}, True), ("watch_add", {}, True),
     # v2 safety review: a starred line, the vault's writes, the room's recording, a stop, a browser task
     ("remember", {"fact": "x"}, True), ("capture_note", {}, True), ("edit_note", {}, True), ("file_note", {}, True),
     ("undo_note", {}, True), ("take_notes", {"action": "start"}, True), ("take_notes", {"action": "stop"}, True),
     ("take_notes", {"action": "status"}, False), ("stop_task", {}, True), ("opentable_search", {}, True),
     # the voice's own
     ("join_meeting", {}, True), ("go_explore", {}, True), ("answer_question", {}, True),
-    ("web_search", {}, False), ("events_search", {}, False), ("jobs_list", {}, False), ("spend_report", {}, False),
+    ("web_search", {}, False), ("events_search", {}, False), ("spend_report", {}, False),
     ("read_note", {}, False), ("forget_preview", {}, False), ("list_files", {}, False),
 ])
 def test_acting_is_exactly_the_tools_that_change_things(name: str, args: dict[str, Any], acts: bool) -> None:
@@ -75,7 +75,7 @@ def test_acting_is_exactly_the_tools_that_change_things(name: str, args: dict[st
 
 
 def test_every_read_taints_and_eve_own_state_does_not() -> None:
-    for name in ("web_search", "events_search", "recent_messages", "memory_search", "read_note", "jobs_list",
+    for name in ("web_search", "events_search", "recent_messages", "memory_search", "read_note",
                  "gmail__search_messages", "COMPOSIO_MULTI_EXECUTE_TOOL", "a_new_read_tool",
                  # acting calls that answer with what they saw (v2 safety review)
                  "watch_add", "take_photo", "screenshot"):
@@ -723,15 +723,15 @@ def test_withdraw_relay_text_still_goes_to_claude_and_the_question_waits(monkeyp
     asyncio.run(go())
 
 
-def test_withdraw_never_touches_the_chief_go_a_share_or_a_work_session(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_withdraw_never_touches_a_firm_question_a_share_or_a_work_session(monkeypatch: pytest.MonkeyPatch) -> None:
     _withdraw_on(monkeypatch)
     create = FakeCreate(say("Here is the weather."), say("Still here."), say("And again."))
     rig = Rig(FakeApi(), create)
     rig.inlet._chat_id = OWNER
 
     async def go() -> None:
-        # the chief's Go: the words go on as a new message, the Go waits for a yes or a no
-        go_ = asyncio.ensure_future(rig.inlet.chief_ask("c1, Go?"))
+        # a firm question: the words go on as a new message, it waits for a yes or a no
+        go_ = asyncio.ensure_future(rig.inlet._ask_user("Go?", OWNER, choices=choices.YES_NO, firm=True))
         asked = await _asked(rig)
         assert not asked.withdrawable
         rig.inlet._handle(_typed("what's the weather tomorrow?"))

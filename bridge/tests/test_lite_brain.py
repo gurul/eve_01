@@ -28,7 +28,6 @@ from eve_bridge.chat.prompts import (
     lite_app_block,
 )
 from eve_bridge.chat.telegram import CALL_NOTE, INSTRUCTIONS_LITE, offered_names
-from eve_bridge.chief import chief
 from eve_bridge.core import profile
 from eve_bridge.link import apps_maker, link_cards
 from eve_bridge.memory import memory, second_brain
@@ -41,7 +40,7 @@ UNIVERSE: frozenset[str] = frozenset(
     set(telegram.TOOL_NAMES) | set(menu_tools.TOOL_NAMES) | {str(t["name"]) for t in menu_tools.FILE_TOOLS}
     | {str(t["name"]) for t in memory.VOICE_TOOLS} | set(watch.TOOL_NAMES) | set(science_search.TOOL_NAMES)
     | set(second_brain.SECOND_BRAIN_TOOL_NAMES) | {telegram.RECENT_MESSAGES_TOOL["name"], websearch.TOOL_NAME}
-    | set(COMPOSIO_NAMES) | {apps_mcp.OPEN_TOOL} | set(meet.TOOL_NAMES) | set(chief.TOOL_NAMES)
+    | set(COMPOSIO_NAMES) | {apps_mcp.OPEN_TOOL} | set(meet.TOOL_NAMES)
     | set(canvas.TOOL_NAMES) | set(america.TOOL_NAMES) | set(opentable.TOOL_NAMES) | set(share.TOOL_NAMES)
     | set(agentcard.TOOL_NAMES) | set(phone_location.TOOL_NAMES) | set(events.TOOL_NAMES)
     | set(apps_maker.MAKER_TOOL_NAMES) | {n for app in app_registry.with_tools() for n in app.mod().TOOL_NAMES}

@@ -163,7 +163,7 @@ token without an owner id is off. A door with no allowlist never opens.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `EVE_TELEGRAM` | `0` | The switch. `app` keeps the brain for the Eve Link app, calls, the watcher and the chief, but never polls Telegram and sends nothing to it (`MutedBotApi`): eve's lines reach the owner through the transcript, which the app shows. |
+| `EVE_TELEGRAM` | `0` | The switch. `app` keeps the brain for the Eve Link app, calls and the watcher, but never polls Telegram and sends nothing to it (`MutedBotApi`): eve's lines reach the owner through the transcript, which the app shows. |
 | `EVE_TELEGRAM_TOKEN` | unset | The bot token from @BotFather. Never logged. |
 | `EVE_TELEGRAM_OWNER` | unset | Numeric user ids allowed to text eve, comma-separated. A `@username` is ignored: it can be changed and re-registered, a number cannot. |
 | `EVE_TELEGRAM_MODEL` | `claude-sonnet-5-5` | The text brain, since 2026-12-10. `gpt-6-luna` before that, chosen 2026-09-24 over `gpt-6-astra` for speed: a tool turn on astra took 39 s. |
@@ -585,8 +585,7 @@ Flip it to `ask` if two seconds a command is a price you will pay.
 - **The `/` menu.** At startup eve sets its code words as bot commands in
   your own chat only (`setMyCommands`, scoped to your chat): `/apps`, `/stick`, `/spend`,
   `/claude_on`, `/claude_off`, `/new_claude`, `/codex`, `/rundown`, `/watch`,
-  `/meet`, `/screenshot`, `/stealth`, `/wake` and `/stop`, plus `/jobs` before `/stop`
-  while the chief of staff is on (below). Each works exactly like the
+  `/meet`, `/screenshot`, `/stealth`, `/wake` and `/stop`. Each works exactly like the
   typed word. If Telegram refuses the menu, the words still work when typed.
 - **The menu in plain words** (2026-10-08). Every menu command also works when
   you say it your own way, because the text brain has a tool for each one. This
@@ -610,7 +609,7 @@ Flip it to `ask` if two seconds a command is a price you will pay.
   link" is `pair_eve_link`; a new link (the old one stops working) is made
   only when you ask for one. The commands that already had tools keep them:
   `start_coding_session`, `screenshot`, `stop_task`, the watch tools, the Meet
-  tools, and the chief's, `/america`'s and `/opentable`'s tools. When the
+  tools, and `/america`'s and `/opentable`'s tools. When the
   handler has already sent its message (a button, a picker, the relay's line),
   the turn ends there, with no second model call. An exact code word still goes
   to its code path first, with no model call. The tools are in
@@ -622,8 +621,7 @@ Flip it to `ask` if two seconds a command is a price you will pay.
   written only when every tool it names is offered on that turn. A question
   about what eve can do or how something works, a request that starts with
   "don't", and something that already happened are answered in words, with no
-  tool. What eve is working on and what waits on you is the chief's
-  `jobs_list`. A movie at a theater (what is playing, showtimes) is
+  tool. A movie at a theater (what is playing, showtimes) is
   `web_search`; at home it is `firetv_control` opening the app; "I want to watch
   a movie tonight" with neither said gets one short question. A table at a
   restaurant ("make a reservation", "dinner for 4 fri at 7") is
@@ -656,8 +654,7 @@ Flip it to `ask` if two seconds a command is a price you will pay.
   preference ("I always want …") is `remember`; capturing a conversation about
   to start is `take_notes`; forgetting is `forget_preview` at once, with no
   search first; a price or a resale price to track is `watch_add` at once;
-  sitting in on a meeting is `meet_join`; scheduled and repeating jobs and
-  reminders are `jobs_list`, `take_on` and `close_card`; making an app is
+  sitting in on a meeting is `meet_join`; making an app is
   `make_app`; an answer for Claude Code's question is `claude_relay`; stealth
   for a quiet job is `set_stealth`; moving or cancelling an event is the
   calendar's own update or delete tool (a lookup first is fine); CI runs,
@@ -749,7 +746,7 @@ Flip it to `ask` if two seconds a command is a price you will pay.
     - **Which questions.** Only the chat turn's own: the check-first gate
       (`TelegramInlet._gate`) and a direct app's or Composio's
       whole-act question (`_direct_tool`, `_app_tool`), marked
-      `_Question.withdrawable`. The chief's Go, a share or other outward
+      `_Question.withdrawable`. A firm question, a share or other outward
       send (`_ask_alone`), a Work session's questions, a Mac task's or Codex's
       question and Claude Code's permission prompts keep their rules.
     - **Which words.** Only a message that would otherwise open a new turn
@@ -850,8 +847,6 @@ Flip it to `ask` if two seconds a command is a price you will pay.
   watch can be paused, or kept only for a while). An alert arrives as a new message titled
   **Watch** and joins the chat's history, so "stop watching that" in reply
   works. See [watching](watch.md).
-- **The chief of staff** (`chief.py`, [the chief](chief.md)), only while
-  `EVE_CHIEF` has it on. See the next section.
 - **Files a task makes are sent to you.** A texted task on the Mac (a Photo Booth picture, an export, a
   screenshot saved to disk) is told to name the file's full path in its result, and eve sends every
   file the result names that the task made or changed while it ran, as `send_file` does: inside your
@@ -1116,19 +1111,19 @@ after the last round's tool results, never inside one: a correction quoted
 inside a tool result made the brain re-ask instead of act
 ([gate withdraw verdict](../evals/gate-withdraw-VERDICT.md)). It is noted
 exactly as its own turn would note it (the transcript, the history, the chat
-log, and the chief hears it after the reply), and one reply answers both. Its
+log), and one reply answers both. Its
 queued turn still holds its place and ends unasked once the running turn has
 read it. Nothing new is acknowledged, as before.
 
 - **A running tool is never interrupted**, and neither is a model call in
   flight: the message waits for the next round.
 - **Left over, it runs as before.** When the turn makes no further model call
-  with tools (the reply was the last call, a task or a card ended the turn, or
+  with tools (the reply was the last call, a task ended the turn, or
   it is on its last round with tools or the tools-off summary after
   `MAX_TOOL_ROUNDS`), the message runs as the next turn, exactly as today.
 - **Only plain words for that chat's typed Telegram turn.** An answer to an open
   question, a tap, relay text (Claude Code, Codex, Muse), "eve: …", a code word
-  or `/` command, a chief's word, an app command done by code, a quick answer, a
+  or `/` command, an app command done by code, a quick answer, a
   withdrawal (`EVE_GATE_WITHDRAW`), a picture and a message for another chat are
   all routed as before. A rundown, a phone call's turn and an Eve Link app turn
   (Work sessions included) keep the queue.
@@ -1199,98 +1194,6 @@ execution log showed every round going to its web search and page fetch. The
 last round was looking up the calendar tool, one step short of adding the
 events.
 
-## The chief of staff in the chat
-
-The chief of staff ([the chief](chief.md)) takes on jobs with several steps and
-reminders you ask for, as cards. It is wired into this door (2026-09-29). `EVE_CHIEF` is
-`auto` by default, which is on only once the capture eval has passed its bar.
-The eval passed on 2026-09-29 (see [the capture eval](chief.md#the-capture-eval)),
-so the chief is on by default. Set `off` to turn it off.
-
-**With the chief off, nothing changes.** The daemon lends the door no chief. Every
-request body, reply, tool list and `/` menu is byte for byte what it was before
-the chief. A test runs one session on origin/main's `telegram.py` and on this
-one, and compares everything each sends. `take_on`, `jobs_list` and `close_card`
-are not offered. A stray call to any of them gets "the chief of staff is off on this computer"
-and never reaches `think_hard`. `/jobs` and `go c12` are ordinary messages for the
-text brain.
-
-**With the chief on:**
-
-- **The tools.** `take_on`, `jobs_list` and `close_card` ride the slot the watcher, Meet, the
-  lights and Spotify share. Their lists name only the live step kinds and checks.
-- **`take_on` ends the turn.** The chief files the card and composes the
-  backbrief in code ("On it: … I intend to … Done when … Up to $1 and 30
-  min."). It goes out at once titled **Chief of staff**, with **Change** and
-  **Drop** buttons, and there is no second model call. It joins the chat's
-  history. If Telegram refuses the buttons, the backbrief goes as a plain message.
-- **Your words decide the door, and then they are dropped.** `take_on` gets this
-  turn's own message, taken by code, never from the model. It uses the message
-  only to mark whether a one-way step is in your own words. The card keeps the
-  day and time, never the words.
-- **The turn's note.** Each turn's developer note ends with the chief's line
-  ("Open jobs: 2 (c12 waiting on your Go: …)"), at most 300 characters. The note
-  sits after the history, so the line costs the prompt cache nothing.
-- **The code words**, answered by code with no model call, relay or not:
-
-  | Word | What it does |
-  |---|---|
-  | `/jobs` | The open cards and what each waits on |
-  | `/jobs c12` | One card: each step, who ran it and why, each check, the money |
-  | `go c12` | Your yes for c12's next one-way step, at the card's current revision. It is refused before the steps that decide the act (the pick) have run |
-  | `drop c12` | Drop the card |
-  | `keep c12` | Keep it (a proposal becomes active) |
-  | `done c12` | Close it on your word; the receipt says "your call" |
-  | `raise c12` | Double its budget; a card waiting on the budget goes on |
-  | `reopen c12` | Reopen it; a step that failed runs again, and a one-way step needs a new Go |
-  | `happened c12` / `didnt c12` | After "I may have done: …": close the act on your word, or wait for a new Go |
-  | `tomorrow c12` | Move a reminder to tomorrow at 9:00 |
-  | `change c12` | Shows the card and how to change it: drop it and describe the job again. A correction in your own words needs the text brain, whose only card tool is `take_on` |
-
-  A bare "yes" approves nothing that was not asked.
-- **The Go.** A one-way step waits for your Go; routine Mac work is not automatically one-way. The question
-  names the exact act, the pick it will use and your limits, and has **Yes** and
-  **No** buttons. No, a hold word or silence is never a yes. The Go is strict,
-  like a permission prompt, relay or not: only a tap, or a reply that is wholly
-  a yes or a no, answers it. Any other message goes to the brain as usual, and
-  the Go keeps waiting. Before this, with no relay on, "ok, also what's the
-  weather tomorrow?" approved the act and never reached the brain (reviewer,
-  2026-09-29). On a call it is the same: the exact choice or a plain yes or no.
-  No model judges the words, and anything else is asked again. The history gets "(I asked your Go
-  for c12.)", never the question, because the pick's name comes from the web.
-  A Go is never asked while another question waits for you, because your yes
-  would answer the wrong one. The card then waits, and `go c12` works.
-- **The Mac.** A step on the Mac uses the same slot, agent, progress message and
-  Stop button as a texted task ("On it: c12, step 3."). It never starts while a
-  task runs or while someone has the Mac at the desk: the card waits in the
-  ledger until the Mac is free. The step's goal is the chief's own, as the Go
-  showed it, and no link from the chat is added. The brain cannot steer it:
-  `steer_task` on a chief step is refused and names the card, so the owner
-  changes the card. Stop still works.
-- **Every act runs on Codex.** An approved act asks the daemon for
-  `floor="codex"`. `_make_agent` then builds Codex alone, which can stop and
-  ask. There is no launch reflex and no other body (the web reader, the Chrome
-  lane).
-- **The receipt replaces "Task result".** When a step on the Mac ends, its
-  closing sentence and the agent's screen text go to the chief. The chief reads
-  the evidence and sends the receipt. A step past its ten minutes is stopped
-  through the same agent. An error or a stop that the agent reports makes the
-  step failed, even when the agent returns a sentence instead of raising. The
-  history gets "(Step 3 of c12 ended.)", never the agent's sentence. You never
-  saw that sentence, and it may hold web text.
-- **The chief's other messages** (a receipt, "Raise to $X?", "I may have done:
-  …. Check?", a reminder) go through `tell_owner`, titled **Chief of staff**. The
-  buttons match the card as it is at that moment: Reopen; Yes, done and Reopen;
-  Done, Tomorrow 9:00 and Drop; Raise and Drop; It happened and It didn't. A tap
-  types the button's words, so it takes the same path as the typed word. A Go
-  button is never offered on an older message, because the act may have changed
-  since.
-- **Moments.** A task ending, a wake-word session ending, a Claude relay turn
-  ending, and 90 seconds after any message the owner sends (to eve or through
-  the relay) count as breakpoints, so a held reminder or a queued Mac step may go
-  then. The first message of the
-  day gets the chief's brief after the reply.
-
 ## What eve knows about itself
 
 **Who it is (2026-10-04).** eve describes itself as your personal sidekick. It lives on your Mac, you
@@ -1339,16 +1242,9 @@ Two lines follow the daemon's own switches (fixed 2026-09-29):
   the routed search). A test builds the agent through `_make_agent` and checks the
   line against it.
 
-- **Chief of staff** is one line, "Chief of staff: on.", present only while the
-  chief is on (`chief.enabled`). With the chief off there is no line, and the
-  block is byte for byte what it was. What the chief is doing goes in each
-  turn's note, never here, because this block is fixed from boot. With everything
-  on the block measured 1044 of 1100 characters (2026-09-29).
-
 - **Canvas** is one line, "Canvas (school courses): on, read only.", present
   only while [Canvas](canvas.md) is set up and the Telegram door is on. The
-  school's address is not in it. With everything on, Canvas and the chief
-  included, the block measured 1086 of 1100 characters (2026-09-30).
+  school's address is not in it. With everything on, the block measured 1086 of 1100 characters (2026-09-30).
 
 The block goes in three places:
 
@@ -1551,9 +1447,6 @@ to Anthropic, and traffic passes through a Cloudflare tunnel
 ([the Mini App](miniapp.md#what-leaves-the-mac)).
 
 ## Not done
-
-- The chief of staff on the voice door: the voice has only the self-context
-  line, and keeps its own `start_task`.
 
 - Voice notes, animations and non-image incoming documents are not supported.
 - One owner conversation in RAM. Several owner ids share the RAM history when the chat log is off; with it on,

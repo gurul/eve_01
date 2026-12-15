@@ -22,14 +22,6 @@ WATCH_WORDS = ("/watch", "/watches", "watches", "/watchlist", "watchlist", "my w
 # (owner, 2026-09-25: "make this /watch on telegram"). Bare "/watch" lists, by code.
 WATCH_COMMAND = re.compile(r"^/watch(?:@\w+)?\s+(.+)$", re.I | re.S)
 WATCH_TITLE = "Watch"                 # an alert's title: not a reply to anything the owner just said
-# The chief of staff (chief.py), when EVE_CHIEF has it on: "/jobs" and "/jobs c12" list the cards and one card,
-# and "<word> c<N>" acts on one card, all by code with no model call, relay or not (design 3.2, P4, 2026-09-29).
-# With the chief off none of these is a code word: the words go where they always went.
-JOBS_COMMAND = re.compile(r"^/jobs(?:@\w+)?(?:\s+(c\d{1,6}))?$", re.I)
-CHIEF_WORD = re.compile(r"^/?(go|drop|keep|done|raise|reopen|change|happened|didnt|didn't|tomorrow)\s+(c\d{1,6})$",
-                        re.I)
-CHIEF_TITLE = "Chief of staff"        # a card's backbrief, its Go, its receipt: eve doing a job it took on
-JOBS_MENU = ("jobs", "Your jobs and reminders, and what waits on you")
 # "/meet <link>", "/meet 6pm", "/meet leave", bare "/meet": the Meet notetaker (meet.py), answered by code with no
 # model call, relay or not. "join my 3pm" in words is a model turn with the meet tools.
 MEET_COMMAND = re.compile(r"^/meet(?:@\w+)?(?:\s+(.*))?$", re.I | re.S)

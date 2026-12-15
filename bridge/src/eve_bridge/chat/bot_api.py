@@ -335,7 +335,7 @@ def diagnose(environ: Any = None, api: Any = None) -> int:
 class MutedBotApi(BotApi):
     """EVE_TELEGRAM=app: a BotApi that never reaches Telegram. Every send "works" (message id 0) and nothing
     leaves the Mac; polling is never asked of it (TelegramInlet.run waits instead). The inlet then behaves as it does
-    with Telegram on, so app turns, calls, the watcher and the chief keep their one path; their lines reach the owner
+    with Telegram on, so app turns, calls and the watcher keep their one path; their lines reach the owner
     through the transcript, which the Eve Link app reads.
 
     Its sends are exactly what Telegram would have pushed to the phone, so they go to ``notifier`` (notify.py,

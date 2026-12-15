@@ -45,7 +45,7 @@ COMPOSIO_NAMES = ("COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSI
 LITE_ENV = {"EVE_PROFILE": "lite", "OPENROUTER_API_KEY": PLACEHOLDER, "EVE_TELEGRAM": "app", "EVE_MEMORY": "1",
             "EVE_TOOLSET_ROUTER": "off", "EVE_GRADE_ROUTER": "off", "EVE_SEARCH_ROUTER": "off",
             "EVE_MENU_TOOLS": "off", "EVE_WATCH_TLS": "0", "EVE_WATCH_BROWSER": "0", "EVE_WATCH_HOSTED": "0",
-            "EVE_COMPOSIO_POLICY": "gmail=auto", "EVE_APPS": "0", "EVE_COMPOSIO": "0", "EVE_CHIEF": "off",
+            "EVE_COMPOSIO_POLICY": "gmail=auto", "EVE_APPS": "0", "EVE_COMPOSIO": "0",
             "EVE_ROBOT": "0", "EVE_COMPUTER_CONTROL": "0"}
 
 
@@ -233,8 +233,7 @@ BLOCKED_WORDS = (
     "codex use eve", "codex: fix the failing tests", "stealth mode", "/stealth", "wake up", "/apps", "my apps",
     "open eve", "/stick", "eve link", "/stick new", "screenshot", "send me a screenshot", "what's on my screen",
     "/meet", "/meet 6pm", "/meet https://meet.google.com/abc-defg-hij", "/america",
-    "/america when are taxes due", "/opentable", "/opentable dinner for 2 friday", "/jobs", "/jobs c12", "go c12",
-    "done c3",
+    "/america when are taxes due", "/opentable", "/opentable dinner for 2 friday",
 )
 
 

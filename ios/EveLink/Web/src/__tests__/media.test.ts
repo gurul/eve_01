@@ -149,7 +149,7 @@ describe("a live turn", () => {
     turn.bytes(chunk("Hello."));
     ledger.ingest([line("owner", "hi"), line("eve", "Hello."), photo("a task's screen", ID2)]);
     turn.end();
-    const late = photo("the chief's picture", ID1);
+    const late = photo("the task's picture", ID1);
     ledger.ingest([late]); // the stream had ended: the reply's line is already written
     thread.push({ id: "reply", role: "assistant", content: "Hello." });
     state.idle = true;
@@ -211,7 +211,7 @@ describe("a live turn", () => {
     expect(ids).toEqual(["askA", "replyA", "askB", picB.id, "replyB", lateA.id]);
   });
 
-  it("a picture sent while nothing is streaming (a task, the chief) shows at once", () => {
+  it("a picture sent while nothing is streaming (a task's) shows at once", () => {
     const { thread, sink: s } = sink();
     const ledger = new Ledger(s);
     ledger.ingest([photo("the screen when the task ended", ID2, { via: "telegram" })]);

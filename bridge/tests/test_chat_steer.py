@@ -351,33 +351,6 @@ def test_steer_relay_text_goes_to_the_relay(monkeypatch: pytest.MonkeyPatch) -> 
     assert relayed == [SECOND] and len(create.requests) == 1
 
 
-def test_steer_a_chief_code_word_stays_the_chief_s(monkeypatch: pytest.MonkeyPatch) -> None:
-    _on(monkeypatch)
-    create = FakeCreate()
-    rig = Rig(FakeApi(), create)
-    heard: list[tuple[str, str]] = []
-
-    async def chief_command(inbound: telegram.Inbound, word: str, card: str) -> None:
-        heard.append((word, card))
-
-    rig.inlet._chief_word = lambda text: ("jobs", "") if text == "jobs" else None    # the chief is on
-    rig.inlet._chief_command = chief_command
-
-    async def go() -> None:
-        release, coro = _running(rig, create)
-        turn = asyncio.ensure_future(coro)
-        await _until(lambda: len(create.requests) == 1)
-        rig.inlet._handle(_typed("jobs"))
-        await settle()
-        assert rig.inlet._steering.inbox == []
-        release.set()
-        await asyncio.wait_for(turn, 1.0)
-        await _jobs(rig)
-
-    asyncio.run(go())
-    assert heard == [("jobs", "")] and len(create.requests) == 1
-
-
 def test_steer_another_chat_is_not_folded(monkeypatch: pytest.MonkeyPatch) -> None:
     _on(monkeypatch)
     create = FakeCreate(say("Sushi: Nobu."))

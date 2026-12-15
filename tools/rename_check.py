@@ -19,8 +19,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OLD = re.compile("bu" + "ddy", re.IGNORECASE)   # split so this file does not find itself
 FROZEN = {
-    "bridge/tests/fixtures/chief/capture_holdout.json",
-    "bridge/tests/fixtures/chief/replan_holdout.json",
     "bridge/tests/fixtures/grade_holdout.json",
     "bridge/tests/fixtures/memory_eval/questions.json",
     "docs/history/computer-protocol-eval/browser/runs-gpt-6-astra.jsonl",

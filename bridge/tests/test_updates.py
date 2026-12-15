@@ -107,11 +107,7 @@ def records_at(tmp_path: Path) -> Path:
     return tmp_path / "records"
 
 
-class FakeChief:
-    pass
-
-
-def sources_for(tmp_path: Path, apps: Any = None, *, chief_rows: Any = None, hidden: Any = None,
+def sources_for(tmp_path: Path, apps: Any = None, *, hidden: Any = None,
                 vault: bool = True, records: bool = True) -> Sources:
     class S(Sources):
         def apps(self, app: str) -> Any:
@@ -119,9 +115,6 @@ def sources_for(tmp_path: Path, apps: Any = None, *, chief_rows: Any = None, hid
 
         def vault(self) -> Optional[Path]:
             return vault_at(tmp_path) if vault else None
-
-        def chief(self) -> Any:
-            return chief_rows
 
     return S(records_dir=lambda: records_at(tmp_path) if records else None, hidden=lambda: hidden)
 
@@ -136,7 +129,7 @@ def run_gather(src: Sources, **kw: Any) -> tuple[dict[str, Any], dict[str, str]]
 
 def test_every_source_lands_as_contract_items(tmp_path: Path) -> None:
     snapshot, status = run_gather(sources_for(tmp_path, FakeApps()))
-    assert status == {"email": "ok", "calendar": "ok", "note": "ok", "memory": "ok", "chief": "off", "slack": "off",
+    assert status == {"email": "ok", "calendar": "ok", "note": "ok", "memory": "ok", "slack": "off",
                       "notion": "off", "linear": "off", "work_email": "off", "work_calendar": "off"}
     assert snapshot["now"] == NOW.isoformat() and snapshot["tz"] == "America/Los_Angeles"
     ids = [i["id"] for i in snapshot["items"]]
@@ -196,18 +189,6 @@ def test_mail_bodies_stop_at_their_deadline_and_keep_snippets() -> None:
     rows = updates.mail_items(apps, deadline=1.0, clock=lambda: next(ticks))
     assert [r["body"] for r in rows[2:]] == ["snippet 2", "snippet 3"]
     assert apps.calls.count("gmail__get_thread") == 2
-
-
-def test_chief_cards_open_ones_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge.link import link_chat
-
-    monkeypatch.setattr(link_chat, "list_jobs", lambda chief: {"jobs": [
-        {"id": "c3", "title": "Find a plumber", "status": "waiting", "needs_you": True, "line": "Go?"},
-        {"id": "c2", "title": "Old job", "status": "done", "needs_you": False}], "needs_you": 1})
-    snapshot, status = run_gather(sources_for(tmp_path, None, chief_rows=FakeChief(), vault=False, records=False))
-    assert status["chief"] == "ok"
-    assert [i["id"] for i in snapshot["items"]] == ["chief:c3"]
-    assert "Waiting on the owner: yes" in snapshot["items"][0]["body"]
 
 
 def test_hidden_words_drop_matching_items(tmp_path: Path) -> None:
@@ -562,7 +543,7 @@ def stored(tmp_path: Path, cards: list[dict[str, Any]], at: str, sources: dict[s
 
 EMAIL_CARD = {"id": "mail01", "verb": "Reply", "text": "to the vendor", "refs": ["gmail:t9"], "kind": "email",
               "source": "Install time", "due": "2026-10-13"}
-ALL_OK = {"email": "ok", "calendar": "ok", "note": "ok", "memory": "ok", "chief": "off"}
+ALL_OK = {"email": "ok", "calendar": "ok", "note": "ok", "memory": "ok"}
 
 
 def run_refresh(u: Updates) -> None:

@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Optional
 
 from ..apps import app_registry, canvas, events, find_image, nyt, phone_location
-from ..chief import chief as chief_mod
 from ..core import consent, spend, tool_gate, turn_ledger
 from ..link import apps_maker
 from ..memory import second_brain
@@ -22,7 +21,6 @@ from . import share
 from .choices import ALLOW_DENY, YES_NO
 from .config import _lite
 from .inbound import Inbound
-from .inlet_chief import CHIEF_OFF_REASON
 from .inlet_history import HistoryMixin
 from .inlet_questions import QUESTION_WAITING_REASON, _QuestionWaiting
 from .inlet_tasks import TasksMixin
@@ -207,10 +205,6 @@ class ToolsMixin:
                 if self._watcher is None:
                     return {"ok": False, "reason": watch.OFF_REASON}
                 return await self._watcher.handle(name, args)
-            if name in chief_mod.TOOL_NAMES:
-                if self.chief is None:                  # a stray call never falls through to think_hard
-                    return {"ok": False, "reason": CHIEF_OFF_REASON}
-                return await self._chief_tool(name, args)
             if name in second_brain.SECOND_BRAIN_TOOL_NAMES:
                 if self._vault is None:
                     return {"ok": False, "reason": "the second brain is off on this computer (EVE_SECOND_BRAIN)"}

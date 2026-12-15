@@ -80,8 +80,8 @@ def test_the_switch_on_writes_the_tool_choice_lines_naming_only_offered_tools() 
     assert block.startswith(tool_offer.INTENT_WORDS)
     assert "opentable_search" in block and opentable.WIDE_DESCRIPTION in json.dumps(parts["watch_tools"])
     assert "codex_relay" in block and "start_coding_session" in block
-    # no Fire TV, no chief here: their lines are not written, and the plain web line says where showtimes go
-    assert "firetv_control" not in block and "jobs_list" not in block
+    # no Fire TV here: their lines are not written, and the plain web line says where showtimes go
+    assert "firetv_control" not in block
     assert "theater showtimes are web_search" in block
 
 
@@ -95,8 +95,8 @@ def test_intent_block_writes_a_line_only_when_every_tool_it_names_is_offered() -
     assert no_read not in full and no_read in telegram.intent_block(every - {"read_file"})
     assert "theater showtimes" not in full                      # the movie line covers them
     assert telegram.intent_block(set()) == tool_offer.INTENT_WORDS
-    only_jobs = telegram.intent_block({"jobs_list"})
-    assert "jobs_list" in only_jobs and "web_search" not in only_jobs and "opentable_search" not in only_jobs
+    only_todos = telegram.intent_block({"list_todos"})
+    assert "list_todos" in only_todos and "web_search" not in only_todos and "opentable_search" not in only_todos
 
 
 def test_every_tool_name_a_written_block_holds_is_offered() -> None:

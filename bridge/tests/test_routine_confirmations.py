@@ -1,16 +1,14 @@
 """User policy: routine work proceeds; dangerous native/app actions keep concrete approval.
 
 Exercise the chat/voice dispatch paths, not only the classification table. Outside-content tracking is
-independent of permission, and a delegated routine act can still ask through its actual runtime callback.
+independent of permission.
 """
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 
 import httpx
 import pytest
-from test_chief import DESK_JOB
 from test_telegram import OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say
 from test_tool_gate import _answer
 from test_voice_agent import FakeAgent, FakeConnection, _session, _tool_call
@@ -18,7 +16,6 @@ from test_voice_taint_gate import _until
 
 from eve_bridge.chat import lines as chat_lines
 from eve_bridge.chat import telegram
-from eve_bridge.chief import chief_card
 from eve_bridge.core import tool_gate
 from eve_bridge.services import apps_mcp, google_rest
 
@@ -30,7 +27,7 @@ from eve_bridge.services import apps_mcp, google_rest
     ("lights_set", {}), ("spotify_control", {"action": "play"}), ("set_sound", {"on": False}),
     ("set_stealth", {"on": True}), ("watch_add", {}), ("watch_pause", {}),
     ("send_file", {"path": "chart.png"}), ("take_photo", {}), ("screenshot", {}),
-    ("take_on", {}), ("take_notes", {"action": "stop"}), ("pair_eve_link", {"new_link": False}),
+    ("take_notes", {"action": "stop"}), ("pair_eve_link", {"new_link": False}),
     ("agentcard_buy", {}), ("agentcard_confirm", {}), ("share_file", {}),
     ("take_notes", {"action": "start"}), ("meet_join", {"url": "https://meet.example.test/a"}),
     ("join_meeting", {}), ("answer_question", {"answer": "yes"}),
@@ -98,42 +95,6 @@ def test_tainted_voice_routine_settings_and_task_start_do_not_ask() -> None:
         await task
 
     asyncio.run(go())
-
-
-def test_routine_chief_act_has_live_runtime_question_callback(tmp_path: Path) -> None:
-    from test_telegram_chief import Rig as ChiefRig
-
-    rig = ChiefRig(tmp_path, FakeApi(), FakeCreate(), with_chief=True, hold=True)
-    routine = {**DESK_JOB, "title": "Sort downloads", "end_state": "Files are organized", "never": [],
-               "done_checks": [{"kind": "guru_says_done", "arg": None}],
-               "phases": [{"do": "act", "goal": "organize downloads into dated folders", "door": None}]}
-
-    async def go():
-        rig.inlet._chat_id = OWNER
-        card_id = await rig.take(routine, "organize my downloads")
-        await rig.chief.tick()
-        await _until(lambda: bool(rig.agents))
-        assert rig.chief.ledger.get(card_id).phase(1).door == "two_way"
-        assert rig.floors == ["codex"] and rig.inlet._live_question() is None
-        assert not [e for e in rig.chief.ledger.events(card_id) if e["e"] == "asked"]
-        # The executor encounters a concrete dangerous step later and can still stop for the owner.
-        question = "Delete report.pdf permanently? yes / no"
-        waiting = asyncio.create_task(rig.agents[0].ask_user(question))
-        await _until(lambda: rig.inlet._live_question() is not None)
-        assert question in rig.inlet._live_question().text
-        rig.inlet.hear("no")
-        assert await waiting == "no"
-        rig.agents[0].release.set()
-        await rig.inlet._shutdown()
-
-    asyncio.run(go())
-
-
-def test_loading_chief_phase_preserves_stored_door_and_reapplies_dangerous_goal_floor() -> None:
-    raw = {"n": 1, "do": "act", "goal": "organize downloads", "door": "two_way", "status": "queued"}
-    assert chief_card._phase_from(raw).door == "two_way"
-    assert chief_card._phase_from({**raw, "goal": "delete the downloads"}).door == "one_way"
-    assert chief_card._phase_from({**raw, "door": "one_way"}).door == "one_way"
 
 
 @pytest.mark.parametrize("has_guests", [False, True])

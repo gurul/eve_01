@@ -13,7 +13,8 @@ no colour unless it carries meaning.
 The pictures use made-up sample data (`TodaySample` in
 `ios/EveLink/Controls/TodayWidget.swift`). They were drawn on the Mac with
 `ImageRenderer`, not taken from a phone. The large one shows old data, so it
-has the quiet "as of" time at the top right.
+has the quiet "as of" time at the top right. They date from before the chief of staff was removed
+(2026-12-15), so they also show jobs, which the widget no longer has.
 
 ## What it shows
 
@@ -23,11 +24,9 @@ Add **eve** from the widget gallery. It comes in two sizes:
   A section shows only when it has something in it.
   - **Needs you**: first, what you must sign in to again, with a key: Google
     refused its sign-in, or the Google sign-in or the app's 7-day install
-    lapses within 36 hours ([refresh](refresh.md#on-the-widget)). Then the
-    chief's jobs that wait on the owner (a Go, an answer, a budget raise, a
-    receipt not confirmed, or an act that may already have happened). The
+    lapses within 36 hours ([refresh](refresh.md#on-the-widget)). The
     heading has the app's blue dot and the full count.
-  - **Going**: the chief's other open jobs, then the watches that are on
+  - **Going**: the watches that are on
     (prices, quotes, tickets: the label and the latest reading). A paused
     watch is left out. A watch that eve cannot read says "can't read it".
   - **Today**: the calendar events left today, from your own Google calendar
@@ -59,7 +58,6 @@ reads.
 
 | Source | What the daemon reads | Off when |
 |---|---|---|
-| `jobs` | the chief's open cards (`link_chat.list_jobs`) | the chief is off |
 | `watches` | `watch.Watcher.watches` | the watcher is off |
 | `calendar` | `calendar__list_events` from now to midnight, through the direct Google apps (`apps_mcp.AppsBridge`) | the calendar is not signed in |
 | `work_calendar` | `GOOGLECALENDAR_EVENTS_LIST` from now to midnight, through Composio, for each calendar account aliased other than `personal` (the accounts [Updates](updates.md) reads) | Composio is off, `EVE_UPDATES_COMPOSIO=0`, or no work calendar is connected |
@@ -69,13 +67,12 @@ reads.
 The answer:
 
 ```json
-{"at": 1760000000.0, "needs_you": 2,
- "needs": [{"id": "c4", "kind": "job", "title": "...", "line": "Waiting on your Go"}],
- "going": [{"id": "c5", "kind": "job", "title": "...", "line": "Researching"},
-           {"id": "w1", "kind": "watch", "title": "...", "line": "$320.00"}],
+{"at": 1760000000.0, "needs_you": 1,
+ "needs": [{"id": "signin-app", "kind": "signin", "title": "...", "line": "..."}],
+ "going": [{"id": "w1", "kind": "watch", "title": "...", "line": "$320.00"}],
  "today": [{"title": "...", "start": 1760000000.0, "end": 1760003600.0, "all_day": false, "place": "..."}],
  "now": [{"kind": "music", "title": "...", "line": "..."}, {"kind": "tv", "title": "TV", "line": "YouTube"}],
- "sources": {"jobs": "ok", "watches": "ok", "calendar": "ok", "work_calendar": "ok", "music": "off",
+ "sources": {"watches": "ok", "calendar": "ok", "work_calendar": "ok", "music": "off",
              "tv": "failed"}}
 ```
 
@@ -97,7 +94,7 @@ only, never titles.
   15. A restart of eve takes about 30 s to post its new tunnel address, and a
   read in that gap used to leave "Can't reach the Mac." up for 15 minutes.
 - The app asks WidgetKit for a fresh read when it comes to the front, when it
-  pairs, and when the Work view's jobs change (a job came, went, or moved).
+  pairs.
   WidgetKit decides when the read actually runs.
 
 ## When the Mac does not answer
@@ -152,8 +149,7 @@ entitlement. Reinstall after that build.
 ## Tests
 
 - `bridge/tests/test_link_today.py`: the link token, any Origin refused, GET
-  only; each source gathered and shaped; open jobs that do not need the owner
-  listed as going; nothing on as an empty answer; a calendar that is not signed
+  only; each source gathered and shaped; nothing on as an empty answer; a calendar that is not signed
   in reported as off; the work calendar merged in, read once per 5 minutes,
   and off when none is connected; a slow or broken source left out while the rest still
   come; and a slow calendar read kept for the next refresh.

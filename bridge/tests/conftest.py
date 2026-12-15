@@ -27,7 +27,7 @@ def _per_test_root(tmp_path_factory: pytest.TempPathFactory):
 @pytest.fixture
 def _test_dir(_per_test_root):
     """This test's own folder, for the autouse fixtures below. A subfolder each, never the folder itself: a test
-    rglobs the spend folder for leaked words, and must not find the chief's files there."""
+    rglobs the spend folder for leaked words, and must not find another fixture's files there."""
     d = _per_test_root / str(next(_TEST_DIRS))
     d.mkdir()
     return d
@@ -95,16 +95,6 @@ def _watch_list_in_tmp(_test_dir, monkeypatch: pytest.MonkeyPatch):
     """Every test's watch list (watch.py) is a temporary file, never the owner's real one: the daemon builds a
     Watcher whenever the Telegram door is on, and a Watcher reads its file when it is made."""
     monkeypatch.setenv("EVE_WATCH_FILE", str(_test_dir / "watch" / "watches.json"))
-
-
-@pytest.fixture(autouse=True)
-def _chief_ledger_in_tmp(_test_dir, monkeypatch: pytest.MonkeyPatch):
-    """Every test's chief ledger (chief_ledger.py: cards, events, attention) is a temporary folder, never the
-    owner's real ~/.config/eve-bridge/chief."""
-    folder = _test_dir / "chief"
-    folder.mkdir()
-    monkeypatch.setenv("EVE_CHIEF_DIR", str(folder))
-    yield folder
 
 
 @pytest.fixture(autouse=True)

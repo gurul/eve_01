@@ -23,9 +23,6 @@ daemon builds its doors from, so it cannot drift from what runs:
   (apps_mcp.AppsBridge.available: files and env only, no network) with what may change in each, Composio's
   toolkits and file sharing (share.py), so "can you share a file" or "which apps do you have" is answered from
   what runs;
-* the chief of staff (chief.py), one short line and only while it is on (``chief.enabled``: EVE_CHIEF=on, or
-  auto once its capture eval has passed). Off, the block is byte for byte what it was (P4, 2026-09-29). What the
-  chief is doing lives in each turn's note (chief.for_turn), never here: this block is fixed from boot.
 
 eve lite (EVE_PROFILE=lite, profile.py; docs/lite.md) has a block of its own (``_lite_lines``): the
 chat brain of eve's web app and think_hard, web search, the watcher, memory, the web app as its one door, and its
@@ -72,7 +69,7 @@ LIGHT_BRANDS = {"govee": "Govee", "wiz": "WiZ", "triones": "HappyLighting", "tuy
 # is shown as the router gives it.
 PROVIDER_WORDS = {"tinyfish": "TinyFish", "firecrawl": "Firecrawl"}
 # The modules whose configured() this reads: their warnings were already logged once when the daemon built them.
-_QUIET = ("apps.canvas", "apps.lights", "chat.share", "chat.telegram", "chief.chief",
+_QUIET = ("apps.canvas", "apps.lights", "chat.share", "chat.telegram",
           "computer.computer_agent", "computer.web_reader", "link.miniapp", "memory.mem0_memory",
           "memory.recall", "memory.second_brain", "memory.transcripts", "models.jev", "models.think",
           "routing.browser_router", "routing.search_router", "services.agentcard", "services.apps_mcp",
@@ -275,14 +272,6 @@ def _canvas(env: Mapping[str, str]) -> list[str]:
     return ["Canvas (school courses): on, read only."] if on else []
 
 
-def _chief(env: Mapping[str, str]) -> list[str]:
-    """One line while the chief of staff is on, else none (chief.enabled reads the same switch the daemon builds
-    it from)."""
-    from ..chief import chief
-
-    return ["Chief of staff: on."] if chief.enabled(env) else []
-
-
 def _agentcard(env: Mapping[str, str]) -> list[str]:
     """Only capability state, with no token, address, cart or purchase history in the stable prompt."""
     from ..models import openrouter
@@ -352,7 +341,7 @@ def lines(environ: Optional[Mapping[str, str]] = None, *, lights_path: Optional[
     sha = running_commit() if commit is None else commit
     with _quiet():
         out = _models(env) + [_search(env), _computer(env), _watch(env), _lights(env, lights_path), _memory(env),
-                              _doors(env)] + _canvas(env) + _apps(env) + _sharing(env) + _chief(env) + (
+                              _doors(env)] + _canvas(env) + _apps(env) + _sharing(env) + (
             _agentcard(env))
     if sha:
         out.append(f"Running code: git commit {sha}.")
@@ -364,7 +353,7 @@ def lines(environ: Optional[Mapping[str, str]] = None, *, lights_path: Optional[
 def _lite_lines(env: Mapping[str, str], commit: Optional[str]) -> list[str]:
     """eve lite's block: only what eve lite is made of (lite.py's LiteDaemon), each line read from the same
     configured() as full eve's. Its one door is eve's web app; its apps are the owner's Composio Connect sign-in. The
-    Mac's tasks, the lights, the voice's halves, the Mini App, Canvas, sharing, the chief and purchases are not part
+    Mac's tasks, the lights, the voice's halves, the Mini App, Canvas, sharing and purchases are not part
     of it at all, so no line names them, not even as off. The commit is "" with no git started (running_commit);
     a test may still lend one."""
     with _quiet():

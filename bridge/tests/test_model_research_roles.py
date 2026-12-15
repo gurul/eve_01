@@ -10,8 +10,6 @@ from typing import Any
 
 import pytest
 
-from eve_bridge.chief import chief_reflect
-from eve_bridge.chief.chief_card import Card, Phase, PhaseResult
 from eve_bridge.computer import web_reader
 from eve_bridge.services import watch, websearch
 
@@ -112,36 +110,3 @@ def test_watch_requests_keep_their_role_independent_of_synthesis(
         assert body["messages"][1]["content"][1]["type"] == "image_url"
     elif mode == "search":
         assert body["tools"][0]["type"] == "openrouter:web_search"
-
-
-@pytest.mark.parametrize("model,reasoning,temperature", [
-    (None, True, False),
-    ("openai/gpt-6.1-sol", True, False),
-    ("google/gemini-3.8-flash", False, True),
-    ("anthropic/claude-haiku-5.5", False, False),
-])
-def test_reflector_sends_medium_reasoning_and_allows_model_overrides(
-        tmp_path: Path, model: str | None, reasoning: bool, temperature: bool) -> None:
-    sent = []
-
-    def ask(body):
-        sent.append(body)
-        return completion({"lesson": "Check the museum's hours page.", "retry": True})
-
-    reflector = chief_reflect.Reflector(chief_reflect.Memory(tmp_path / "lessons"), ask=ask, offload=False,
-                                        **({"model": model} if model else {}))
-    phase = Phase(1, "research", "find museum opening hours", executor="web")
-    card = Card(id="c1", rev=1, kind="job", title="Museum hours", purpose="", end_state="opening hours found",
-                done_checks=(), phases=(phase,))
-    out = asyncio.run(reflector.reflect(card, phase, PhaseResult("failed"), [], executor="web", trial=1,
-                                       why=["result_failed"]))
-    assert out and out.retry and len(sent) == 1
-    body = sent[0]
-    assert body["model"] == (model or "openai/gpt-6-luna")
-    if reasoning:
-        assert body["reasoning"] == {"effort": "medium"}
-        assert body["max_tokens"] >= 2048
-    else:
-        assert "reasoning" not in body and body["max_tokens"] == 200
-    assert ("temperature" in body) is temperature
-    assert reflector.memory.for_phase("c1", 1) == ["Check the museum's hours page."]

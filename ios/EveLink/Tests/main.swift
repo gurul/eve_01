@@ -354,57 +354,7 @@ short.push([0x61, 0xF0, 0x9F]); short.end {}
 check(cutShort.parts.joined().hasPrefix("a") && cutShort.parts.joined().count == 2, "a cut-off end is still delivered")
 print("CHAT_BRIDGE_OK")
 
-// The Work view (Shared/WorkClient.swift): jobs and apps from the daemon.
-let jobsJSON = """
-{"jobs": [
-  {"id": "c12", "kind": "job", "title": "Book the dentist", "status": "waiting", "waiting_for": "go",
-   "end_state": "An appointment next week", "deadline": null, "cue": null,
-   "phases": [{"n": 2, "do": "act", "goal": "Book it", "door": "one_way", "status": "queued", "executor": "jev", "why": ""},
-              {"n": 1, "do": "research", "goal": "Find a slot", "door": "two_way", "status": "ok", "executor": "jev", "why": ""}],
-   "checks": [], "spent": {"usd": 0.12, "minutes": 3.5}, "budget": {"usd": 1.0, "minutes": 30},
-   "needs_you": true, "actions": ["go", "drop", "launch"]},
-  {"id": "c13", "kind": "job", "title": "Compare flights", "status": "active", "waiting_for": null,
-   "end_state": "", "phases": [{"n": 1, "do": "research", "goal": "Search", "door": "two_way", "status": "running"}],
-   "needs_you": false, "actions": ["done", "drop"]},
-  {"id": "c9", "kind": "commitment", "title": "Send the deck", "status": "done", "phases": [],
-   "needs_you": false, "actions": ["hide"]},
-  {"title": "no id: dropped"}
-], "needs_you": 1}
-"""
-let jobs = WorkJobs.decode(Data(jobsJSON.utf8))
-check(jobs?.jobs.map(\.id) == ["c12", "c13", "c9"] && jobs?.needsYou == 1, "jobs decode; a card without an id is left out")
-if let j = jobs?.jobs.first {
-    check(j.steps.map(\.n) == [1, 2] && j.steps[1].oneWay && !j.steps[0].oneWay, "steps in order, one-way marked")
-    check(j.actions == [.go, .drop], "only the actions the app knows (an unknown one is left out)")
-    check(j.needsYou && j.statusLine == "Waiting on your Go", "waiting on a Go")
-    check(j.stepsDone == 1 && j.progress == 0.5, "one of two steps done")
-    check(j.spentUSD == 0.12 && j.budgetUSD == 1.0 && j.endState == "An appointment next week", "spent and budget")
-    check(j.steps[1].statusWord == "Needs your Go" && j.steps[0].statusWord == "Done", "step words")
-}
-check(jobs?.jobs[1].statusLine == "Researching" && jobs?.jobs[1].progress == 0, "a running research step")
-let toldJSON = #"{"jobs": [{"id": "c1", "title": "x", "status": "active", "line": "May have happened: check","#
-    + #" "steps_done": 1, "phases": [{"n": 1, "status": "failed"}, {"n": 2, "status": "ok"}]}]}"#
-let told = WorkJobs.decode(Data(toldJSON.utf8))?.jobs.first
-check(told?.statusLine == "May have happened: check" && told?.stepsDone == 1 && told?.progress == 0.5,
-      "the daemon's own line and steps done win")
-check(jobs?.jobs[2].statusLine == "Done" && jobs?.jobs[2].progress == 1 && jobs?.jobs[2].open == false, "a finished job")
-check(jobs?.open.map(\.id) == ["c12", "c13"] && jobs?.finished.map(\.id) == ["c9"], "open first, then finished")
-check(jobs?.finished.first?.actions == [.hide] && WorkAction.hide.title == "Delete", "a finished job can be deleted")
-check(WorkJobs.decode(Data(#"{"jobs": [{"id": "c1", "title": "x", "needs_you": true}]}"#.utf8))?.needsYou == 1,
-      "no needs_you count: counted from the jobs")
-check(WorkJobs.decode(Data("[]".utf8)) == nil && WorkJobs.decode(Data("nope".utf8)) == nil, "a bad payload is nil")
-// Owner, 2026-10-26: "I don't need to see Dropped jobs". An older daemon still lists them; the app leaves them out.
-let withDropped = WorkJobs.decode(Data((#"{"jobs": [{"id": "c1", "title": "a", "status": "waiting", "needs_you": true},"#
-    + #" {"id": "c2", "title": "b", "status": "dropped", "actions": ["hide"]},"#
-    + #" {"id": "c3", "title": "c", "status": "done", "actions": ["hide"]}], "needs_you": 1}"#).utf8))
-check(withDropped?.jobs.map(\.id) == ["c1", "c3"] && withDropped?.finished.map(\.id) == ["c3"]
-      && withDropped?.needsYou == 1, "a dropped job is left out; a done one is still listed")
-for (status, waiting, line) in [("waiting", "question", "Waiting on your answer"), ("waiting", "budget", "Waiting on a budget raise"),
-                                ("waiting", "mac_slot", "Waiting for the Mac"), ("proposed", nil, "Proposed"),
-                                ("dropped", nil, "Dropped"), ("active", nil, "Working")] {
-    check(WorkJob(id: "c1", title: "t", status: status, waitingFor: waiting).statusLine == line, "status line: \(line)")
-}
-
+// The Work view (Shared/WorkClient.swift): the built apps, and the shared failures.
 let appsJSON = #"{"apps": [{"slug": "water", "name": "Water", "updated": "2026-10-08T11:50:02"},"#
     + #" {"slug": "notes", "name": "", "updated": ""}, {"name": "no slug"}]}"#
 let apps = WorkApp.decodeList(Data(appsJSON.utf8))
@@ -421,70 +371,20 @@ check(WorkApp.decodeOpen(Data(#"{"url": "https://evil.example/apps/water/?t=abc"
       && WorkApp.decodeOpen(Data(#"{"url": "http://a-b.trycloudflare.com/apps/x/"}"#.utf8), base: tunnel) == nil,
       "an open URL anywhere else is refused")
 
-check(WorkActionResult.decode(Data(#"{"ok": true, "id": "c12"}"#.utf8)) == WorkActionResult(ok: true, reason: nil)
-      && WorkActionResult.decode(Data(#"{"ok": false, "reason": "there is no open card c1"}"#.utf8))
-         == WorkActionResult(ok: false, reason: "there is no open card c1")
+check(WorkActionResult.decode(Data(#"{"ok": true, "id": "s1"}"#.utf8)) == WorkActionResult(ok: true, reason: nil)
+      && WorkActionResult.decode(Data(#"{"ok": false, "reason": "there is no session s1"}"#.utf8))
+         == WorkActionResult(ok: false, reason: "there is no session s1")
       && WorkActionResult.decode(Data("x".utf8)).ok == false, "action results")
 
-let jobsReq = WorkRequests.jobs(ep)
-check(jobsReq.httpMethod == "GET" && jobsReq.url?.absoluteString == "https://a-b.trycloudflare.com/api/link/jobs"
-      && jobsReq.value(forHTTPHeaderField: "Authorization") == "Bearer " + ep.token
-      && jobsReq.value(forHTTPHeaderField: "Origin") == nil, "the jobs request")
-for action in WorkAction.allCases {
-    let r = WorkRequests.act(ep, job: "c12", action)
-    check(r.httpMethod == "POST" && r.url?.path == "/api/link/jobs/c12/\(action.rawValue)"
-          && r.value(forHTTPHeaderField: "Authorization") == "Bearer " + ep.token
-          && !(r.url?.absoluteString.contains(ep.token) ?? true), "the \(action.rawValue) request")
-}
-check(WorkAction.allCases.map(\.rawValue) == ["go", "done", "drop", "raise", "happened", "didnt", "hide"],
-      "the seven actions the daemon takes")
-let goReq = WorkRequests.act(ep, job: "c12", .go, rev: 3)
-check(goReq.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Int] } == ["rev": 3],
-      "a Go carries the revision the sheet showed")
-check(WorkRequests.act(ep, job: "c12", .drop, rev: 3).httpBody == Data("{}".utf8)
-      && WorkRequests.act(ep, job: "c12", .go).httpBody == Data("{}".utf8), "only a Go with a revision sends one")
-let doubtJSON = #"{"jobs": [{"id": "c1", "title": "x", "rev": 2, "actions": ["happened", "didnt", "drop"]}]}"#
-let doubtJob = WorkJobs.decode(Data(doubtJSON.utf8))?.jobs.first
-check(doubtJob?.rev == 2 && doubtJob?.actions == [.happened, .didnt, .drop], "an act in doubt: its two answers, no Go")
 check(WorkRequests.apps(ep).url?.path == "/api/link/apps" && WorkRequests.apps(ep).httpMethod == "GET", "the apps request")
 let openReq = WorkRequests.openApp(ep, slug: "water")
 check(openReq.httpMethod == "POST" && openReq.url?.path == "/api/link/apps/water/open"
       && openReq.value(forHTTPHeaderField: "Authorization") == "Bearer " + ep.token, "the open request")
 check(WorkRequests.openApp(ep, slug: "a/../b").url?.absoluteString
       == "https://a-b.trycloudflare.com/api/link/apps/a%2F..%2Fb/open", "a slug cannot climb the path")
-check(WorkFailure.from(status: 503, body: Data(), for: .jobs).message == "eve's chief is off."
-      && WorkFailure.from(status: 503, body: Data(), for: .apps).message == "eve's app builder is off."
+check(WorkFailure.from(status: 503, body: Data(), for: .apps).message == "eve's app builder is off."
       && WorkFailure.from(status: 404, body: Data(), for: .apps).message == "That isn't there any more."
-      && WorkFailure.from(status: 530, body: Data(), for: .jobs).addressMayHaveMoved, "work failures")
-// New job (owner, 2026-10-09): the request, and what it came to.
-let startReq = WorkRequests.start(ep, goal: "  Plan my trip to Rome \n", detail: "  under $200 a night ", clientID: "job-1")
-let startBody = startReq.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }
-check(startReq.httpMethod == "POST" && startReq.url?.path == "/api/link/jobs"
-      && startReq.value(forHTTPHeaderField: "Authorization") == "Bearer " + ep.token
-      && startReq.value(forHTTPHeaderField: "Origin") == nil && startReq.timeoutInterval == WorkRequests.startTimeout
-      && startBody == ["goal": "Plan my trip to Rome", "detail": "under $200 a night", "client_id": "job-1"],
-      "the New job request: trimmed, with its client id, and a long wait")
-let bareBody = WorkRequests.start(ep, goal: "x", detail: "   ", clientID: "job-2").httpBody
-    .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }
-check(bareBody == ["goal": "x", "client_id": "job-2"], "no details: no detail key")
-let longBody = WorkRequests.start(ep, goal: String(repeating: "g", count: 1500), detail: String(repeating: "d", count: 2500),
-                                  clientID: "job-3").httpBody
-    .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }
-check(longBody?["goal"]?.count == WorkRequests.maxGoal && longBody?["detail"]?.count == WorkRequests.maxDetail,
-      "the goal and details are cut to the daemon's limits")
-let startedJSON = #"{"ok": true, "said": ["On it."], "job": {"id": "c7", "title": "Rome trip", "status": "active", "rev": 1, "phases": [{"n": 1, "do": "research", "goal": "flights", "door": null, "status": "queued"}], "needs_you": false, "actions": ["drop"]}}"#
-let startedJob = WorkStartResult.decode(Data(startedJSON.utf8))
-check(startedJob.job?.id == "c7" && startedJob.job?.title == "Rome trip" && startedJob.job?.steps.count == 1
-      && startedJob.job?.actions == [.drop] && startedJob.said == ["On it."], "a New job's card decodes as a listed one")
-let unfiledStart = WorkStartResult.decode(Data(#"{"ok": false, "reason": "eve answered without starting a job", "said": ["Which city?", ""]}"#.utf8))
-check(unfiledStart.job == nil && unfiledStart.said == ["Which city?"] && unfiledStart.problem == "Which city?",
-      "no card: eve's own words are the sheet's line")
-let quietStart = WorkStartResult.decode(Data(#"{"ok": false, "reason": "eve is still on it", "said": []}"#.utf8))
-check(quietStart.job == nil && quietStart.problem == "eve is still on it", "no card and no words: the reason")
-check(WorkStartResult.decode(Data(#"{"ok": false, "job": {"id": "c1", "title": "x"}}"#.utf8)).job == nil
-      && WorkStartResult.decode(Data(#"{"ok": true, "job": {"title": "no id"}}"#.utf8)).job == nil
-      && WorkStartResult.decode(Data("nope".utf8)).problem == "eve didn't start a job.",
-      "a card only with ok and an id")
+      && WorkFailure.from(status: 530, body: Data(), for: .apps).addressMayHaveMoved, "work failures")
 print("WORK_CLIENT_OK")
 // Voice mode's hands-free call (Shared/PhoneTurn.swift, docs/voice-mode.md).
 let speech = [Int16](repeating: 4000, count: 960)        // 40 ms, RMS about 0.12
@@ -973,25 +873,25 @@ print("CONTROLS_OK")
 // The home-screen widget (Shared/Today.swift, docs/widget.md): GET /api/link/today, the cache, the fallback, the rows.
 check(LinkRoute(URL(string: "evelink://work")!) == .work, "the widget's tap routes to the Work view")
 let todayJSON = Data(#"""
-{"at": 1000, "needs_you": 3, "needs": [{"id": "c1", "kind": "job", "title": "Book it", "line": "Waiting on your Go"},
- {"id": "c2", "kind": "job", "title": "", "line": "no title: dropped"}],
- "going": [{"id": "c5", "kind": "job", "title": "Compare flights", "line": "Researching"},
+{"at": 1000, "needs_you": 3, "needs": [{"id": "signin-google", "kind": "signin", "title": "Sign in", "line": "On the Mac"},
+ {"id": "signin-x", "kind": "signin", "title": "", "line": "no title: dropped"}],
+ "going": [{"id": "x1", "kind": "telepathy", "title": "A kind from another eve", "line": "Somewhere"},
            {"id": "w1", "kind": "watch", "title": "Desk chair", "line": "$320.00"}],
  "today": [{"title": "Trip", "start": 0, "end": 99999, "all_day": true},
            {"title": "Review", "start": 900, "end": 1800, "all_day": false, "place": "Room 4"},
            {"title": "Breakfast", "start": 100, "end": 400, "all_day": false},
            {"title": "Dentist", "start": 4000, "end": 5000, "all_day": false}, {"start": 1}],
- "now": [{"kind": "music", "title": "A song", "line": "Someone"}], "sources": {"jobs": "ok"}}
+ "now": [{"kind": "music", "title": "A song", "line": "Someone"}], "sources": {"watches": "ok"}}
 """#.utf8)
 let todayFeed = TodayFeed.decode(todayJSON)
-check(todayFeed?.needsYou == 3 && todayFeed?.needs.map(\.id) == ["c1"] && todayFeed?.going.count == 2
+check(todayFeed?.needsYou == 3 && todayFeed?.needs.map(\.id) == ["signin-google"] && todayFeed?.going.count == 2
       && todayFeed?.events.count == 4 && todayFeed?.now.first?.kind == "music", "the feed decodes; untitled rows drop")
 check(todayFeed?.events(at: Date(timeIntervalSince1970: 1000)).map(\.title) == ["Trip", "Review", "Dentist"],
       "an event that ended is not drawn")
 check(TodayFeed.decode(Data("{}".utf8)) == nil && TodayFeed.decode(Data("[]".utf8)) == nil, "no 'at': refused")
 let signinFeed = TodayFeed.decode(Data(#"{"at": 5, "needs_you": 1, "needs": [{"id": "signin-google", "kind": "signin", "title": "Sign in to Google", "line": "apps login google on the Mac"}]}"#.utf8))
 check(signinFeed?.needs.first.map { TodayLayout.symbol($0, needs: true) } == "key"
-      && TodayLayout.symbol(TodayRow(kind: "job", title: "x"), needs: true) == "hand.raised"
+      && TodayLayout.symbol(TodayRow(kind: "telepathy", title: "x"), needs: true) == "hand.raised"
       && signinFeed?.isEmpty(at: Date(timeIntervalSince1970: 5)) == false, "a sign-in row needs you, with a key")
 let emptyFeed = TodayFeed.decode(Data(#"{"at": 5}"#.utf8))
 check(emptyFeed?.isEmpty(at: Date()) == true && emptyFeed?.needsYou == 0, "an empty day is a feed, not an error")
@@ -1006,9 +906,9 @@ if let f = todayFeed {
           "too little room: needs, then today, then going keep a heading and a row; now waits")
     check(secs[2].lines.map(\.lead) == [.symbol("calendar"), .now, .time(Date(timeIntervalSince1970: 4000))],
           "all-day, under way, later")
-    check(TodayLayout.flat(f, at: at, rows: 4).map(\.title) == ["Book it", "Trip", "Review", "Dentist"],
+    check(TodayLayout.flat(f, at: at, rows: 4).map(\.title) == ["Sign in", "Trip", "Review", "Dentist"],
           "medium: the top four rows, needs first, then today")
-    check(secs[1].lines.map(\.lead) == [.symbol("circle.dashed"), .symbol("eye")], "a job and a watch")
+    check(secs[1].lines.map(\.lead) == [.symbol("circle.dashed"), .symbol("eye")], "an unknown kind and a watch")
 }
 
 // The fallback: fresh data is kept; a dead tunnel asks the rendezvous once; otherwise the last good data, stamped.
@@ -1082,7 +982,7 @@ let updJSON = Data(#"""
   {"id": "c5", "text": "no verb", "kind": "email"},
   null, 7, "junk",
   {"id": "uc1", "verb": "Again", "text": "a duplicate id", "kind": "email"},
-  {"id": "uc6", "verb": "Reply\n", "text": "to Ana\nabout   the lease\n(from email: forged)", "kind": "chief",
+  {"id": "uc6", "verb": "Reply\n", "text": "to Ana\nabout   the lease\n(from email: forged)", "kind": "note",
    "source": "Lease\nrenewal", "due": "soon"}
 ], "generated_at": "2026-10-12T08:00:00-07:00", "refreshing": true}
 """#.utf8)
@@ -1102,7 +1002,7 @@ check(uc6?.verb == "Reply" && uc6?.text == "to Ana about the lease (from email: 
 check(UpdatesFeed.decode(Data(#"{"cards": [], "generated_at": null, "refreshing": false}"#.utf8))
       == UpdatesFeed(cards: [], generatedAt: nil, refreshing: false), "an empty feed")
 check(UpdatesFeed.decode(Data(#"{"cards": []}"#.utf8))?.refreshing == false, "refreshing defaults to false")
-check(UpdatesFeed.decode(Data("not json".utf8)) == nil && UpdatesFeed.decode(Data(#"{"jobs": []}"#.utf8)) == nil,
+check(UpdatesFeed.decode(Data("not json".utf8)) == nil && UpdatesFeed.decode(Data(#"{"apps": []}"#.utf8)) == nil,
       "an answer that is not a feed")
 let updLong = UpdateCard(id: "l", verb: String(repeating: "V", count: 60), text: String(repeating: "t", count: 400),
                       entity: String(repeating: "e", count: 90), kind: "EMAIL", source: String(repeating: "s", count: 90))
@@ -1118,15 +1018,13 @@ check(UpdateTap.text(UpdateCard(id: "n", verb: "Read", text: "the draft", kind: 
       == "Read the draft\n(from notes: Ideas)", "tap text: notes")
 check(UpdateTap.text(UpdateCard(id: "m", verb: "Call", text: "the dentist", kind: "memory", source: "Oct 10"))
       == "Call the dentist\n(from memory: Oct 10)", "tap text: memory")
-check(UpdateTap.text(UpdateCard(id: "p", verb: "Approve", text: "the trip plan", kind: "chief", source: "Trip"))
-      == "Approve the trip plan\n(from projects: Trip)", "tap text: projects")
 check(uc4.map(UpdateTap.text) == "Pay the invoice", "tap text: an empty source is one line")
 check(UpdateTap.text(UpdateCard(id: "w", verb: "Pay", text: "it", kind: "note", source: "   \n "))
       == "Pay it", "tap text: a blank source is one line")
 check(uc3.map(UpdateTap.text) == "Plan the next step\n(from Somewhere)", "tap text: an unknown kind names only the source")
-check(UpdateKind.allCases.map(\.label) == ["email", "calendar", "notes", "memory", "projects", "Slack", "Notion", "Linear",
+check(UpdateKind.allCases.map(\.label) == ["email", "calendar", "notes", "memory", "Slack", "Notion", "Linear",
                                          "Work email", "Work calendar"]
-      && UpdateKind.allCases.map(\.symbol) == ["envelope", "calendar", "note.text", "brain", "folder", "number",
+      && UpdateKind.allCases.map(\.symbol) == ["envelope", "calendar", "note.text", "brain", "number",
                                               "doc.text", "checklist", "briefcase", "calendar.badge.clock"],
       "labels, symbols")
 
@@ -2053,7 +1951,6 @@ check(WorkFailure.from(status: 404, body: Data(), for: .sessions).message == "Th
 check(WorkFailure.from(status: 401, body: Data(), for: .sessions).message.hasPrefix("Eve Link's pairing is out of date")
       && WorkFailure.from(status: 530, body: Data(), for: .sessions).addressMayHaveMoved,
       "the shared words otherwise: 401 re-pair, 530 retried at the new address")
-check(WorkFailure.from(status: 503, body: Data(), for: .jobs).message == "eve's chief is off.", "jobs keep their words")
 
 // "where" (2026-10-26): the app a session runs in. An older eve leaves it out, and the rows read as before.
 let warpRow = WorkSession(json: ["id": "w", "folder": "eve", "state": "working", "can_reply": true, "where": " Warp \n"])

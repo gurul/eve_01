@@ -32,11 +32,11 @@ SRC = REPO / "bridge" / "src" / "eve_bridge"
 
 TODAY_ACTING = frozenset({
     "agentcard_buy", "agentcard_confirm", "answer_question", "camera_control", "capture_note", "change_app",
-    "claude_relay", "close_card", "codex_relay", "delete_app", "edit_note", "file_note", "firetv_control",
+    "claude_relay", "codex_relay", "delete_app", "edit_note", "file_note", "firetv_control",
     "forget_apply", "go_explore", "join_meeting", "leave_meeting", "lights_match", "lights_set", "make_app",
     "meet_join", "meet_leave", "opentable_search", "pair_eve_link", "remember", "rename_app", "restore_app",
     "screenshot", "send_file", "set_sound", "set_stealth", "spotify_control", "start_coding_session", "start_task",
-    "steer_task", "stop_task", "take_notes", "take_on", "take_photo", "undo_app", "undo_note", "watch_add",
+    "steer_task", "stop_task", "take_notes", "take_photo", "undo_app", "undo_note", "watch_add",
     "watch_pause", "watch_remove", "watch_resume", "watch_set_end",
     # 2026-10-26: the places tools write the places history (acting for provenance; routine, so they never ask, and
     # in ACTING_READS, so they still taint as before)
@@ -280,7 +280,7 @@ def test_an_app_switched_off_is_gone_everywhere(app: app_registry.App, monkeypat
     if words is None:
         return
     inlet = SimpleNamespace(**{"_" + a.slot: (Hub(a.slot) if a.slot != app.slot else None) for a in APPS},
-                            _chief_word=None, _quick=None)
+                            _quick=None)
     assert intent_eval.code_route(words, inlet) != app.label
     assert not app.mod().enabled()                  # so _handle says no "not set up" line and the brain answers
 

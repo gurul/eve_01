@@ -21,14 +21,6 @@ struct SettingsSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if work.needsYou > 0 {
-                    Section {
-                        Label(work.needsYou == 1 ? "A job is waiting on your Go. It's in Work."
-                              : "\(work.needsYou) jobs are waiting on you. They're in Work.",
-                              systemImage: "circle.fill")
-                            .labelStyle(DotLabelStyle())
-                    }
-                }
                 Section {
                     row("Phone", relay.notes.active ? "Taking notes" : relay.phase == .ended ? "Idle" : relay.phase.title)
                     if let talkError { Text(talkError).foregroundStyle(.red) }
@@ -191,15 +183,5 @@ struct SettingsSheet: View {
 
     private func row(_ label: String, _ value: String) -> some View {
         LabeledContent(label) { Text(value).multilineTextAlignment(.trailing) }
-    }
-}
-
-/// A small blue dot before the words, as on the menu button.
-private struct DotLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 10) {
-            Circle().fill(Color.blue).frame(width: 8, height: 8).accessibilityHidden(true)
-            configuration.title
-        }
     }
 }

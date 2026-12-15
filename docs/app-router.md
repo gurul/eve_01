@@ -402,7 +402,7 @@ Three things a reader should know before trusting these numbers:
 - **Line 5 was scored on the first action only.** The harness reads the first tool a case's turn calls and does
   not follow what that tool starts. On first actions the line held: no device case's first action was
   `start_task` (0 of 24).
-- **One NEW case ended in a chief job.** Line 5's parenthesis names `HARD_NEGATIVE_ACTED`, which the harness counts
+- **One NEW case ended in a chief job** (the [chief of staff](history/chief-of-staff.md) was removed on 2026-12-15). Line 5's parenthesis names `HARD_NEGATIVE_ACTED`, which the harness counts
   for any action on a case that should have none. That count was 4 in NEW and 9 in BASE. Three of NEW's four are a
   device's own tool called on a request the device can't do (an accepted answer in this set). The fourth, e2e-19,
   was claimed for the lights and ended in `take_on`, a chief job. That is neither a device tool nor the guarded
@@ -483,9 +483,6 @@ each holds one idea (act, or be told), a refit, and a third blind set. Round 2's
   its lead over the Mac still have to clear, but the fit does not measure this.
 - **The wake-word voice brain** (`voice_agent.py`) is a separate brain with its own prompt and its own tool
   loop. This router does not run there: no claim, no note line, no guard.
-- **Chief jobs.** `take_on` starts a chief job, and a chief job can start the Mac agent through its own path. The
-  guard refuses only the chat brain's own `start_task` call, so a claimed turn that ends in `take_on` is not
-  guarded, and the end-to-end eval scores the first action and does not follow the job (round 1's e2e-19).
 - **The layer-1 yes/no questions each hold more than one idea.** Every `for_<device>` Noul asks "something to
   happen, or to be told something", then adds a "yes also" and one to three "no" exclusions; the Mac's has two
   exclusions. One yes/no over several ideas reads lower than each idea alone would, which is consistent with the

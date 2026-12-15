@@ -121,7 +121,7 @@ final class LedgerTests: XCTestCase {
         let task = photo("a task's screen", ID2)
         ledger.ingest([line(.owner, "hi"), line(.eve, "Hello."), task])
         turn.end()
-        let late = photo("the chief's picture", ID1)
+        let late = photo("the task's picture", ID1)
         ledger.ingest([late])                                // the stream had ended: the reply's line is written
         sink.thread.append(ChatMessage(id: "reply", role: .eve, text: "Hello."))
         sink.idle = true

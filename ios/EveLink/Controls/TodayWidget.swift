@@ -70,7 +70,7 @@ private enum Ink {
     static let quiet = Color.white.opacity(0.5)
     static let faint = Color.white.opacity(0.32)
     static let screen = Color.black
-    static let needsYou = Color(red: 10 / 255, green: 132 / 255, blue: 1)     // the app's dot for a job waiting on you
+    static let needsYou = Color(red: 10 / 255, green: 132 / 255, blue: 1)     // the dot on a row that needs you
 }
 
 /// eve's face: two white pill eyes, as on the app icon.
@@ -257,9 +257,9 @@ enum TodaySample {
     static func feed(_ now: Date) -> TodayFeed {
         TodayFeed(
             at: now, needsYou: 2,
-            needs: [TodayRow(id: "c4", kind: "job", title: "Book the car service", line: "Waiting on your Go"),
-                    TodayRow(id: "c7", kind: "job", title: "Renew the parking permit", line: "Did it go through?")],
-            going: [TodayRow(id: "c5", kind: "job", title: "Compare flights for Friday", line: "Researching"),
+            needs: [TodayRow(id: "signin-google", kind: "signin", title: "Sign in to Google", line: "On the Mac"),
+                    TodayRow(id: "signin-spotify", kind: "signin", title: "Sign in to Spotify", line: "On the Mac")],
+            going: [TodayRow(id: "w3", kind: "watch", title: "Flights for Friday", line: "$240.00"),
                     TodayRow(id: "w1", kind: "watch", title: "Desk chair", line: "$320.00"),
                     TodayRow(id: "w2", kind: "watch", title: "Concert tickets", line: "not available")],
             events: [TodayEvent(title: "Design review", start: now.addingTimeInterval(-900), end: now.addingTimeInterval(1800)),

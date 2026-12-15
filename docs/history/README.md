@@ -37,6 +37,7 @@ means an older ledger. `git log -p -- GATES.md` has those.
 ## Reports
 
 - [Local Steel](local-steel.md): eve's browser from 2026-10-13 until Polar replaced it; removed on 2026-12-15
+- [The chief of staff](chief-of-staff.md): multi-step jobs as cards, with checks; removed on 2026-12-15
 - [Memory cues](memory-cues.md): memory lines found by code and put into each turn; removed on 2026-12-15
 - [The desktop planner](desktop-planner.md): eve's own turn-by-turn Mac loop and its click lane, replaced by Codex on 2026-09-22 and deleted on 2026-12-15
 - [The move to one OpenRouter key](openrouter-move.md), 2026-10-08

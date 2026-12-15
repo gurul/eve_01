@@ -14,7 +14,6 @@ from eve_bridge.chat import lines as chat_lines
 
 def test_telegrams_menu_is_set_from_the_same_list() -> None:
     rig = Rig(FakeApi(), FakeCreate())
-    rig.inlet.chief = object()
     asyncio.run(rig.inlet._set_commands())
     assert rig.api.commands and all(menu == rig.inlet.menu_commands() for menu, _ in rig.api.commands)
 

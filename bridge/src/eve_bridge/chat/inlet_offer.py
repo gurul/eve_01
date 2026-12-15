@@ -9,7 +9,6 @@ import logging
 from typing import Any, Collection, Optional
 
 from ..apps import canvas, events, find_image, nyt, phone_location
-from ..chief import chief as chief_mod
 from ..core import tool_gate
 from ..memory import second_brain
 from ..routing import app_router, menu_tools, toolset_router
@@ -101,8 +100,6 @@ class OfferMixin:
                                                 if self._opentable_enabled else "",
                                                 self._share.instructions()
                                                 if self._share is not None and lend_blocks else "",
-                                                chief_mod.instructions(self.chief.live) if self.chief is not None
-                                                else "",
                                                 # which account each app call names, while an app has two;
                                                 # only while Composio's tools ride: a failed start still knows
                                                 # the accounts (Lean RoutedTurn P5, 2026-10-05)
@@ -152,11 +149,10 @@ class OfferMixin:
             set(america.TOOL_NAMES) if self._america is not None else set()) | (
             set(opentable.TOOL_NAMES) if self._opentable_enabled else set()) | (
             set(share.TOOL_NAMES) if self._share is not None else set()) | (
-            set(chief_mod.TOOL_NAMES) if self.chief is not None else set()) | (
             {RECENT_MESSAGES_TOOL["name"]} if self._chat_log is not None else set()) | {
             str(t["name"]) for t in self._menu_tools()}
         # Optional shared chat/call services contribute their tools and instructions here:
-        # all ride one slot (the chief's enums and block name only its live steps and checks, chief.tools)
+        # all ride one slot.
         watch_tools = self._menu_tools() + (self._watcher.tools() if self._watcher is not None else []) + (
             self._meeter.tools() if self._meeter is not None else []) + [
             t for _, hub in live for t in hub.tools()] + (
@@ -168,8 +164,7 @@ class OfferMixin:
             self._america.tools() if self._america is not None else []) + (
             opentable.tools(wide=menu_tools.enabled()) if self._opentable_enabled else []) + (
             # routed: Share's tools are a lent toolset, last in the list (_app_tools)
-            self._share.tools() if self._share is not None and not routed else []) + (
-            chief_mod.tools(self.chief.live) if self.chief is not None else [])
+            self._share.tools() if self._share is not None and not routed else [])
         return {"memory_tools": mem_tools, "app_tools": app_tools, "watch_tools": watch_tools, "allowed": allowed,
                 "chat_tools": [RECENT_MESSAGES_TOOL] if self._chat_log is not None else []}
 

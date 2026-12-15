@@ -5,8 +5,7 @@ everything we have and suggest things", "just actionable things", no weather, "a
 
 1. ``gather`` reads the owner's own sources into one **snapshot** ``{"now", "tz", "items": [...]}``: the Gmail inbox
    of the last 7 days (promotions and social left out), the calendar of the next 7 days, open to-dos in recently
-   changed notes of the vault, what the dream journal of the last 3 days says is still open, the chief's open
-   cards, and what needs the owner in the apps connected through Composio (updates_composio.py: Slack, Notion,
+   changed notes of the vault, what the dream journal of the last 3 days says is still open, and what needs the owner in the apps connected through Composio (updates_composio.py: Slack, Notion,
    Linear, the work Gmail and Calendar). Each source runs in its own try with its own limit (link_today.py's pattern): one that is off, slow or
    broken is left out and named in the status, and never sinks the others. What the owner said not to bring up
    (records' hidden.md) is dropped by code before anything reaches a model.
@@ -69,7 +68,7 @@ RECENT_MAX = 64
 RETRY_SECS = 600.0                     # a rebuild that lost a source tries again after this, doubling up to the interval
 KEEP_LOST_SECS = 86400.0               # a lost source's old cards are kept while the last full build is this recent
 
-MODEL = "gpt-6-luna"                   # the repo's background model (records, chief assessment, reflection)
+MODEL = "gpt-6-luna"                   # the repo's background model (records)
 EFFORT = "low"
 MAX_OUTPUT_TOKENS = 4000               # includes reasoning; eight short cards need well under 1,000
 CALL_SECS = 120.0
@@ -86,8 +85,8 @@ FROM_CHARS = 120
 MAX_REFS = 8
 
 # the sources: the owner's own, then the apps connected through Composio (updates_composio.KINDS, REF_PREFIX)
-KINDS = ("email", "calendar", "note", "memory", "chief", "slack", "notion", "linear", "work_email", "work_calendar")
-REF_KINDS = {"gmail": "email", "cal": "calendar", "note": "note", "memory": "memory", "chief": "chief",
+KINDS = ("email", "calendar", "note", "memory", "slack", "notion", "linear", "work_email", "work_calendar")
+REF_KINDS = {"gmail": "email", "cal": "calendar", "note": "note", "memory": "memory",
              "slack": "slack", "notion": "notion", "linear": "linear", "wgmail": "work_email", "wcal": "work_calendar"}
 MAIL_QUERY = "in:inbox newer_than:7d -category:promotions -category:social"
 MAIL_PAGES = 3                         # google_rest gives 10 threads a page: about 30 threads
@@ -101,7 +100,6 @@ NOTES_SECS = 20.0
 NOTES_FILES = 5000                     # rundown.todo_context's own limit on a vault walk
 MEMORY_DAYS = 3
 MEMORY_MAX = 20
-CHIEF_MAX = 15
 QUICK_SECS = 10.0
 STILL_OPEN = "## Still open"
 
@@ -406,37 +404,11 @@ def memory_items(records_dir: Optional[Path], now: datetime) -> list[dict[str, A
     return out[:MEMORY_MAX]
 
 
-def chief_items(chief: Any) -> list[dict[str, Any]]:
-    """The chief's open cards, the ones waiting on the owner first (link_chat.list_jobs)."""
-    from ..link.link_chat import list_jobs
-
-    out = []
-    for j in list_jobs(chief)["jobs"]:
-        if j.get("status") in ("done", "dropped", "failed") or not j.get("id"):
-            continue
-        parts = [f"Status: {_one_line(j.get('status'))}",
-                 "Waiting on the owner: " + ("yes" if j.get("needs_you") else "no")]
-        if j.get("line"):
-            parts.append(_one_line(j["line"]))
-        if j.get("waiting_for"):
-            parts.append(f"Waiting for: {_one_line(j['waiting_for'])}")
-        if j.get("end_state"):
-            parts.append(f"Done when: {_one_line(j['end_state'])}")
-        deadline = j.get("deadline")
-        when = ""
-        if isinstance(deadline, (int, float)) and not isinstance(deadline, bool) and deadline > 0:
-            when = datetime.fromtimestamp(deadline).astimezone().isoformat()
-        elif isinstance(deadline, str):
-            when = deadline
-        out.append(item(f"chief:{j['id']}", "chief", j.get("title"), "\n".join(parts), when=when))
-    return out[:CHIEF_MAX]
-
-
 def item_key(ref: str) -> str:
     """The item a ref names, as a dismissal keeps it. A recurring event's occurrence (``cal:<series>_<start>``, the
     same for ``wcal:``) is its series: Google gives each week its own id, and a dismissed weekly meeting must not
     come back as next week's. Every other ref is its own key: an email thread (a new email in a dismissed thread
-    stays out), a note, a journal line, a chief card, a Notion page, a Linear issue, and a Slack conversation's
+    stays out), a note, a journal line, a Notion page, a Linear issue, and a Slack conversation's
     newest message (someone writing again is a new message, and that may show)."""
     m = _INSTANCE.match(ref) if isinstance(ref, str) else None
     return m.group(1) if m else ref
@@ -467,7 +439,7 @@ def drop_hidden(items: Sequence[dict[str, Any]], hidden: Optional[Callable[[str]
 
 class Sources:
     """Where gather reads, each found when gather runs (a chat or a memory that starts later is seen). The default
-    reads the chat's inlet: ``_direct`` (Google apps), ``_vault`` (the second brain), ``chief``, ``_apps`` (Composio);
+    reads the chat's inlet: ``_direct`` (Google apps), ``_vault`` (the second brain), ``_apps`` (Composio);
     and the records folder while memory is on. Tests pass their own."""
 
     def __init__(self, inlet: Callable[[], Any] = lambda: None, *,
@@ -496,10 +468,6 @@ class Sources:
             if not vault.enabled:
                 return None
         return Path(vault.root)
-
-    def chief(self) -> Any:
-        inlet = self._inlet()
-        return getattr(inlet, "chief", None) if inlet is not None else None
 
     def records_dir(self) -> Optional[Path]:
         return self._records_dir()
@@ -547,8 +515,8 @@ async def gather(sources: Sources, *, now: Optional[datetime] = None, tz: Option
 
     now = now or datetime.now().astimezone()
     lim = {"email": MAIL_SECS, "calendar": CALENDAR_SECS, "note": NOTES_SECS, "memory": QUICK_SECS,
-           "chief": QUICK_SECS, **updates_composio.LIMITS, **(limits or {})}
-    mail, cal, chief = sources.apps("gmail"), sources.apps("calendar"), sources.chief()
+           **updates_composio.LIMITS, **(limits or {})}
+    mail, cal = sources.apps("gmail"), sources.apps("calendar")
     try:
         bridge = sources.composio()
     except Exception as e:  # noqa: BLE001 — no Composio is every Composio source off, never a failed gather
@@ -567,7 +535,6 @@ async def gather(sources: Sources, *, now: Optional[datetime] = None, tz: Option
         ("calendar", (lambda: calendar_items(cal, now)) if cal is not None else None),
         ("note", vault_read),
         ("memory", memory_read),
-        ("chief", (lambda: chief_items(chief)) if chief is not None else None),
         *updates_composio.reads(bridge, now, lim, mono),
     ]
 
@@ -575,8 +542,6 @@ async def gather(sources: Sources, *, now: Optional[datetime] = None, tz: Option
         if read is None:
             return name, "off", []
         try:
-            if name == "chief":                 # the chief's ledger is the loop's: read on it, as link_today does
-                return name, "ok", read()
             return name, "ok", await asyncio.wait_for(asyncio.to_thread(read), lim[name])
         except asyncio.CancelledError:
             raise
@@ -634,9 +599,9 @@ def here() -> Optional[str]:
 
 # ---- the suggester ----------------------------------------------------------------------------------------
 
-SYSTEM = """You find what the owner should act on next. You read a snapshot of their recent email, their calendar for the coming week, open to-dos from their notes, things their memory journal says are still open, and the jobs their assistant is running for them. When those apps are connected, it also holds Slack messages sent to them that they have not answered, Notion pages with open to-dos, mentions or tasks assigned to them, Linear issues assigned to them, and their work email and work calendar. You return a short list of suggestions. Each suggestion is one sentence the owner can act on.
+SYSTEM = """You find what the owner should act on next. You read a snapshot of their recent email, their calendar for the coming week, open to-dos from their notes, and things their memory journal says are still open. When those apps are connected, it also holds Slack messages sent to them that they have not answered, Notion pages with open to-dos, mentions or tasks assigned to them, Linear issues assigned to them, and their work email and work calendar. You return a short list of suggestions. Each suggestion is one sentence the owner can act on.
 
-Each item has a kind, and the kinds are exactly these: email, calendar, note, memory, chief, slack, notion, linear, work_email, work_calendar. work_email and work_calendar are the owner's work accounts and are read like email and calendar.
+Each item has a kind, and the kinds are exactly these: email, calendar, note, memory, slack, notion, linear, work_email, work_calendar. work_email and work_calendar are the owner's work accounts and are read like email and calendar.
 
 What counts: something the owner can do themselves. Reply to a person who is waiting on them, by email or on Slack. Move forward an issue or a task assigned to them that is due soon or still open. Pay or dispute a bill. Book or reschedule an appointment. Review a document, a charge or a plan change before it takes effect. Renew or cancel a subscription before a date. Prepare for an event that needs preparing for. Follow up on something promised. Decide an open question. Sign or submit a form before a deadline. Answer an invitation they have not answered.
 

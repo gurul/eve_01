@@ -32,7 +32,6 @@ from eve_bridge.apps import (
     spotify,
 )
 from eve_bridge.chat import chat_log, share, telegram, tool_offer
-from eve_bridge.chief import chief
 from eve_bridge.coding import work_sessions
 from eve_bridge.computer import browser_lane, codex_warm, computer_agent, desk_lane, polar_lane, web_reader
 from eve_bridge.core import notify, profile
@@ -173,7 +172,6 @@ CHECKS: dict[str, tuple[Callable[[Mapping[str, str]], Any], Any, dict[str, str]]
                       {"EVE_AGENTCARD": "1", "AGENTCARD_ACCESS_TOKEN": CANARY}),
     "EVE_CANVAS": (lambda e: canvas.configured(e).enabled, False,
                    {"CANVAS_BASE_URL": "https://school.instructure.example", "CANVAS_API_TOKEN": CANARY}),
-    "EVE_CHIEF": (chief.enabled, False, {"EVE_CHIEF": "on"}),
     "EVE_UPDATES": (updates.enabled, False, {}),
     "EVE_PHONE_LOCATION": (phone_location.enabled, False, {}),
     "EVE_NYT": (nyt.enabled, False, {}),
@@ -189,7 +187,7 @@ def owner_env() -> dict[str, str]:
     env: dict[str, str] = {}
     for _reader, _lite, on in CHECKS.values():
         env.update(on)
-    env.update({"EVE_MEMORY": "0", "EVE_CHIEF": "on", "EVE_MEM0_EMBEDDER": "gemma", "EVE_LISTEN_KEY": "option"})
+    env.update({"EVE_MEMORY": "0", "EVE_MEM0_EMBEDDER": "gemma", "EVE_LISTEN_KEY": "option"})
     return env
 
 

@@ -2,7 +2,7 @@
 
 On 2026-10-08 the owner asked to "turn on notis for eve". Telegram is now
 app-only (`EVE_TELEGRAM=app`). The chat's brain still runs for Eve Link,
-calls, the watcher and the chief, but nothing is sent to Telegram. So nothing
+calls and the watcher, but nothing is sent to Telegram. So nothing
 made the phone buzz when eve said something the owner did not ask for.
 
 Apple's push service is not available: Eve Link is signed with a free personal
@@ -16,7 +16,6 @@ eve sends a notification for each message Telegram would have pushed to the
 phone:
 
 - a watch alert (a price, a quote, tickets)
-- a chief nudge or a question from a chief job
 - a task or a Codex turn that finishes
 - a Claude relay reply while `claude on` is set
 - a reply to an app turn when the app stopped reading (you closed it before the

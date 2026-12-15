@@ -44,7 +44,7 @@ Where each part is, all in this package:
   that share its state: inlet_inbound.py (one message in), inlet_messages.py (what is sent), inlet_questions.py
   (what waits on the owner, the gate), inlet_tasks.py (the Mac task), inlet_relay.py (Claude Code, Codex, Muse),
   inlet_history.py (history and memory), inlet_offer.py and inlet_tools.py (a turn's tools, and running one),
-  inlet_calls.py (calls and app turns), inlet_chief.py. work_signs.py ("typing…") is an object of its own.
+  inlet_calls.py (calls and app turns). work_signs.py ("typing…") is an object of its own.
 
 Memory (owner, 2026-09-23), when the daemon lends a ``memory.Memory``: every
 line of the chat is written to the day's transcript the moment it is typed or
@@ -53,12 +53,6 @@ voice sees this chat live. Each turn's prompt carries the owner's profile and
 today's transcript, both channels, in an order the prompt cache can reuse
 (``request``); the memory tools come from the Memory and run through it. With
 no Memory lent nothing is written and the prompt is what it always was.
-
-The chief of staff (chief.py, 2026-09-29), when the daemon lends one (EVE_CHIEF on): its tools ride the
-watcher's slot, its line rides the turn's note, /jobs and "<word> c<N>" are code words, its Go is a Yes/No
-question, and its Mac steps run through the task slot with their receipt in place of "Task result". With no chief
-lent every request, reply and menu is byte for byte what it was (tests/test_telegram_chief.py compares them with
-origin/main's).
 
 eve lite (EVE_PROFILE=lite, profile.py; docs/lite.md): the same inlet is the brain of eve's web app,
 app-only with one local chat (``_lite_configured``). It offers only eve lite's tools (``own_tools``, ``tools_for``)
@@ -88,7 +82,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, Optional, Sequence
 
 from ..apps import app_registry, canvas, events, nyt
-from ..chief import chief as chief_mod
 from ..coding import claude_launch, codex_chat
 from ..core import spend, tool_gate, turn_ledger
 from ..link import link_reactions
@@ -101,7 +94,6 @@ from .choices import Choice, _Keyboard, _Question
 from .config import CHANNEL, TelegramConfig, _lite, configured
 from .inbound import Inbound, _att_of, _attached
 from .inlet_calls import CallsMixin
-from .inlet_chief import ChiefMixin
 from .inlet_history import HISTORY_TURNS, TODAY_CHARS, HistoryMixin
 from .inlet_inbound import InboundMixin
 from .inlet_messages import MessagesMixin
@@ -122,7 +114,6 @@ from .lines import (
     DROPPED_LINE,
     EVE_PREFIX,
     FAILED_LINE,
-    JOBS_MENU,
     LITE_KEY_REJECTED_LINE,
     LITE_NO_CREDIT_LINE,
     LITE_NOT_HERE,
@@ -274,7 +265,7 @@ def _tool_line(result: Any) -> str:
     return text if len(text) <= TOOL_LINE_CHARS else text[:TOOL_LINE_CHARS - 1] + "…"
 
 
-class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, RelayMixin, HistoryMixin, OfferMixin, ToolsMixin, CallsMixin, ChiefMixin):
+class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, RelayMixin, HistoryMixin, OfferMixin, ToolsMixin, CallsMixin):
     """Polls, decides who may speak, runs one text turn at a time, and owns at most one computer task.
 
     Everything it needs from the daemon is lent as a callable, as the voice session's are, so the tests
@@ -301,12 +292,6 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
                           markdown vault (PARA+), captured from this chat and read back, or None
     * ``watcher``       — watch.Watcher: prices, quotes and ticket releases watched on a schedule; its tools are
                           offered, /watches lists them, and its alerts reach this chat through ``tell_owner``
-    * ``chief``         — chief.Chief, or None (EVE_CHIEF off: then nothing below changes a byte of any
-                          request, reply or tool list). On: take_on, jobs_list and close_card ride the watcher's slot, the
-                          card line rides the turn's note, /jobs and "<word> c<N>" are code words, and its Mac
-                          steps run through ``_start_task`` (``chief_start``), their result going to the chief
-                          as a receipt in place of "Task result" (design 3.2, 2026-09-29). The daemon lends it
-                          after the inlet exists, because it is built from the inlet's own sends and asks
     * ``screen``        — () -> Path | None: a JPEG of the screen (capture_screen); tests hand in a fake
     * ``scene``, ``head`` — the daemon's SceneWatcher and Head, for look / look_around / find / move_head
     * ``on_explore``    — () -> None: "go explore" (daemon._request_explore)
@@ -357,7 +342,6 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
                  memory: Optional[Memory] = None, apps: Any = None, direct: Any = None, vault: Any = None,
                  chat_log: Optional[chat_log.ChatLog] = None,
                  watcher: Optional[watch.Watcher] = None,
-                 chief: Optional[chief_mod.Chief] = None,
                  meeter: Optional[meet.Meeter] = None,
                  canvas: Optional[canvas.Canvas] = None,
                  agentcard: Any = None,
@@ -420,10 +404,8 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
         self._app_policy = composio_tools.toolkit_policy()
         self._vault = vault                                # second_brain.VaultConfig (enabled), or None
         self._watcher = watcher                            # watch.Watcher, or None (EVE_WATCH=0)
-        self.chief = chief                                 # chief.Chief, or None (EVE_CHIEF off)
-        self._turn_said = ""                               # the owner's words in the running turn: take_on's door
+        self._turn_said = ""                               # the owner's words in the running turn
         self._steering: Optional[_Steering] = None         # the running text turn's inbox (EVE_CHAT_STEER)
-        self._chief_task: Optional[tuple[str, int]] = None   # (card id, step) of the running task, when a chief's
         self._meeter = meeter                              # meet.Meeter, or None (EVE_MEET=0, no Chrome attach)
         # eve's apps (app_registry.APPS: lights, spotify, firetv, obsbot, ...): each hub at self._<slot>, or None when
         # it is off or not set up on this Mac. Read on every call (_live_apps), so a test or the eval may set one.
@@ -549,9 +531,6 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
         # app copy (no Eve Link door on this Mac).
         self.link_uploads: Any = None
         self._app_jobs: set[asyncio.Task] = set()
-        # The card each app turn's take_on filed, by turn id (``app_filed``): the Work tab's New job opens exactly
-        # the card its own turn filed, never one another turn filed meanwhile. The oldest go past MAX_APP_FILED.
-        self._app_filed: dict[str, str] = {}
         self._agent: Any = None
         self._agent_task: Optional[asyncio.Task] = None
         self._task_chat: Optional[int] = None             # the running task's chat and words, for a restart notice
@@ -570,7 +549,7 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
         # A strict prompt's own button words, typed ("always allow", "allow for task"): an answer as well as a
         # bare yes or no is. Empty when the prompt has no buttons beyond yes and no.
         self._pending_words: frozenset[str] = frozenset()
-        # The pending question is firm (``_Question.firm``, the chief's Go): strict with or without a relay.
+        # The pending question is firm (``_Question.firm``): strict with or without a relay.
         self._pending_firm = False
         # The permission prompt waiting on the owner, when the pending question is one. It belongs to the
         # relayed session: when the relay goes off or moves to another session it is settled as "no answer"
@@ -722,10 +701,9 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
         self._close_chat()
 
     def menu_commands(self) -> tuple[tuple[str, str], ...]:
-        """The / menu as this inlet runs: BOT_COMMANDS, plus /jobs while the chief is on, /america and /opentable
+        """The / menu as this inlet runs: BOT_COMMANDS, plus /america and /opentable
         while they are on, each before /stop. Telegram's menu is set from it (_set_commands)."""
-        # /jobs only while the chief is on: the menu never offers a dead word
-        commands = BOT_COMMANDS if self.chief is None else BOT_COMMANDS[:-1] + (JOBS_MENU, BOT_COMMANDS[-1])
+        commands = BOT_COMMANDS
         if self._america is not None:
             commands = commands[:-1] + (AMERICA_MENU, commands[-1])
         if self._opentable_enabled:
@@ -849,7 +827,7 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
                            images: Sequence[telegram_images.ReceivedImage] = (), handoff: bool = False,
                            lane: bool = False, steer: Optional[_SteerEntry] = None) -> None:
         """One message's turn. ``handoff``: daily_rundown handed this message on (_rundown_handoff): it is answered
-        as a rundown, and its words are already in the transcript and the chief's ear from the turn that handed it
+        as a rundown, and its words are already in the transcript from the turn that handed it
         on, so neither hears them twice. ``lane``: the small-talk lane may answer it first (_small_talk_lane); when
         it does, nothing below runs; when it does not, nothing was written or said and the turn goes on as ever.
 
@@ -925,7 +903,7 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
         # "typing…" for the whole turn, not only its first 5 s (owner, 2026-09-23), gone before the reply.
         self._signs.keep_typing(chat_id, "turn", TYPING_TURN_SECS)
         usage = {"in": 0, "cached": 0, "out": 0, "instr": 0}
-        self._turn_said = inbound.text                # take_on's door floor reads it; gone with the turn
+        self._turn_said = inbound.text                # gone with the turn
         # EVE_CHAT_STEER: a typed Telegram text turn (never a rundown, a call's or an app's) takes the chat's
         # further plain messages into its next model call (_steer_entry, _steer_into)
         steering = (_Steering(chat_id, turn=id(inbound), said=inbound.text) if _chat_steer() and not daily
@@ -974,10 +952,6 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
             self._recall_seen = []
             _TURN_SOURCES.set(None)
             await self._say(chat_id, reply)
-        if not handoff:
-            await self._chief_heard(chat_id, inbound.text)
-        for text in steering.folded if steering is not None else ():
-            await self._chief_heard(chat_id, text)          # as each message's own turn would have
         # Counts and seconds only: never what was asked, never what was answered. The token counts say
         # whether the cache-ordered prompt pays off (cached of in), and instr how big the prefix is.
         log.info("telegram: turn answered in %.1f s (%d model call%s; in=%d cached=%d out=%d instr=%d chars)",
@@ -1043,9 +1017,6 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
         # One developer note for the whole turn: the clock and the brief, identical in every round of it; on a
         # phone call, also how to answer out loud (it rides the turn's note, so the cached prefix is untouched).
         note = turn_context(self._brief())
-        line = self._chief_line()
-        if line:                                        # the chief's open cards: after the history, cache-free
-            note += "\n\n" + line
         lite = _lite()                           # eve lite (EVE_PROFILE=lite): fixed for the turn
         call_say = self._call_reader()           # fixed for the turn: it began on the call, or it did not
         if call_say is not None:
@@ -1267,11 +1238,6 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
                 # Its progress message already says "On it" (_start_task), so only the model's own words,
                 # if it wrote any, go as a reply as well.
                 return text, round_no
-            if all(c["name"] == "take_on" for c in calls) and all(r.get("ok") and r.get("end_turn") for r in results):
-                # take_on ends the turn as start_task does: the backbrief, composed by code, went out from the
-                # tool (_chief_tool) with its buttons; one Telegram refused goes as the reply instead.
-                unsent = [str(r.get("backbrief") or "") for r in results if not r.get("sent")]
-                return "\n".join(x for x in (text, *unsent) if x), round_no
             if (all(c["name"] in menu_tools.HANDS_OFF for c in calls)
                     and all(menu_tools.ended(r) for r in results)):
                 # a / menu command's handler sent its own message (its button, picker or line), as the typed

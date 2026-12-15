@@ -77,9 +77,6 @@ def sources(bridge: Any, hidden: Any = None, environ: Optional[dict[str, str]] =
         def vault(self) -> Optional[Path]:
             return None
 
-        def chief(self) -> Any:
-            return None
-
     return S(records_dir=lambda: None, hidden=lambda: hidden, composio=lambda: bridge, environ=environ or {})
 
 

@@ -33,13 +33,12 @@ ACTING: frozenset[str] = frozenset({
     # the Mac and coding sessions: a task started, steered or stopped (a stop also drops a purchase's consent)
     "start_task", "steer_task", "stop_task", "start_coding_session", "screenshot", "take_photo", "send_file",
     "opentable_search",                          # a browser task in the owner's signed-in Chrome
-    # the watcher, Meet, the room's notes, memory and the vault, the app maker, the chief
+    # the watcher, Meet, the room's notes, memory and the vault, the app maker
     "watch_add", "watch_remove", "watch_pause", "watch_resume", "watch_set_end",
     "meet_join", "meet_leave", "take_notes",
     "remember", "forget_apply",                  # a starred line is read by every later turn (the profile)
     "capture_note", "edit_note", "file_note", "undo_note",
     "make_app", "change_app", "delete_app", "rename_app", "restore_app", "undo_app",
-    "take_on", "close_card",
     # places (places.py): place_name names a place, thing_place keeps or forgets where a thing is (it also finds and
     # lists), place_pin keeps or forgets a pinned spot (it also finds and lists); all write the places history.
     # Routine, so none asks (POLICY)
@@ -82,7 +81,7 @@ _SOURCES: dict[str, str] = {
     "recent_messages": "earlier chat messages", "memory_search": "memory", "memory_read": "memory",
     "read_note": "a note", "search_notes": "your notes", "list_inbox": "your notes", "list_todos": "your todos",
     "daily_rundown": "the rundown's sources", "america_ask": "a government site", "think_hard": "a long think",
-    "jobs_list": "the job cards", "watch_list": "the watches", "list_files": "the Mac's file list",
+    "watch_list": "the watches", "list_files": "the Mac's file list",
     "read_file": "a file on the Mac",
     # a read, never acting, so it never asks; not CLEAN: its place is the phone's geocoder's words, which can be a
     # business's own name (phone_location.py)

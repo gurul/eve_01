@@ -497,7 +497,7 @@ def test_a_media_line_leaves_an_open_chats_quiet_clock_alone(tmp_path: Path) -> 
         rig.inlet._close_chat()
         assert rig.inlet._conv is None and rig.inlet._last_turn_at is None
         now["t"] = 2000.0
-        await rig.inlet._send_media(OWNER, picture, "the chief's picture")           # opens its own conversation
+        await rig.inlet._send_media(OWNER, picture, "the task's picture")           # opens its own conversation
         assert rig.inlet._conv is not None and rig.inlet._conv != conv
         assert rig.inlet._last_turn_at == 2000.0                                      # so it still closes
         assert len(media_lines(memory)) == 2

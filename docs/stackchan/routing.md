@@ -310,8 +310,7 @@ from Sam", "what is seven times eight", "delete everything", "open notes and mak
 on 23 of 82 cases and was right on all 23, with no sensitive click ([below](#which-requests-it-takes)).
 
 It needs Accessibility access for the daemon's Python; without it the lane logs `desk lane: off` once and every
-task goes to Codex. `EVE_DESK_LANE=0` turns it off. The chief's approved one-way acts skip it and go to
-Codex alone.
+task goes to Codex. `EVE_DESK_LANE=0` turns it off.
 
 ### Which requests it takes
 
@@ -753,7 +752,7 @@ The answer model's host is pinned too (`openrouter.PROVIDER_ORDER`): Google mode
 Studio first, fallbacks on. That evening OpenRouter's provider page showed `google/gemini-3.1-flash-lite` on Vertex
 "global" at 0% uptime for the last 5 minutes (72.7% over the day) while AI Studio answered in 0.72 s at 100%; the
 same model on the pinned host answered searches in 3-4 s. The same preference applies to every call through
-`watch.openrouter` (the web reader, the chief's reflection, the search router's answers).
+`watch.openrouter` (the web reader, the search router's answers).
 
 **Firecrawl's daily cap:** `EVE_FIRECRAWL_PER_DAY` Firecrawl calls a
 local day (default 5), counted in one place (`firecrawl.py`) for both the

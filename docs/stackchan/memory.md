@@ -406,8 +406,9 @@ failing the driving test in July" and leaves "no driving". The memory eval's hol
 
 **Not covered**, and named as such rather than pretended: **claude-mem** and the
 owner's **Obsidian vault** ([second-brain.md](second-brain.md)). Neither is eve's
-store. The **chief ledger** ([chief.md](chief.md)) is eve's, but forget does not
-reach it yet: its card titles and goals stay until a card is removed. Words already sent to a model provider or to Telegram are not reachable
+store. The **chief ledger** is the folder the removed
+[chief of staff](../history/chief-of-staff.md) left on a Mac that had it: forget does not reach its card titles and
+goals. Delete the folder to be rid of them. Words already sent to a model provider or to Telegram are not reachable
 either (see [Privacy](#privacy)).
 
 ### Don't mention this again

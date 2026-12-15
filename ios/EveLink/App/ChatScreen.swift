@@ -41,7 +41,7 @@ struct HomeScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(mode: $mode, needsYou: work.needsYou > 0, callLive: relay.phase != .ended || relay.notes.active,
+            TopBar(mode: $mode, callLive: relay.phase != .ended || relay.notes.active,
                    settings: { showSettings = true },
                    talk: {
                        dictation.stop(releaseSession: relay.phase == .ended)   // voice mode is about to take the mic
@@ -130,14 +130,9 @@ struct HomeScreen: View {
                             },
                             onClose: closeVoice)
         }
-        // The menu button's dot: jobs waiting on the owner, read every 60 s while the app is open and paired.
         .task(id: scenePhase == .active && relay.pairing != nil) {
             guard scenePhase == .active, relay.pairing != nil else { return }
             await work.refreshControls()      // Apps opens on data, not "Loading…"
-            while !Task.isCancelled {
-                await work.refreshJobs()
-                try? await Task.sleep(for: .seconds(60))
-            }
         }
         #if DEBUG && targetEnvironment(simulator)
         .task { openDesignScreen() }
@@ -255,10 +250,9 @@ private struct ComposerFloor: View {
     }
 }
 
-/// Settings at left (a blue dot when a job waits on the owner), the Updates | Chat | Apps | Work pill, Talk at right.
+/// Settings at left, the Updates | Chat | Apps | Work pill, Talk at right.
 private struct TopBar: View {
     @Binding var mode: HomeMode
-    let needsYou: Bool
     let callLive: Bool
     let settings: () -> Void
     let talk: () -> Void
@@ -268,16 +262,10 @@ private struct TopBar: View {
         HStack {
             Button(action: settings) {
                 MenuGlyph()
-                    .overlay(alignment: .topTrailing) {
-                        if needsYou {
-                            Circle().fill(Color.blue).frame(width: 9, height: 9).offset(x: 2, y: -4)
-                        }
-                    }
             }
             .buttonStyle(RoundButtonStyle())
             .foregroundStyle(.primary)
             .accessibilityLabel("Settings")
-            .accessibilityValue(needsYou ? "A job is waiting on you" : "")
 
             Spacer(minLength: 8)
             HStack(spacing: 0) {

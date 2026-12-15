@@ -1204,11 +1204,11 @@ def test_the_classifier_catches_a_goodbye_the_phrase_table_does_not_know() -> No
         task = asyncio.create_task(s.run())
         await asyncio.sleep(0.01)
         conn.feed(_heard("alright little guy, I'm heading out"), _spoke("See ya."))
-        await asyncio.sleep(0.05)
-        assert s._farewell
+        async with asyncio.timeout(5):                     # waited for, not slept for: the full run is slower
+            while not s._farewell:
+                await asyncio.sleep(0.01)
         clock["now"] += TURN_GAP_SECS + FAREWELL_QUIET_SECS + 0.5
-        await asyncio.sleep(WATCHDOG_WAIT)
-        assert s._ended.is_set()
+        await asyncio.wait_for(s._ended.wait(), 5)
         conn.feed(None)
         await task
     asyncio.run(go())

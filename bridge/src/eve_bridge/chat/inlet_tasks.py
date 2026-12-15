@@ -42,7 +42,6 @@ from .telegram_format import MAX_MESSAGE_CHARS
 log = logging.getLogger("eve_bridge.chat.telegram")
 
 DONE_HOLD_SECS = 3.0                # the board shows "done" this long after a texted task, then idle
-MAX_CHIEF_STEPS = 200                 # a Mac step's progress lines kept for the reflection's loop check
 # Task progress in one message (owner, 2026-09-23; proposal 10 in docs/stackchan/telegram-bot-api.md). A
 # computer task started from the chat, and each Codex relay turn, gets ONE progress message with a Stop button
 # under it. Each step edits that message in place (editMessageText) instead of sending one more: a busy task
@@ -395,13 +394,6 @@ class TasksMixin:
             await self._say(chat, str(result.get("reason") or "OpenTable search could not start."))
 
     async def _tool_steer_task(self, name: str, args: dict[str, Any], chat_id: int) -> dict[str, Any]:
-        if self._chief_task is not None and self.task_running:
-            # a chief's step runs what its card says (and an act, what its Go showed): the turn may hold web text
-            # from its own searches, so it never steers one; the owner changes the card (reviewer after P4,
-            # 2026-09-29: steer_task reached an approved act mid-run). Stop still works.
-            cid = self._chief_task[0]
-            return {"ok": False, "reason": f"that is step {self._chief_task[1]} of {cid}; it cannot be steered. "
-                                           f"The owner can say change {cid}, or stop it"}
         ok = self._agent is not None and self.task_running and self._agent.steer(str(args.get("text") or ""))
         if ok:
             self._event("You told the running computer task: " + chat_log.note_text(args.get("text")))
@@ -514,21 +506,16 @@ class TasksMixin:
                 self._america_jobs.pop(chat, None)
                 self._america_phases.pop(chat, None)
 
-    def _start_task(self, goal: str, chat_id: int, *, card: Optional[tuple[str, int]] = None,
-                    floor: Optional[str] = None, display_goal: Optional[str] = None) -> dict[str, Any]:
-        """A computer task. ``card`` (card id, step) makes it a chief's step (``chief_start``): its goal is the
-        chief's own, exactly as the owner's Go showed it, so no link from the chat is added. ``floor`` selects
-        an explicit executor ("codex" for a chief's act or OpenTable's browser search). ``display_goal`` is
-        the owner's short request when ``goal`` includes fixed integration instructions. A chief's result
-        goes to the chief, which sends the receipt, in place of "Task result"."""
+    def _start_task(self, goal: str, chat_id: int, *, floor: Optional[str] = None,
+                    display_goal: Optional[str] = None) -> dict[str, Any]:
+        """A computer task. ``floor`` selects an explicit executor ("codex" for OpenTable's browser search).
+        ``display_goal`` is the owner's short request when ``goal`` includes fixed integration instructions."""
         if not goal:
             return {"ok": False, "reason": "empty goal"}
-        if card is None:
-            # "Use Google search to open it up" after the owner shared a link: the model writes only this
-            # message's words, so the link the owner means is carried in from their recent messages
-            # (app_reflex, 2026-09-24).
-            goal = app_reflex.with_referenced_links(goal, [text for who, text in self._current_turns()
-                                                           if who == "user"])
+        # "Use Google search to open it up" after the owner shared a link: the model writes only this
+        # message's words, so the link the owner means is carried in from their recent messages
+        # (app_reflex, 2026-09-24).
+        goal = app_reflex.with_referenced_links(goal, [text for who, text in self._current_turns() if who == "user"])
         if not self._agent_enabled or self._agent_factory is None:
             return {"ok": False, "reason": "computer control is disabled (EVE_COMPUTER_CONTROL=0)"}
         if self.task_running:
@@ -539,43 +526,23 @@ class TasksMixin:
         self._stopped_from_chat = self._task_returned = False
         # One message for the task's progress, "On it" with a Stop button, edited as steps come (owner,
         # 2026-09-23). It stands for the "On it" reply a started task used to get.
-        head = ON_IT_LINE if card is None else f"On it: {card[0]}, step {card[1]}."
         progress = self._task_progress = self._open_progress(
-            chat_id, head, lambda cid: self._spawn(self._stop_task(progress, cid), "telegram-stop"),
-            request_id=self._turn_request if card is None else 0)
-        self._event(f"You asked the computer agent: {chat_log.note_text(display_goal or goal)}" if card is None
-                    else f"You started step {card[1]} of {card[0]} on the computer agent")
-        self._note("eve", head)
-        if card is None:
-            callbacks = (lambda ev: self._on_agent_event(ev, chat_id, progress),
-                         lambda question: self._ask_user(question, chat_id, outside=True))
-            self._agent = (self._agent_factory(*callbacks) if floor is None
-                           else self._agent_factory(*callbacks, floor=floor))
-        else:
-            steps: list[str] = []                         # the step lines, for the reflection's loop check
-            broke: list[str] = []                         # an error or a stop the agent reported, not raised
-
-            def on_event(ev: AgentEvent) -> None:
-                if ev.kind == "progress" and len(steps) < MAX_CHIEF_STEPS:
-                    steps.append(str(ev.text or "")[:200])
-                if ev.kind in ("error", "cancelled"):
-                    broke.append(ev.kind)
-                self._on_agent_event(ev, chat_id, progress)
-
-            ask = (lambda question: self._ask_user(question, chat_id, outside=True))  # noqa: E731
-            self._agent = (self._agent_factory(on_event, ask) if floor is None
-                           else self._agent_factory(on_event, ask, floor=floor))
-        self._chief_task = card
+            chat_id, ON_IT_LINE, lambda cid: self._spawn(self._stop_task(progress, cid), "telegram-stop"),
+            request_id=self._turn_request)
+        self._event(f"You asked the computer agent: {chat_log.note_text(display_goal or goal)}")
+        self._note("eve", ON_IT_LINE)
+        callbacks = (lambda ev: self._on_agent_event(ev, chat_id, progress),
+                     lambda question: self._ask_user(question, chat_id, outside=True))
+        self._agent = (self._agent_factory(*callbacks) if floor is None
+                       else self._agent_factory(*callbacks, floor=floor))
         self._task_chat, self._task_goal = chat_id, display_goal or goal
         self._task_started = time.time()                  # a file the task writes after this is the owner's to get
         self._agent_task = self._spawn(
-            self._run_agent(goal, chat_id, progress, display_goal=display_goal) if card is None
-            else self._run_agent(goal, chat_id, progress, card=card, steps=steps, broke=broke), "telegram-agent")
+            self._run_agent(goal, chat_id, progress, display_goal=display_goal), "telegram-agent")
         return {"ok": True, "goal": goal, "note": "started, not finished; the result is texted when it is done"}
 
     async def _run_agent(self, goal: str, chat_id: int, progress: Optional[_Progress] = None, *,
-                         card: Optional[tuple[str, int]] = None, steps: Sequence[str] = (),
-                         broke: Sequence[str] = (), display_goal: Optional[str] = None) -> None:
+                         display_goal: Optional[str] = None) -> None:
         since = getattr(self, "_task_started", time.time())
         try:
             # The hint goes beside the goal, never in it: the router reads only the owner's words (app_reflex.run).
@@ -591,23 +558,12 @@ class TasksMixin:
             failed = False
         self._task_returned = True                       # before any await: a stop from here on is too late
         final = str(final or "").strip() or "The task ended without a result."
-        # A chief's step: the owner never sees its sentence (the receipt goes instead), and it may carry web text,
-        # so the history gets a line composed by code, never the executor's words as eve's own (reviewer after
-        # P4, 2026-09-29; tell_owner's ``about`` pattern).
-        self._note("eve", final if card is None else f"(Step {card[1]} of {card[0]} ended.)", outside=card is None)
+        self._note("eve", final, outside=True)
         self._show(None, final)
         if self._task_progress is progress:
             self._task_progress = None
         await self._close_progress(progress, PROGRESS_STOPPED_LINE if self._stopped_from_chat else PROGRESS_DONE_LINE)
-        if card is not None:
-            # a chief's step: the chief reads the evidence and sends the receipt (never the agent's sentence)
-            if self._chief_task == card:
-                self._chief_task = None
-            # Codex returns its failure sentence instead of raising (codex_computer.py:585-588): the error or stop
-            # it reported is a failed step, never "ok" (reviewer after P4, 2026-09-29: such a run closed done)
-            await self._chief_result(card, final, ok=not failed and not self._stopped_from_chat and not broke,
-                                     secs=time.time() - since, steps=steps)
-        elif not self._stopped_from_chat:
+        if not self._stopped_from_chat:
             # The result arrives minutes after the request: the goal under the title says which one, and it
             # is a new message (an edit would not notify) replying to the owner's request.
             await self._say(chat_id, final, title=TASK_FAILED_TITLE if failed else TASK_DONE_TITLE,
@@ -623,11 +579,6 @@ class TasksMixin:
                 result = await self._send_screen(chat_id, "the screen when the task ended")
                 if not result.get('ok'):
                     await self._say(chat_id, "I couldn't send the task picture: " + str(result.get('reason')))
-        if self.chief is not None:
-            try:
-                self.chief.breakpoint("task_end")        # a queued step or a held reminder may go now
-            except Exception as e:  # noqa: BLE001 — the chief never costs a task its close
-                log.warning("telegram: the chief's task breakpoint failed (%s)", type(e).__name__)
         self._spawn(self._settle_board(), "telegram-board")
 
     async def _settle_board(self) -> None:

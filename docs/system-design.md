@@ -31,7 +31,7 @@ flowchart TB
         registry["app_registry.py and app modules<br/>Enabled tools, controls and phone sheets"]
         accounts["Connected-account adapters<br/>Google REST, GitHub and Maps MCP, Composio"]
         tasks["Computer-task routing<br/>Browser lanes and Codex Computer Use"]
-        jobs["Watches, chief and Updates<br/>Background checks, jobs and suggestions"]
+        jobs["Watches and Updates<br/>Background checks and suggestions"]
         memory["Memory and local stores<br/>Chat log, opt-in transcripts, records,<br/>profile, dream, mem0 and notes vault"]
         places["phone_location.py and places.py<br/>Latest fix, places history, habits,<br/>digests and where things are"]
         coding["Claude Code hooks and work sessions<br/>Session updates, questions and replies"]
@@ -182,6 +182,6 @@ OpenRouter sign-in enables the brain.
 - [App registry and adding an app](adding-an-app.md)
 - [Connected accounts and their policies](apps.md)
 - [Computer-task routing](stackchan/routing.md) and [Codex integration](codex-computer-use/README.md)
-- [Conversation memory](stackchan/memory.md) and [chief's job lifecycle](stackchan/chief.md)
+- [Conversation memory](stackchan/memory.md)
 - [Phone location](phone-location.md) and [places: visits, habits, digests and things](places.md)
 - [eve lite deployment](lite.md)

@@ -4,8 +4,8 @@ Owner, 2026-10-12: "give access to live phone location through app". The app pos
 ``POST /api/link/location`` (link_chat.py, the link token, any Origin refused) and this module keeps it; eve's
 brain reads it with one read-only tool, ``phone_location``, in the chat, the app chat and out loud.
 
-**What is kept.** Only the latest fix, in one small file (``DEFAULT_FILE``, beside the chief's folder and the
-link token; ``EVE_PHONE_LOCATION_FILE`` moves it). A new fix replaces it with a temp file in the same folder and
+**What is kept.** Only the latest fix, in one small file (``DEFAULT_FILE``, beside the link
+token; ``EVE_PHONE_LOCATION_FILE`` moves it). A new fix replaces it with a temp file in the same folder and
 ``os.replace`` (atomic), owner-only (0600). This file has no history: a fix older than (or as old as) the one
 stored is ignored, so a late retry never moves the owner back. The history of fixes and visits is places.py's
 (owner, 2026-10-18), in its own file. Coordinates and the place are never logged and never sent

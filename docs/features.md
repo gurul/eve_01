@@ -115,7 +115,6 @@ it everywhere. [Adding an app](adding-an-app.md).
 | Feature | Switch | Default | What it does |
 |---|---|---|---|
 | Watches | `EVE_WATCH` | on | Prices, stocks and ticket releases, checked on a schedule; a text when it happens. `/watch` lists them. [Watches](stackchan/watch.md) |
-| Chief of staff | `EVE_CHIEF` | on | Work with more than one step becomes a card with a stated outcome, a budget, your Go before anything consequential, and checks that read evidence. The [replanner](stackchan/chief.md#replanning) runs in shadow. [Chief](stackchan/chief.md) |
 | Updates | `EVE_UPDATES` | on | Up to eight one-sentence suggestions from your mail, calendar, to-dos, memory and connected apps, every 120 minutes in day time (`EVE_UPDATES_EVERY_MIN`). It never acts. [Updates](updates.md) |
 | Notifications | `EVE_NOTIFY` | on | Through the free ntfy app. [Notifications](notifications.md) |
 | Apps eve builds for you | `EVE_MINIAPP=1` | off | "Make me a habit tracker": Claude writes it, a headless phone-sized browser and Jev try it, and it opens from the chat. Ten versions are kept. `EVE_MINIAPP_DAILY_USD` sets a cap; there is none by default. [The Mini App](stackchan/miniapp.md) |

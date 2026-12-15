@@ -28,7 +28,7 @@ class ComputerHost:
         """Codex computer use, behind the launch reflex (app_reflex.py): "open Spotify" is `open -a`,
         with Jev for wording the rules do not know; everything else is Codex's.
 
-        ``floor="codex"`` (the chief's one-way act, 2026-09-29): Codex and nothing else: no reflex and no other
+        ``floor="codex"`` (OpenTable's browser search): Codex and nothing else: no reflex and no other
         body (the web reader, the Chrome lane), so the act the owner approved goes whole to the agent that asks
         before a consequential step."""
         from ..computer import app_reflex
