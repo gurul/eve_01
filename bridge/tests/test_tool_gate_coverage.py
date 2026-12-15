@@ -16,25 +16,27 @@ from typing import Any, Iterable, Mapping
 
 import pytest
 
-from eve_bridge import app_registry, tool_gate
+from eve_bridge.apps import app_registry
+from eve_bridge.core import tool_gate
 
 # Every module-level list (or single tool) of tools eve offers a model: the chat brain's, the voice's, the / menu's,
 # memory's, each feature module's, the Codex vault's and the Mac agent's. A tool built by a function is collected by
 # calling it (DYNAMIC); each registry app's TOOLS are added from app_registry.
 STATIC: tuple[tuple[str, str], ...] = (
-    ("telegram", "TOOLS"), ("telegram", "RECENT_MESSAGES_TOOL"), ("websearch", "WEB_SEARCH_TOOL"),
-    ("voice_agent", "TOOLS"), ("voice_agent", "MEET_TOOLS"),
-    ("memory", "TOOLS"), ("memory", "VOICE_TOOLS"),
-    ("menu_tools", "TOOLS"), ("menu_tools", "FILE_TOOLS"),
-    ("canvas", "TOOLS"), ("find_image", "TOOLS"), ("meet", "TOOLS"), ("phone_location", "TOOLS"),
-    ("places", "TOOLS"), ("science_search", "TOOLS"), ("second_brain", "SECOND_BRAIN_TOOLS"), ("share", "TOOLS"),
-    ("watch", "TOOLS"), ("nyt", "TOOLS"), ("apps_maker", "MAKER_TOOLS"), ("vault_mcp", "TOOLS"),
-    ("america", "TOOL"), ("events", "TOOL"), ("opentable", "TOOL"), ("computer_agent", "TOOLS"),
+    ("chat.telegram", "TOOLS"), ("chat.telegram", "RECENT_MESSAGES_TOOL"), ("services.websearch", "WEB_SEARCH_TOOL"),
+    ("voice.voice_agent", "TOOLS"), ("voice.voice_agent", "MEET_TOOLS"),
+    ("memory.memory", "TOOLS"), ("memory.memory", "VOICE_TOOLS"),
+    ("routing.menu_tools", "TOOLS"), ("routing.menu_tools", "FILE_TOOLS"),
+    ("apps.canvas", "TOOLS"), ("apps.find_image", "TOOLS"), ("voice.meet", "TOOLS"), ("apps.phone_location", "TOOLS"),
+    ("apps.places", "TOOLS"), ("services.science_search", "TOOLS"), ("memory.second_brain", "SECOND_BRAIN_TOOLS"), ("chat.share", "TOOLS"),
+    ("services.watch", "TOOLS"), ("apps.nyt", "TOOLS"), ("link.apps_maker", "MAKER_TOOLS"), ("computer.vault_mcp", "TOOLS"),
+    ("services.america", "TOOL"), ("apps.events", "TOOL"), ("services.opentable", "TOOL"), ("computer.computer_agent", "TOOLS"),
 )
 
 
 def _dynamic() -> dict[str, list[Any]]:
-    from eve_bridge import agentcard, apps_mcp, chief
+    from eve_bridge.chief import chief
+    from eve_bridge.services import agentcard, apps_mcp
 
     return {
         "chief.tools": chief.tools(),
@@ -96,7 +98,7 @@ def test_the_collector_sees_every_source() -> None:
 
 
 def test_a_new_undeclared_tool_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import menu_tools
+    from eve_bridge.routing import menu_tools
 
     assert unclassified() == []
     fake = {"type": "function", "name": "send_everything", "parameters": {"type": "object", "properties": {}}}
@@ -105,7 +107,7 @@ def test_a_new_undeclared_tool_is_reported(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_names_decided_by_their_own_policies_are_not_collected(monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import menu_tools
+    from eve_bridge.routing import menu_tools
 
     extra = [{"type": "function", "name": n} for n in ("gmail__send_message", "COMPOSIO_MULTI_EXECUTE_TOOL")]
     monkeypatch.setattr(menu_tools, "TOOLS", [*menu_tools.TOOLS, *extra])

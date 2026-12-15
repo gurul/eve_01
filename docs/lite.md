@@ -365,18 +365,18 @@ Run `~/.eve-lite/venv/bin/eve-bridge doctor` first: it marks each part ok, `--` 
 
 | Part | What it is |
 |---|---|
-| `bridge/src/eve_bridge/profile.py` | `EVE_PROFILE`: the switches eve lite forces (`LITE_FORCED`), the defaults it fills, the secrets it removes, every switch its modules read with the reason (`LITE_CLASSIFIED`), its tool set, and the process firewall |
-| `bridge/src/eve_bridge/toolchain.py` | Finds Xcode's tools from their files, starting nothing; `git_usable()` |
-| `bridge/src/eve_bridge/lite.py` | `LiteDaemon`: what eve lite runs, its IPC, and the restart into a new sign-in (exit 75, launchd starts it again) |
-| `bridge/src/eve_bridge/lite_web.py` | The two web doors, `LocalServer` (the Mac's page) and `LanServer` (phones and laptops), their routes and checks |
-| `bridge/src/eve_bridge/lite_rtc.py` | WebRTC: the `link` channel around the unchanged `LinkChat`, the `call` channel and audio into the unchanged `PhoneCalls` |
-| `bridge/src/eve_bridge/lite_tls.py` | The eve-local CA and the LAN door's certificate |
-| `bridge/src/eve_bridge/lan_net.py` | The Mac's LAN addresses, the peer filter, its Bonjour name, the Local Network prompt and probe |
-| `bridge/src/eve_bridge/web_auth.py` | Device cookies and their hashes, the pairing window, the Mac's one-time sign-in code |
-| `bridge/src/eve_bridge/onboarding.py` | The two OAuth sign-ins |
-| `bridge/src/eve_bridge/composio_connect.py` | `ConnectBridge`: Composio Connect's meta tools over MCP |
+| `bridge/src/eve_bridge/core/profile.py` | `EVE_PROFILE`: the switches eve lite forces (`LITE_FORCED`), the defaults it fills, the secrets it removes, every switch its modules read with the reason (`LITE_CLASSIFIED`), its tool set, and the process firewall |
+| `bridge/src/eve_bridge/core/toolchain.py` | Finds Xcode's tools from their files, starting nothing; `git_usable()` |
+| `bridge/src/eve_bridge/lite/lite.py` | `LiteDaemon`: what eve lite runs, its IPC, and the restart into a new sign-in (exit 75, launchd starts it again) |
+| `bridge/src/eve_bridge/lite/lite_web.py` | The two web doors, `LocalServer` (the Mac's page) and `LanServer` (phones and laptops), their routes and checks |
+| `bridge/src/eve_bridge/lite/lite_rtc.py` | WebRTC: the `link` channel around the unchanged `LinkChat`, the `call` channel and audio into the unchanged `PhoneCalls` |
+| `bridge/src/eve_bridge/lite/lite_tls.py` | The eve-local CA and the LAN door's certificate |
+| `bridge/src/eve_bridge/lite/lan_net.py` | The Mac's LAN addresses, the peer filter, its Bonjour name, the Local Network prompt and probe |
+| `bridge/src/eve_bridge/lite/web_auth.py` | Device cookies and their hashes, the pairing window, the Mac's one-time sign-in code |
+| `bridge/src/eve_bridge/lite/onboarding.py` | The two OAuth sign-ins |
+| `bridge/src/eve_bridge/lite/composio_connect.py` | `ConnectBridge`: Composio Connect's meta tools over MCP |
 | `bridge/src/eve_bridge/cli.py` | Applies the profile at start; eve lite's own command line |
-| `bridge/src/eve_bridge/_service_launchd.py` | The lite login service |
+| `bridge/src/eve_bridge/core/_service_launchd.py` | The lite login service |
 | `telegram.py`, `composio_tools.py`, `tool_gate.py`, `self_context.py` | The brain's lite branches: its prompts, its tool set and refusals, the Composio gate's lite verdicts, and how it describes itself |
 | `install-lite.sh` | The installer |
 | `tools/release_lite.sh` | Builds a release and drafts it on GitHub |

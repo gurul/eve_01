@@ -14,8 +14,8 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import polar_lane
-from eve_bridge.polar_lane import PolarAgent, PolarClient, PolarConfig, PolarError
+from eve_bridge.computer import polar_lane
+from eve_bridge.computer.polar_lane import PolarAgent, PolarClient, PolarConfig, PolarError
 
 
 def cfg(tmp: Path = Path("/nonexistent"), timeout: float = 60.0) -> PolarConfig:
@@ -317,10 +317,10 @@ def test_wiring_a_reading_task_the_web_reader_cannot_answer_goes_to_polar_not_co
         monkeypatch: pytest.MonkeyPatch) -> None:
     """Owner, 2026-10-24: "only browser for when it can't use anything else". Search and the web reader come first;
     with Polar on, the browser they fall back to is Polar's agent. With Polar off, the fallback stays Codex."""
-    from eve_bridge import web_reader
-    from eve_bridge.daemon import Daemon
-
     import dataclasses
+
+    from eve_bridge.computer import web_reader
+    from eve_bridge.daemon import Daemon
 
     real = web_reader.configured({})
     monkeypatch.setattr(web_reader, "configured", lambda *a, **k: dataclasses.replace(real, enabled=True))

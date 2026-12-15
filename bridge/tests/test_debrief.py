@@ -1,4 +1,4 @@
-"""Debrief (eve_bridge/debrief.py, docs/debrief.md): eve searches and reads the owner's debrief store."""
+"""Debrief (eve_bridge/apps/debrief.py, docs/debrief.md): eve searches and reads the owner's debrief store."""
 
 from __future__ import annotations
 
@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
-import eve_bridge.debrief as app_mod
-from eve_bridge import app_registry, tool_gate
+import eve_bridge.apps.debrief as app_mod
+from eve_bridge.apps import app_registry
+from eve_bridge.core import tool_gate
 
 # A stand-in for the store's search script: it echoes its argv as JSON, so a test sees exactly what eve passed.
 STUB = """import json, sys

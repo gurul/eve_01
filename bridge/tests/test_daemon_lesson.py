@@ -13,11 +13,11 @@ from types import MethodType, SimpleNamespace
 import pytest
 
 from eve_bridge import cli
-from eve_bridge.caption_pager import CaptionPager
 from eve_bridge.daemon import Daemon
-from eve_bridge.explore import ExploreConfig, Explorer
 from eve_bridge.learning import LESSON_ACTIONS
-from eve_bridge.thought_screen import ThoughtScreen
+from eve_bridge.robot.caption_pager import CaptionPager
+from eve_bridge.robot.explore import ExploreConfig, Explorer
+from eve_bridge.robot.thought_screen import ThoughtScreen
 
 MODE_OFF = {"cmd": "mode", "explore": False}
 THINKING = {"cmd": "agent", "state": "thinking"}

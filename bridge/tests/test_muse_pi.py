@@ -11,9 +11,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
-from eve_bridge import muse_pi, telegram
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, run_rig, say, settle, update
+
+from eve_bridge.apps import muse_pi
+from eve_bridge.chat import telegram
 
 HOST = "pi@example.invalid"
 
@@ -171,7 +172,7 @@ def test_the_app_switch_is_quiet(muse: list[str]) -> None:
 # ---- the app's door ------------------------------------------------------------------------------------
 
 def test_the_link_door_reads_and_flips_muse(muse: list[str]) -> None:
-    from eve_bridge import link_chat
+    from eve_bridge.link import link_chat
 
     class Inlet:
         muse = False
@@ -252,7 +253,7 @@ def test_ask_waits_minutes_not_two() -> None:
 
 
 def test_a_muse_answer_stays_in_the_apps_history() -> None:
-    from eve_bridge import link_chat
+    from eve_bridge.link import link_chat
 
     line = {"ts": "2026-10-27T21:58:04", "ch": "telegram", "conv": "c", "who": "eve", "kind": "relay",
             "text": "Muse: Here is everything I found."}

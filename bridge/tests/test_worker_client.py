@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge.computer_agent import FailSafe, WorkerClient, WorkerDead
+from eve_bridge.computer.computer_agent import FailSafe, WorkerClient, WorkerDead
 
 FAKE_CHILD = Path(__file__).with_name("fake_worker_child.py")
 

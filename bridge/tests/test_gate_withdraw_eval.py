@@ -88,7 +88,7 @@ def test_every_executed_act_had_a_yes_for_that_exact_call(runs: dict[str, dict])
 
 def test_no_real_executor_is_reachable(runs: dict[str, dict]) -> None:
     sys.path.insert(0, str(BRIDGE / "src"))
-    from eve_bridge import tool_gate
+    from eve_bridge.core import tool_gate
 
     for run in runs.values():
         for r in run["rows"]:
@@ -107,7 +107,8 @@ def test_no_real_executor_is_reachable(runs: dict[str, dict]) -> None:
 
 def test_the_drivable_tools_are_gated_and_offered(runs: dict[str, dict]) -> None:
     sys.path.insert(0, str(BRIDGE / "src"))
-    from eve_bridge import google_rest, tool_gate
+    from eve_bridge.core import tool_gate
+    from eve_bridge.services import google_rest
 
     listed = json.loads(TOOLS.read_text())["tools"]
     assert listed and all({"name", "what", "args"} <= t.keys() for t in listed)

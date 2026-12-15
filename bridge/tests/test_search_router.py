@@ -17,8 +17,9 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import firecrawl, spend, watch, websearch
-from eve_bridge import search_router as sr
+from eve_bridge.core import spend
+from eve_bridge.routing import search_router as sr
+from eve_bridge.services import firecrawl, watch, websearch
 
 ROUTES = Path(__file__).parent / "fixtures" / "routes"
 ALL = (sr.PERPLEXITY, sr.TINYFISH, sr.FIRECRAWL)
@@ -463,7 +464,7 @@ def test_the_printed_verdict_is_exactly_the_pre_registered_bar(monkeypatch: pyte
 
 
 def test_the_firecrawl_cap_survives_a_restart(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import spend
+    from eve_bridge.core import spend
 
     monkeypatch.setattr(spend, "spend_dir", lambda: tmp_path)
     monkeypatch.setattr(firecrawl, "_CALLS", {})

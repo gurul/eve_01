@@ -14,8 +14,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from eve_bridge import vision
-from eve_bridge.vision import (
+from eve_bridge.robot import vision
+from eve_bridge.robot.vision import (
     FaceResult,
     FaceTracker,
     Frame,
@@ -361,7 +361,7 @@ def _daemon(detect, connected: bool = True) -> SimpleNamespace:
     from types import MethodType
 
     from eve_bridge.daemon import Daemon
-    from eve_bridge.scene import SceneWatcher
+    from eve_bridge.robot.scene import SceneWatcher
 
     ble = _StubBle(connected)
     # _explorer/_note_activity: the idle explorer's hooks in _handle_ble (explore.py).

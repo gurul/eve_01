@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import recall as recall_mod
-from eve_bridge.recall import (
+from eve_bridge.memory import recall as recall_mod
+from eve_bridge.memory.recall import (
     MAX_BRIEF_CHARS,
     RecallConfig,
     configured,
@@ -22,8 +22,8 @@ from eve_bridge.recall import (
     legacy_store,
     opening_brief,
 )
-from eve_bridge.transcripts import TranscriptConfig, Transcripts
-from eve_bridge.voice_agent import VoiceConfig, memory_block, session_config
+from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts
+from eve_bridge.voice.voice_agent import VoiceConfig, memory_block, session_config
 
 TZ = datetime(2026, 9, 11, 12, 0).astimezone().tzinfo
 NOW = datetime(2026, 9, 11, 21, 30, tzinfo=TZ)

@@ -40,7 +40,8 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge import openrouter, updates  # noqa: E402
+from eve_bridge.link import updates  # noqa: E402
+from eve_bridge.models import openrouter
 
 
 def transport_error(e: BaseException) -> bool:

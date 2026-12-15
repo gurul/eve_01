@@ -6,7 +6,7 @@ announcements, and links to assignments, pages, files and modules. It is
 **read only**: it cannot submit, post, comment or change anything on Canvas.
 
 Asked for on 2026-09-30 ("build a canvas connector"). The code is
-`bridge/src/eve_bridge/canvas.py`; the tests are `bridge/tests/test_canvas.py`.
+`bridge/src/eve_bridge/apps/canvas.py`; the tests are `bridge/tests/test_canvas.py`.
 
 ## Turn it on
 

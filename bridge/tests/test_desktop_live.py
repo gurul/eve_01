@@ -22,7 +22,7 @@ def _granted() -> bool:
     if sys.platform != "darwin":
         return False
     try:
-        from eve_bridge.computer_agent import desktop_grants
+        from eve_bridge.computer.computer_agent import desktop_grants
 
         g = desktop_grants(prompt=False)
         return bool(g.get("accessibility")) and bool(g.get("screen"))
@@ -36,7 +36,7 @@ live = pytest.mark.skipif(os.environ.get("EVE_LIVE_DESKTOP") != "1" or not _gran
 
 @live
 def test_worker_check_prints_ready() -> None:
-    r = subprocess.run([sys.executable, "-m", "eve_bridge.desktop_worker", "--check"],
+    r = subprocess.run([sys.executable, "-m", "eve_bridge.computer.desktop_worker", "--check"],
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and '"ready": true' in r.stdout
 
@@ -45,7 +45,7 @@ def test_worker_check_prints_ready() -> None:
 def test_screen_text_finds_the_frontmost_app_in_the_menu_bar() -> None:
     import pyautogui
 
-    from eve_bridge.desktop_helpers import Helpers, ax_frontmost
+    from eve_bridge.computer.desktop_helpers import Helpers, ax_frontmost
 
     h = Helpers(pyautogui)
     app = ax_frontmost()["app"]

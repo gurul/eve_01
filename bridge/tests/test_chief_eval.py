@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import chief
+from eve_bridge.chief import chief
 
 TOOL = Path(__file__).parents[1] / "tools" / "chief_eval.py"
 

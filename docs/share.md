@@ -4,7 +4,7 @@ eve can send one of your files to another person in seconds, without driving an 
 this, "send the report to Ana" was a computer task in which Codex worked Messages or Mail on the screen, and it
 took minutes. Now it is two command-line calls (iMessage) or three HTTP calls (email).
 
-Code: `bridge/src/eve_bridge/share.py`. Tests: `bridge/tests/test_share.py`.
+Code: `bridge/src/eve_bridge/chat/share.py`. Tests: `bridge/tests/test_share.py`.
 
 ## What it does
 

@@ -17,8 +17,8 @@ from __future__ import annotations
 import json
 import sys
 
-from ._client import post, read_hook_input
-from .pretooluse import BLOCK_TIMEOUT_SECS, _summarize
+from ..hooks._client import post, read_hook_input
+from ..hooks.pretooluse import BLOCK_TIMEOUT_SECS, _summarize
 
 DENY_MESSAGE = ("The owner denied this from their phone. Do not retry it with alternative phrasings; "
                 "the human has rejected this action.")

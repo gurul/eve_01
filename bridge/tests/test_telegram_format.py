@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import re
 
-from eve_bridge import telegram_format as fmt
-from eve_bridge.telegram_format import MAX_MESSAGE_CHARS, compose, escape, render_body, split, visible
+from eve_bridge.chat import telegram_format as fmt
+from eve_bridge.chat.telegram_format import MAX_MESSAGE_CHARS, compose, escape, render_body, split, visible
 
 _TAG = re.compile(r"</?([a-z]+)[^>]*>")
 
@@ -77,7 +77,7 @@ def test_markdown_from_a_model_becomes_telegram_markup_not_raw_stars_and_hashes(
 def test_a_link_url_keeps_its_underscores_and_stars() -> None:
     # The styles ran over the finished href: https://x.com/_foo_/bar became href="https://x.com/<i>foo</i>/bar",
     # which Telegram rejects as HTML
-    from eve_bridge.telegram_format import inline
+    from eve_bridge.chat.telegram_format import inline
 
     assert inline("[docs](https://x.com/_foo_/bar)") == '<a href="https://x.com/_foo_/bar">docs</a>'
     assert inline("see [a](https://x.com/**b**/c) and **bold**") == \

@@ -21,9 +21,9 @@ import jev_step_eval as je  # noqa: E402
 from computer_protocol_eval import validate_answer  # noqa: E402
 from PIL import Image, ImageChops, ImageDraw  # noqa: E402
 
-from eve_bridge import decisions, typed_ask  # noqa: E402
-from eve_bridge.decision_lane import Gates  # noqa: E402
-from eve_bridge.envfile import load_env_file  # noqa: E402
+from eve_bridge.computer.decision_lane import Gates  # noqa: E402
+from eve_bridge.core.envfile import load_env_file  # noqa: E402
+from eve_bridge.models import decisions, typed_ask  # noqa: E402
 
 
 def scene(seed, selected="Day", absent=False):

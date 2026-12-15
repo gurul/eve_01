@@ -12,8 +12,8 @@ from types import SimpleNamespace
 
 from PIL import Image
 
-from eve_bridge import desktop_worker as dw
-from eve_bridge.desktop_helpers import Frame, Helpers
+from eve_bridge.computer import desktop_worker as dw
+from eve_bridge.computer.desktop_helpers import Frame, Helpers
 
 
 class FailSafeException(Exception):
@@ -311,7 +311,7 @@ def test_timed_out_settle_is_not_reused_after_a_later_input() -> None:
 
 
 def test_timed_out_settle_is_not_reused_when_the_frame_is_stale() -> None:
-    from eve_bridge.desktop_helpers import SETTLE_REUSE_SECS
+    from eve_bridge.computer.desktop_helpers import SETTLE_REUSE_SECS
 
     h, ns, clock, settles = _bench(_moving())
     ns["pause"] = lambda: clock.sleep(SETTLE_REUSE_SECS)
@@ -382,7 +382,7 @@ def test_start_fast_lane_loads_in_a_thread_and_reports_status() -> None:
 
 
 def test_fast_lane_config_defaults_follow_the_eval_decision() -> None:
-    from eve_bridge.fast_lane import DEFAULT_STYLE, FAST_LANE_DEFAULT
+    from eve_bridge.computer.fast_lane import DEFAULT_STYLE, FAST_LANE_DEFAULT
     assert dw.fast_lane_config({}) == (FAST_LANE_DEFAULT, DEFAULT_STYLE) and DEFAULT_STYLE == "jev"
     assert dw.fast_lane_config({"EVE_FAST_LANE": "yes", "EVE_FAST_LANE_STYLE": "turbo"}) == (True, DEFAULT_STYLE)
     assert dw.fast_lane_config({"EVE_FAST_LANE_STYLE": "compact"})[1] == "compact"
@@ -394,7 +394,7 @@ def test_fast_lane_config_defaults_follow_the_eval_decision() -> None:
 def _lane_bench(monkeypatch, snapshots: list):
     """A worker bench whose accessibility snapshots are scripted and whose hit-test finds the
     Week radio button under its own centre, so the real Helpers → adapter → router path runs."""
-    from eve_bridge import ax_candidates
+    from eve_bridge.computer import ax_candidates
 
     h, ns, _clock, _s = _bench([_still()])
     served = iter(snapshots)
@@ -447,7 +447,7 @@ def test_lane_first_without_the_lane_says_unavailable(monkeypatch) -> None:
     h.lane_first = lambda goal, dry_run=False: (_ for _ in ()).throw(RuntimeError("ax down"))   # type: ignore[method-assign]
     broken = dw.lane_first({"goal": "switch to week view"}, h)["lane_first"]
     assert broken["status"] == "none" and broken["reason"] == "error:RuntimeError"
-    from eve_bridge.fast_lane import LANE_FIRST_DEFAULT
+    from eve_bridge.computer.fast_lane import LANE_FIRST_DEFAULT
 
     assert dw.lane_modes({}) == ("keyword", LANE_FIRST_DEFAULT)          # the default is the eval's decision
     assert dw.lane_modes({"EVE_FAST_LANE_DECIDE": "model", "EVE_LANE_FIRST": "on"}) == ("model", True)
@@ -460,7 +460,7 @@ def test_unknown_operation_is_still_unsupported(monkeypatch) -> None:
 
 
 def test_decider_backend_selects_jev_only_on_the_model_path(monkeypatch) -> None:
-    from eve_bridge import jev
+    from eve_bridge.models import jev
 
     loads: list[dict] = []
 
@@ -514,7 +514,7 @@ def test_outline_and_run_plan_run_through_the_real_helpers(monkeypatch) -> None:
 
 
 def test_the_jev_asker_is_configured_only_by_the_owners_switches() -> None:
-    from eve_bridge.desktop_helpers import Helpers
+    from eve_bridge.computer.desktop_helpers import Helpers
 
     h = Helpers(FakeAutoGUI())
     assert dw.start_jev_asker(h, {"OPENROUTER_API_KEY": "k", "EVE_JEV_ROUTE": "openrouter"}) == "off"

@@ -8,9 +8,9 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import mem0_memory
-from eve_bridge.mem0_memory import Mem0Config, configured, mem0_config
-from eve_bridge.recall import RecallConfig
+from eve_bridge.memory import mem0_memory
+from eve_bridge.memory.mem0_memory import Mem0Config, configured, mem0_config
+from eve_bridge.memory.recall import RecallConfig
 
 ON = {"EVE_MEMORY": "1"}
 
@@ -127,7 +127,7 @@ def test_gemma_keeps_extraction_on_openrouter_and_metered_and_meters_no_embeddin
     mem0_memory.on_openrouter(memory, embeddings=False)
     assert str(llm.client.base_url).startswith("https://openrouter.ai/api/v1")
     assert not hasattr(emb, "client")                                   # embeddings never leave the Mac
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.mem0_memory"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.memory.mem0_memory"):
         mem0_memory.meter(memory, Mem0Config(enabled=True, home=tmp_path, embedder="gemma"))
     assert getattr(llm.client.chat.completions.create, "_eve_metered", False)
     assert "not metered" not in caplog.text
@@ -135,7 +135,7 @@ def test_gemma_keeps_extraction_on_openrouter_and_metered_and_meters_no_embeddin
 
 def test_warm_opens_the_store_and_embeds_once_and_never_raises(tmp_path) -> None:
     """The local embedder loads in ~3 s, more than a search's cap: the daemon warms it at start (2026-10-09)."""
-    from eve_bridge import mem0_memory as m
+    from eve_bridge.memory import mem0_memory as m
 
     calls: list = []
 

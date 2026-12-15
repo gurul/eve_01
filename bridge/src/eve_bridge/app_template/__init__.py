@@ -1,6 +1,6 @@
 """`eve-bridge app new <name>` and `eve-bridge app list` (docs/adding-an-app.md).
 
-``scaffold`` writes a new app that passes its own tests as generated: the module (``bridge/src/eve_bridge/<name>.py``,
+``scaffold`` writes a new app that passes its own tests as generated: the module (``bridge/src/eve_bridge/apps/<name>.py``,
 an on/off switch kept in memory, two tools and a generic phone sheet), its test (``bridge/tests/test_<name>.py``),
 its doc (``docs/<name>.md``), and one line in ``app_registry.APPS`` above the marker. The app is off by default
 (``EVE_<NAME>=1`` turns it on), so writing one changes nothing the models read. A refused name writes nothing.
@@ -14,7 +14,7 @@ from pathlib import Path
 from string import Template
 from typing import Optional
 
-from .. import app_registry
+from ..apps import app_registry
 
 HERE = Path(__file__).resolve().parent
 
@@ -44,7 +44,7 @@ def find_root(start: Optional[Path] = None) -> Path:
 def own_prefixes() -> frozenset[str]:
     """The first word of each of eve's own tools (the tool gate's sets and POLICY), so a new app's tools never
     share one."""
-    from .. import tool_gate
+    from ..core import tool_gate
 
     names = (set(tool_gate.ACTING) | set(tool_gate.CLEAN) | set(tool_gate._SOURCES) | set(tool_gate._SAY_HEADS)
              | set(tool_gate.POLICY)) \
@@ -55,7 +55,7 @@ def own_prefixes() -> frozenset[str]:
 def own_names() -> frozenset[str]:
     """eve's own tool names (the tool gate's sets and POLICY), whole: a new app's name must not be one
     (``screenshot``)."""
-    from .. import tool_gate
+    from ..core import tool_gate
 
     return frozenset(set(tool_gate.ACTING) | set(tool_gate.CLEAN) | set(tool_gate._SOURCES) | set(tool_gate._SAY_HEADS)
                      | set(tool_gate.POLICY))
@@ -82,10 +82,10 @@ def eval_labels(root: Path) -> frozenset[str]:
 
 
 def paths(name: str, root: Path) -> dict[str, Path]:
-    return {"module": root / "bridge" / "src" / "eve_bridge" / f"{name}.py",
+    return {"module": root / "bridge" / "src" / "eve_bridge" / "apps" / f"{name}.py",
             "test": root / "bridge" / "tests" / f"test_{name}.py",
             "doc": root / "docs" / f"{name}.md",
-            "registry": root / "bridge" / "src" / "eve_bridge" / "app_registry.py"}
+            "registry": root / "bridge" / "src" / "eve_bridge" / "apps" / "app_registry.py"}
 
 
 def scaffold(name: str, root: Optional[Path] = None, *, dry_run: bool = False) -> list[Path]:
@@ -153,7 +153,7 @@ def cli(argv: list[str]) -> int:
 Next:
   1. Run its tests: uv run --project bridge --extra dev pytest -q -p no:cacheprovider -c bridge/pyproject.toml \\
        --rootdir bridge bridge/tests/test_{args.name}.py
-  2. Fill in the device code in bridge/src/eve_bridge/{args.name}.py (the comment in its __init__ says where), and
+  2. Fill in the device code in bridge/src/eve_bridge/apps/{args.name}.py (the comment in its __init__ says where), and
      set symbol and detail in its registry line. Changing its tools? See "Change the tools" in the walk-through.
   3. Run the whole suite and lint (AGENTS.md, "Working on the code"); a new app needs no edit to other tests.
   4. Turn it on, once it is merged into the branch the daemon runs from (the main checkout; AGENTS.md rule 5):

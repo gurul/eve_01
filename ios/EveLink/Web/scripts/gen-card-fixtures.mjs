@@ -5,7 +5,7 @@
 // drift (docs/app-chat.md, "The card engine").
 //
 // The cases: the six example blocks the brain is shown
-// (bridge/src/eve_bridge/json_render_prompt.txt), one block that uses every
+// (bridge/src/eve_bridge/link/json_render_prompt.txt), one block that uses every
 // component, the shapes a block may take, and the ways one goes wrong.
 // Everything in them is made up.
 //
@@ -20,7 +20,7 @@ import { compileSpec, inspectSpec } from "../src/specProgram.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, "../../Packages/EveCards/Tests/EveCardCoreTests/Fixtures/card-parity.json");
-const promptFile = resolve(here, "../../../../bridge/src/eve_bridge/json_render_prompt.txt");
+const promptFile = resolve(here, "../../../../bridge/src/eve_bridge/link/json_render_prompt.txt");
 
 const add = (path, value) => JSON.stringify({ op: "add", path, value });
 const el = (key, type, props, children = [], more = {}) => add(`/elements/${key}`, { type, props, children, ...more });

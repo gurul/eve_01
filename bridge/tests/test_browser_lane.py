@@ -13,8 +13,8 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import browser_lane as bl
-from eve_bridge.browser_lane import (
+from eve_bridge.computer import browser_lane as bl
+from eve_bridge.computer.browser_lane import (
     BrowserLane,
     BrowserLaneConfig,
     is_web_goal,

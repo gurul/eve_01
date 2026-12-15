@@ -16,7 +16,7 @@ import computer_protocol_eval as ev  # noqa: E402
 import computer_protocol_plot as plot  # noqa: E402
 import computer_visual_eval as visual  # noqa: E402
 
-from eve_bridge import decisions, typed_ask  # noqa: E402
+from eve_bridge.models import decisions, typed_ask  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 

@@ -13,8 +13,9 @@ from typing import Any, Optional
 import pytest
 from test_link_chat import FakeInlet, http, serve, store_at
 
-from eve_bridge import link_chat, pika
-from eve_bridge.pika import Pika, PikaConfig
+from eve_bridge.apps import pika
+from eve_bridge.apps.pika import Pika, PikaConfig
+from eve_bridge.link import link_chat
 
 # The car repo's own examples (README "Wire protocol"), with eve's pulse length: the bytes must be these exactly.
 README_FORWARD = b'{"H":"4","N":2,"D1":3,"D2":120,"T":800}'

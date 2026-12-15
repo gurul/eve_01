@@ -24,8 +24,12 @@ import pytest
 from test_telegram import CFG, OWNER, FakeApi, FakeCreate, FakeMemory, Rig
 from test_tool_gate import _answer
 
-from eve_bridge import apps_mcp, daemon, eve_mcp, ipc, telegram, tool_gate, work_sessions
-from eve_bridge.eve_mcp import Server, Unanswered, Unreachable
+from eve_bridge import daemon
+from eve_bridge.chat import telegram
+from eve_bridge.coding import eve_mcp, work_sessions
+from eve_bridge.coding.eve_mcp import Server, Unanswered, Unreachable
+from eve_bridge.core import ipc, tool_gate
+from eve_bridge.services import apps_mcp
 
 SID = "0f0e0d0c-0b0a-4908-8706-050403020100"
 

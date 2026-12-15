@@ -1,6 +1,6 @@
 # Toolset router
 
-`bridge/src/eve_bridge/toolset_router.py` decides which of the owner's toolsets a Telegram turn starts with.
+`bridge/src/eve_bridge/routing/toolset_router.py` decides which of the owner's toolsets a Telegram turn starts with.
 It combines two sources. Keywords always apply. Jev's judgment of the message adds toolsets on top. The eval is
 `bridge/tools/toolset_eval.py`.
 

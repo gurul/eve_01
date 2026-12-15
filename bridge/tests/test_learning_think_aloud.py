@@ -8,7 +8,6 @@ import urllib.request
 
 import pytest
 
-from eve_bridge.intent import normalize
 from eve_bridge.learning import (
     LESSON_ACTIONS,
     ROBOT_APP_NOT_RUNNING,
@@ -17,6 +16,7 @@ from eve_bridge.learning import (
     think_aloud,
 )
 from eve_bridge.learning.server import LearningApp, start
+from eve_bridge.routing.intent import normalize
 
 
 @pytest.fixture(autouse=True)

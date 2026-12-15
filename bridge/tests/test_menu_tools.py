@@ -11,7 +11,11 @@ from typing import Any
 import pytest
 from test_telegram import CODEX_FOLDER, OWNER, FakeApi, FakeCodex, FakeCreate, Rig, call, say, settle, update
 
-from eve_bridge import events, menu_tools, opentable, rundown, spend, telegram, toolset_router
+from eve_bridge.apps import events
+from eve_bridge.chat import rundown, telegram
+from eve_bridge.core import spend
+from eve_bridge.routing import menu_tools, toolset_router
+from eve_bridge.services import opentable
 
 
 @pytest.fixture(autouse=True)
@@ -424,7 +428,7 @@ def test_read_file_is_lent_with_the_switch_and_dispatched(monkeypatch: pytest.Mo
     monkeypatch.setattr(telegram, "read_file", lambda raw, home=None: seen.append(raw) or {"ok": True, "text": "hi"})
     out = asyncio.run(rig.inlet._tool(menu_tools.READ_FILE, {"path": "~/Desktop/notes.txt"}, OWNER))
     assert out == {"ok": True, "text": "hi"} and seen == ["~/Desktop/notes.txt"]
-    from eve_bridge import tool_gate
+    from eve_bridge.core import tool_gate
 
     assert not tool_gate.acting(menu_tools.READ_FILE, {}) and tool_gate.taints(menu_tools.READ_FILE, {})
     monkeypatch.setenv("EVE_MENU_TOOLS", "off")

@@ -57,7 +57,7 @@ from typing import Any, Callable, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge import app_router as ar  # noqa: E402
+from eve_bridge.routing import app_router as ar  # noqa: E402
 
 ROUTES = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "routes"
 TUNING, HOLDOUT = "app_tuning.json", "app_holdout.json"
@@ -126,8 +126,8 @@ def case_hash(c: dict[str, Any]) -> str:
 def live_predict() -> Callable[[Any, dict[str, Any]], dict[str, Any]]:
     import os
 
-    from eve_bridge import jev
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
+    from eve_bridge.models import jev
 
     load_env_file()
     url, key, model = jev.route_config(os.environ)

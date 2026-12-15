@@ -27,7 +27,9 @@ from test_lite_web_local import (
     until,
 )
 
-from eve_bridge import envfile, lite_web, onboarding, telegram, web_auth
+from eve_bridge.chat import telegram
+from eve_bridge.core import envfile
+from eve_bridge.lite import lite_web, onboarding, web_auth
 
 # What a key, a token or a code looks like in a JSON answer: the canaries, OpenRouter's and OpenAI's key shapes, a
 # JWT, and any long opaque run.

@@ -18,10 +18,10 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import plan_contract as pc
-from eve_bridge.browser_lane import MASK_COLOR, BrowserLane, BrowserLaneConfig, _Page
-from eve_bridge.plan_executor import run_plan
-from eve_bridge.vault import Keychain, Vault, totp
+from eve_bridge.computer import plan_contract as pc
+from eve_bridge.computer.browser_lane import MASK_COLOR, BrowserLane, BrowserLaneConfig, _Page
+from eve_bridge.computer.plan_executor import run_plan
+from eve_bridge.computer.vault import Keychain, Vault, totp
 
 
 class MemKeychain(Keychain):

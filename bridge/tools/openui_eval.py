@@ -252,7 +252,7 @@ def case_text(case: dict[str, Any]) -> str:
 
 
 async def run_case(case: dict[str, Any], create: Any) -> dict[str, Any]:
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
 
     cfg = tg.configured()
     if not cfg.enabled:
@@ -333,7 +333,7 @@ def repeated(cases: list[dict[str, Any]], times: int) -> list[dict[str, Any]]:
 
 
 async def run_all(cases: list[dict[str, Any]], jobs: int) -> list[dict[str, Any]]:
-    from eve_bridge.computer_agent import make_response_creator
+    from eve_bridge.computer.computer_agent import make_response_creator
 
     create = make_response_creator()
     gate = asyncio.Semaphore(max(1, jobs))

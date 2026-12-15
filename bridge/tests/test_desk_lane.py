@@ -8,10 +8,10 @@ from typing import Any, Optional
 
 from test_app_reflex import APPS, Inner
 
-from eve_bridge import desk_lane
-from eve_bridge.app_reflex import ReflexFirstAgent
+from eve_bridge.computer import desk_lane
+from eve_bridge.computer.app_reflex import ReflexFirstAgent
+from eve_bridge.computer.desk_lane import DeskLane, codex_note
 from eve_bridge.daemon import Daemon
-from eve_bridge.desk_lane import DeskLane, codex_note
 
 
 def rig(lane_result: Optional[dict[str, Any]] = None, *, raises: bool = False, cancel_during: bool = False):

@@ -39,7 +39,7 @@ from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge import typed_ask as ta  # noqa: E402
+from eve_bridge.models import typed_ask as ta  # noqa: E402
 
 BAR_MISSES = 0
 BAR_WOLF_RATE = 0.15
@@ -126,7 +126,7 @@ def main() -> int:
     if not args.replay:
         import os
 
-        from eve_bridge import jev
+        from eve_bridge.models import jev
         url, key_, model = jev.route_config(os.environ)
         predict = jev.make_predict(url, key_, model, timeout_s=float(os.environ.get("EVE_JEV_TIMEOUT") or 3.0))
         print(f"asking {model} via {url}")

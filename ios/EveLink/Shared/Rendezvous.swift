@@ -48,7 +48,7 @@ enum Rendezvous {
 }
 
 /// Notifications (docs/notifications.md): eve posts what Telegram would have pushed to an ntfy.sh topic, and the free
-/// ntfy app shows it. The topic is the daemon's (bridge/src/eve_bridge/notify.py, notify_topic): the
+/// ntfy app shows it. The topic is the daemon's (bridge/src/eve_bridge/core/notify.py, notify_topic): the
 /// rendezvous's construction under its own label, so Settings can show it without the terminal.
 enum NotifyTopic {
     static let label = Data("eve notify".utf8)

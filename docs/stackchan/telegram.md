@@ -616,7 +616,7 @@ Flip it to `ask` if two seconds a command is a price you will pay.
   handler has already sent its message (a button, a picker, the relay's line),
   the turn ends there, with no second model call. An exact code word still goes
   to its code path first, with no model call. The tools are in
-  `bridge/src/eve_bridge/menu_tools.py`. Every turn carries them, outside
+  `bridge/src/eve_bridge/routing/menu_tools.py`. Every turn carries them, outside
   the routed toolsets ([toolset router](../toolset-router.md#always-carried-toolsets)).
 - **How the brain picks a tool** (2026-10-08, with the same switch). A short
   block of tool-choice lines rides the instructions (`telegram.INTENT_LINES`).
@@ -817,7 +817,7 @@ Flip it to `ask` if two seconds a command is a price you will pay.
     about you. The mem0 index the dream feeds does the same (round-4 review): a
     line kept as outside words goes in as that placeholder
     (`mem0_memory.OwnerMemory.messages`).
-  The rule is in `bridge/src/eve_bridge/tool_gate.py`; the chat's question
+  The rule is in `bridge/src/eve_bridge/core/tool_gate.py`; the chat's question
   is `TelegramInlet._gate`.
 - **Concerts, games and shows** (2026-10-08). Text something like "any concerts
   in Seattle this weekend" and the brain uses `events_search`. It asks
@@ -833,7 +833,7 @@ Flip it to `ask` if two seconds a command is a price you will pay.
   reason. Its requests are counted by the watcher's rate limiter, so they share
   one quota with the Ticketmaster watches. "Tell me when tickets drop" is still
   a watch (`watch_add`, kind `ticketmaster`). See [events](../events.md) and
-  `bridge/src/eve_bridge/events.py`. It is behind `EVE_MENU_TOOLS` too.
+  `bridge/src/eve_bridge/apps/events.py`. It is behind `EVE_MENU_TOOLS` too.
 - **`/stick`** (or `stick`, `eve link`, `pair stick`) — pairs the Eve Link
   iPhone app with this Mac: a reply with an **Update Eve Link** button that
   hands the tunnel's address and the link token to the app. `/stick new` (or

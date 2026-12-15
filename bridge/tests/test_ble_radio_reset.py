@@ -16,8 +16,8 @@ from __future__ import annotations
 import asyncio
 from typing import Optional
 
-from eve_bridge import ble as ble_mod
-from eve_bridge.ble import (
+from eve_bridge.robot import ble as ble_mod
+from eve_bridge.robot.ble import (
     RADIO_RESET_AFTER_MISSES,
     RADIO_RESET_MAX_ATTEMPTS,
     RECONNECT_BACKOFF_BASE_SECS,

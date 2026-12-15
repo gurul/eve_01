@@ -25,7 +25,7 @@ from typing import Any
 import owner_golden
 import pytest
 
-from eve_bridge import _service_launchd, profile
+from eve_bridge.core import _service_launchd, profile
 
 LITE_KEYS = {"Label", "ProgramArguments", "RunAtLoad", "KeepAlive", "ThrottleInterval", "ProcessType", "Umask",
              "StandardOutPath", "StandardErrorPath", "EnvironmentVariables"}

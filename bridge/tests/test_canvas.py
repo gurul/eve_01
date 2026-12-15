@@ -18,7 +18,8 @@ import httpx
 import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, call, say
 
-from eve_bridge import canvas, rundown, self_context, telegram
+from eve_bridge.apps import canvas
+from eve_bridge.chat import rundown, self_context, telegram
 
 BASE = "https://canvas.example.edu"
 TOKEN = "test-canvas-token"

@@ -17,8 +17,8 @@ from typing import Any
 import pytest
 from test_telegram import FakeApi, FakeCreate, Rig, run_rig, say, update
 
-from eve_bridge import telegram
-from eve_bridge.computer_agent import (
+from eve_bridge.chat import telegram
+from eve_bridge.computer.computer_agent import (
     TLS_BACKOFF,
     TLS_RETRIES,
     is_connection_drop,

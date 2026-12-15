@@ -8,7 +8,10 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import diary, explore, meet, mem0_memory, notes, openrouter, records
+from eve_bridge.memory import diary, mem0_memory, records
+from eve_bridge.models import openrouter
+from eve_bridge.robot import explore
+from eve_bridge.voice import meet, notes
 
 
 @pytest.fixture

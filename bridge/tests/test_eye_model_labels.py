@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import eye_model
-from eve_bridge.eye_model import CRITERIA, EYE_CHOICE, LABELS, QUESTION, TTL_MAX_MS, TTL_MIN_MS, TTL_MS
-from eve_bridge.live_expressions import LiveExpressions, expression_ttl_ms
-from eve_bridge.phone_call import PhoneCalls
+from eve_bridge.robot import eye_model
+from eve_bridge.robot.eye_model import CRITERIA, EYE_CHOICE, LABELS, QUESTION, TTL_MAX_MS, TTL_MIN_MS, TTL_MS
+from eve_bridge.robot.live_expressions import LiveExpressions, expression_ttl_ms
+from eve_bridge.voice.phone_call import PhoneCalls
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import jev_eyes_eval as ev  # noqa: E402

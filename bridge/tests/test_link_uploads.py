@@ -20,8 +20,8 @@ from PIL import Image
 from test_link_chat import FakeInlet, events, http, messages, real_rig, serve, store_at
 from test_telegram import OWNER, say
 
-from eve_bridge import link_chat, link_uploads
-from eve_bridge.link_uploads import UploadError, UploadStore
+from eve_bridge.link import link_chat, link_uploads
+from eve_bridge.link.link_uploads import UploadError, UploadStore
 
 
 def jpeg(w: int = 64, h: int = 48) -> bytes:
@@ -424,7 +424,7 @@ def test_an_attachment_is_not_taken_as_the_answer_to_a_waiting_question(tmp_path
 def test_an_owner_lines_attachment_note_is_not_sent_to_the_app() -> None:
     """Owner, 2026-10-09: "I see two messages sent on my end". The relay kept "[image attached]" in the line; the
     app matched its own bubble by the words alone, missed, and showed the photo twice."""
-    from eve_bridge import link_chat
+    from eve_bridge.link import link_chat
 
     att = [{"id": "a" * 32, "name": "IMG.jpg", "kind": "image"}]
     base = {"ts": "2026-10-09T08:41:24-07:00", "ch": "telegram", "who": "owner", "via": "app", "att": att}

@@ -227,7 +227,7 @@ def data_sha(root: Path) -> str:
 def build_key(root: Path) -> str:
     """The build's cache key: the data, the build steps, the dream's models, and the record switches that are on
     (they change what the dream writes). With every record switch off the key is what it was before they existed."""
-    from eve_bridge import mem0_memory, records
+    from eve_bridge.memory import mem0_memory, records
 
     tag = f"v{BUILD_VERSION}|{records.DEFAULT_MODEL}|{mem0_memory.DEFAULT_MODEL}|{mem0_memory.DEFAULT_EMBED_MODEL}"
     on = [name for name, var in RECORD_SWITCHES.items() if records._switch(var)]
@@ -497,7 +497,7 @@ def asked_at(q: Mapping[str, Any], tz: tzinfo) -> datetime:
 
 def make_index(cfg: Any) -> Any:
     """mem0 over this memory folder, as mem0_memory.shared would (the env's switch, mem0ai installed), or None."""
-    from eve_bridge import mem0_memory
+    from eve_bridge.memory import mem0_memory
 
     mcfg = mem0_memory.configured(cfg)
     if not mcfg.enabled or not mem0_memory.available():
@@ -508,8 +508,8 @@ def make_index(cfg: Any) -> Any:
 def open_memory(store: Path, clock: Callable[[], datetime],
                 index_factory: Optional[Callable[[Any], Any]] = make_index) -> Any:
     """memory.Memory over `store` (inside the temp folder), its transcripts on `clock`."""
-    from eve_bridge import memory, transcripts
-    from eve_bridge.recall import RecallConfig
+    from eve_bridge.memory import memory, transcripts
+    from eve_bridge.memory.recall import RecallConfig
 
     store = assert_temp(store)
     cfg = RecallConfig(store=store, notes=store / "notes")
@@ -554,7 +554,7 @@ def run_forgets(mem: Any, queries: Sequence[str], line_resolved: bool = True) ->
 def memory_as_of(built: Path, tdir: Path, days: Sequence[str], at: datetime, dst: Path) -> tuple[Path, str]:
     """A fresh memory folder at `dst` holding what eve would hold at `at`: the records and mem0 of the last
     snapshot before the asking day, and the transcripts up to `at`. → (dst, the snapshot day or "")."""
-    from eve_bridge import records, transcripts
+    from eve_bridge.memory import records, transcripts
 
     built = assert_temp(built)
     dst = assert_temp(dst)
@@ -610,7 +610,7 @@ def stored_text(mem: Any) -> str:
 
 def _day_stats(tdir: Path, day: str) -> tuple[int, list[int], int]:
     """(chars the dream reads, mem0 chunks' chars, owner+eve say lines) for one day file."""
-    from eve_bridge import mem0_memory, transcripts
+    from eve_bridge.memory import mem0_memory, transcripts
 
     chars, convs = 0, {}
     lines = 0
@@ -637,7 +637,7 @@ def _day_stats(tdir: Path, day: str) -> tuple[int, list[int], int]:
 
 
 def _usd(model: str, tin: float, tout: float) -> Optional[float]:
-    from eve_bridge import pricing
+    from eve_bridge.core import pricing
 
     r = pricing.openai_rates(model)
     return None if r is None else (tin * r["input"] + tout * r["output"]) / 1e6
@@ -646,7 +646,9 @@ def _usd(model: str, tin: float, tout: float) -> Optional[float]:
 def estimate(ds: Dataset, questions: Sequence[Mapping[str, Any]], *, ask_model: str, about_chars: int,
              index_on: bool, cached: bool) -> dict[str, Any]:
     """Build and ask cost and time, from the data's sizes and the EST assumptions. No model call."""
-    from eve_bridge import mem0_memory, pricing, records, telegram, transcripts
+    from eve_bridge.chat import telegram
+    from eve_bridge.core import pricing
+    from eve_bridge.memory import mem0_memory, records, transcripts
 
     tdir = ds.root / TRANSCRIPTS
     cap = records.MAX_CONSOLIDATE_CHARS / 4
@@ -720,7 +722,7 @@ def print_estimate(e: Mapping[str, Any]) -> None:
 # ---- the build ------------------------------------------------------------------------------------------------
 
 def _spend_usd(folder: Path) -> float:
-    from eve_bridge import spend
+    from eve_bridge.core import spend
 
     rows: list[dict[str, Any]] = []
     for p in sorted(Path(folder).glob("*.jsonl")) if Path(folder).is_dir() else []:
@@ -780,8 +782,8 @@ async def _dream_all(dreamer: Any, days: Sequence[str], tries: int,
 def build_memory(ds: Dataset, cache_root: Path, *, client: Any = None,
                  index_factory: Optional[Callable[[Any], Any]] = make_index) -> tuple[Path, dict[str, Any]]:
     """The built memory for this data (cached by build_key), and its manifest. Builds when missing."""
-    from eve_bridge import dream, records, transcripts
-    from eve_bridge.recall import RecallConfig
+    from eve_bridge.memory import dream, records, transcripts
+    from eve_bridge.memory.recall import RecallConfig
 
     cache_root = Path(cache_root)
     cache_root.mkdir(parents=True, exist_ok=True)
@@ -834,7 +836,7 @@ RECORD_SWITCHES = {"validity": "EVE_MEMORY_VALIDITY", "sources": "EVE_MEMORY_SOU
 
 def all_switches() -> dict[str, str]:
     """Every feature --features can name → its env variable: the search switches, then the record switches."""
-    from eve_bridge import memory_index
+    from eve_bridge.memory import memory_index
 
     return {**memory_index.SWITCHES, **RECORD_SWITCHES}
 
@@ -860,7 +862,7 @@ def set_features(features: Sequence[str]) -> None:
 def hybrid_seed(ds: Dataset, cache_root: Path) -> tuple[Path, dict[str, Any]]:
     """The vectors of every round in the data, embedded once and cached: (the seed file, its manifest). The seed
     holds vectors only (hash → vector); each question's copy builds its own rounds from its own transcripts."""
-    from eve_bridge import memory_index, transcripts
+    from eve_bridge.memory import memory_index, transcripts
 
     tag = f"{data_sha(ds.root)}|v{memory_index.INDEX_VERSION}|{memory_index.EMBED_MODEL}|{memory_index.EMBED_DIMS}"
     key = hashlib.sha256(tag.encode()).hexdigest()[:24]
@@ -898,7 +900,7 @@ def hybrid_seed(ds: Dataset, cache_root: Path) -> tuple[Path, dict[str, Any]]:
 
 def seed_index(folder: Path, seed: Optional[Path]) -> None:
     """The hybrid seed into one question's fresh memory copy, before it opens."""
-    from eve_bridge import memory_index
+    from eve_bridge.memory import memory_index
 
     if seed is None:
         return
@@ -920,7 +922,7 @@ def daemon_environment(memory_dir: Path, spend_dir: Path) -> None:
     """The daemon's environment (the plist's keys, then the owner's env file, filling gaps), with memory on in
     the eval's temp folder and the spend rows in the run's folder. The persona's location is the data's, so the
     owner's configured location is dropped. Values are never printed."""
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
 
     keep = {k: os.environ[k] for k in DAEMON_ENV if k in os.environ}
     os.environ.clear()
@@ -939,8 +941,8 @@ async def _no_owner_to_ask(name: str, args: Any, chat_id: int) -> None:
 
 
 def make_inlet(cfg: Any, create: Any, mem: Any, clock: Clock) -> Any:
-    from eve_bridge import recall
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.memory import recall
 
     return tg.TelegramInlet(cfg, _NoApi(), create, memory=mem, toolset_mode="off",
                             brief=lambda: recall.opening_brief(mem.cfg, mem.transcripts, now=clock.now))
@@ -948,7 +950,7 @@ def make_inlet(cfg: Any, create: Any, mem: Any, clock: Clock) -> Any:
 
 def pin_clock(clock: Clock) -> None:
     """The turn's system context reads the eval's clock (telegram.turn_context calls system_context.context)."""
-    from eve_bridge import system_context
+    from eve_bridge.core import system_context
 
     real = getattr(system_context.context, "__wrapped__", system_context.context)
 
@@ -972,7 +974,7 @@ class Turn:
 
 async def ask(inlet: Any, question: str, create: Any) -> Turn:
     """One question as a fresh chat's first message, through TelegramInlet._think, with the eval's note after it."""
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
 
     turn = Turn()
     memory_names = {t["name"] for t in inlet._memory_tools()}
@@ -1141,8 +1143,8 @@ def print_summary(s: Mapping[str, Any]) -> None:
 
 def run(ds: Dataset, questions: Sequence[dict[str, Any]], split: str, built: Path, run_root: Path,
         trace_path: Path, seed: Optional[Path] = None) -> list[dict[str, Any]]:
-    from eve_bridge import telegram as tg
-    from eve_bridge.computer_agent import make_response_creator
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.computer.computer_agent import make_response_creator
 
     tdir = ds.root / TRANSCRIPTS
     tz = data_tz(tdir, ds.days)
@@ -1239,9 +1241,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     set_features(features)
     print(f"   features: {', '.join(features) or 'none'}")
 
-    from eve_bridge import mem0_memory
-    from eve_bridge import telegram as tg
-    from eve_bridge.recall import RecallConfig
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.memory import mem0_memory
+    from eve_bridge.memory.recall import RecallConfig
 
     cfg = tg.configured()
     key = build_key(data)

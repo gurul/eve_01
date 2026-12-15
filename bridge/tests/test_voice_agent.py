@@ -17,11 +17,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from eve_bridge import system_context, tool_gate, voice_agent, websearch
-from eve_bridge.caption_pager import PagerConfig, caption_instructions
-from eve_bridge.computer_agent import AgentEvent
-from eve_bridge.transcripts import TranscriptConfig, Transcripts, render_line
-from eve_bridge.voice_agent import (
+from eve_bridge.computer.computer_agent import AgentEvent
+from eve_bridge.core import system_context, tool_gate
+from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts, render_line
+from eve_bridge.robot.caption_pager import PagerConfig, caption_instructions
+from eve_bridge.services import websearch
+from eve_bridge.voice import voice_agent
+from eve_bridge.voice.voice_agent import (
     BACKEND_INSTRUCTIONS,
     BACKEND_MEMORY_RULES,
     FAREWELL_MAX_SECS,
@@ -280,7 +282,7 @@ def test_session_config_shape() -> None:
 
 
 def test_session_config_offers_web_search_through_openrouter_or_the_hosted_tool() -> None:
-    from eve_bridge import websearch
+    from eve_bridge.services import websearch
 
     exa = session_config(VoiceConfig(output="audio", search=websearch.SearchConfig(engine="openrouter-exa")))
     tools = exa["delegation"]["responses"]["tools"]
@@ -776,7 +778,7 @@ def test_session_config_captions_vs_audio() -> None:
 def test_progress_events_become_caption_pages_while_working() -> None:
     """A task's helper sentences ("opened Safari") show on the robot as pages, at most
     one per PROGRESS_MIN_GAP_SECS, only when no reply page is up."""
-    from eve_bridge.computer_agent import AgentEvent as Ev
+    from eve_bridge.computer.computer_agent import AgentEvent as Ev
 
     clock = {"now": 0.0}
     conn = FakeConnection()
@@ -796,7 +798,7 @@ def test_progress_events_become_caption_pages_while_working() -> None:
 def test_codex_progress_is_never_spoken() -> None:
     """Steps of a Codex task are not read aloud (owner report 2026-09-26): the voice says
     "on it" and the result, nothing in between."""
-    from eve_bridge.computer_agent import AgentEvent as Ev
+    from eve_bridge.computer.computer_agent import AgentEvent as Ev
 
     async def go():
         conn = FakeConnection()
@@ -871,7 +873,7 @@ def test_go_explore_without_a_callback_still_ends() -> None:
 
 def test_instructions_mention_go_explore() -> None:
     # the voice half only has to know to delegate; the tool workflow is the backend's
-    from eve_bridge.voice_agent import BACKEND_INSTRUCTIONS, INSTRUCTIONS
+    from eve_bridge.voice.voice_agent import BACKEND_INSTRUCTIONS, INSTRUCTIONS
     assert "explore" in INSTRUCTIONS
     assert "Go explore" in BACKEND_INSTRUCTIONS and "go_explore" in BACKEND_INSTRUCTIONS
 
@@ -879,7 +881,7 @@ def test_instructions_mention_go_explore() -> None:
 def test_prompts_do_not_let_a_started_task_read_as_done() -> None:
     """2026-09-10: the backend said "Spotify playback requested." and the voice turned it into
     "It's playing now." 12 s before the task finished."""
-    from eve_bridge.voice_agent import BACKEND_INSTRUCTIONS, INSTRUCTIONS
+    from eve_bridge.voice.voice_agent import BACKEND_INSTRUCTIONS, INSTRUCTIONS
     assert "Starting a task is not finishing it" in INSTRUCTIONS and 'INSTEAD: "On it."' in INSTRUCTIONS
     # the backend stays silent after start_task (its "On it." doubled the voice's own), and
     # never asks a clarifying question (the "what city?" round trip cost 10.4 s)
@@ -1395,7 +1397,7 @@ def test_a_lesson_request_the_voice_delegated_is_not_routed_twice() -> None:
 
 
 def test_the_backend_is_told_what_a_lesson_request_tag_means() -> None:
-    from eve_bridge.voice_agent import BACKEND_INSTRUCTIONS
+    from eve_bridge.voice.voice_agent import BACKEND_INSTRUCTIONS
     assert "[lesson request]" in BACKEND_INSTRUCTIONS
     assert "never answer it without the tool" in BACKEND_INSTRUCTIONS
 
@@ -1558,7 +1560,7 @@ def test_lesson_stale_lesson_is_actionable():
 
 def test_lesson_schema_uses_the_shared_action_set():
     from eve_bridge.learning import LESSON_ACTIONS
-    from eve_bridge.voice_agent import TOOLS
+    from eve_bridge.voice.voice_agent import TOOLS
     tool = next(t for t in TOOLS if t["name"] == "lesson")
     assert tool["parameters"]["properties"]["action"]["enum"] == list(LESSON_ACTIONS)
     assert tool["parameters"]["additionalProperties"] is False
@@ -1566,7 +1568,7 @@ def test_lesson_schema_uses_the_shared_action_set():
 
 def test_the_lesson_tool_is_named_lesson_and_teaches_any_subject():
     # The voice model routes by tool name, so the name must not narrow the subject.
-    from eve_bridge.voice_agent import BACKEND_INSTRUCTIONS, INSTRUCTIONS, TOOLS
+    from eve_bridge.voice.voice_agent import BACKEND_INSTRUCTIONS, INSTRUCTIONS, TOOLS
     names = [t["name"] for t in TOOLS]
     assert "lesson" in names and "math_lesson" not in names
     tool = next(t for t in TOOLS if t["name"] == "lesson")
@@ -1932,7 +1934,7 @@ def test_the_records_profile_reaches_the_voice_prompt_and_is_absent_without_one(
     assert session_config(VoiceConfig(), profile="")["instructions"] == plain["instructions"]
     page = "## Life context\n- Their name is Sam."
     with_page = session_config(VoiceConfig(), profile=page)["instructions"]
-    from eve_bridge.voice_agent import profile_block
+    from eve_bridge.voice.voice_agent import profile_block
     assert page in with_page and with_page.replace(profile_block(page), "") == plain["instructions"]
     assert "without reciting it" in with_page
     conn = FakeConnection([_tool_call("end_conversation"), None])
@@ -2333,7 +2335,7 @@ def test_remember_that_never_stars_eves_own_words(tmp_path, caplog) -> None:
 def test_the_live_minutes_and_each_backend_call_are_metered(_spend_ledger_in_tmp) -> None:
     from datetime import date
 
-    from eve_bridge import spend
+    from eve_bridge.core import spend
 
     conn = FakeConnection([
         {"type": "session.usage.updated", "usage": {"seconds": 30.0}},
@@ -2363,7 +2365,7 @@ def test_the_live_minutes_and_each_backend_call_are_metered(_spend_ledger_in_tmp
 def test_a_session_without_usage_events_is_metered_by_its_own_clock(_spend_ledger_in_tmp) -> None:
     from datetime import date
 
-    from eve_bridge import spend
+    from eve_bridge.core import spend
 
     clock = {"now": 0.0}
     conn = FakeConnection()
@@ -2397,7 +2399,7 @@ class _FakeMeeter:
 
 
 def test_the_meeting_tools_are_offered_only_with_a_meeter_and_never_in_a_lesson() -> None:
-    from eve_bridge import voice_agent
+    from eve_bridge.voice import voice_agent
 
     names = lambda cfg: [t.get("name") for t in cfg["delegation"]["responses"]["tools"]]  # noqa: E731
     cfg = VoiceConfig()
@@ -2446,7 +2448,7 @@ class _FakeLights:
         self.calls: list = []
 
     def tools(self) -> list:
-        from eve_bridge import lights
+        from eve_bridge.apps import lights
         return lights.TOOLS
 
     def instructions(self) -> str:
@@ -2458,7 +2460,7 @@ class _FakeLights:
 
 
 def test_the_lights_are_offered_to_the_backend_only_with_lights_and_never_in_a_lesson() -> None:
-    from eve_bridge import voice_agent
+    from eve_bridge.voice import voice_agent
 
     names = lambda cfg: [t.get("name") for t in cfg["delegation"]["responses"]["tools"]]  # noqa: E731
     cfg = VoiceConfig()
@@ -2491,11 +2493,11 @@ class _FakeSpotify:
         self.calls: list = []
 
     def tools(self) -> list:
-        from eve_bridge import spotify
+        from eve_bridge.apps import spotify
         return spotify.TOOLS
 
     def instructions(self) -> str:
-        from eve_bridge import spotify
+        from eve_bridge.apps import spotify
         return spotify.INSTRUCTIONS
 
     async def handle(self, name: str, args: dict) -> dict:
@@ -2504,7 +2506,7 @@ class _FakeSpotify:
 
 
 def test_spotify_is_offered_to_the_backend_only_when_logged_in_and_never_in_a_lesson() -> None:
-    from eve_bridge import voice_agent
+    from eve_bridge.voice import voice_agent
 
     names = lambda cfg: [t.get("name") for t in cfg["delegation"]["responses"]["tools"]]  # noqa: E731
     cfg = VoiceConfig()
@@ -2537,11 +2539,11 @@ class _FakeTV:
         self.calls: list = []
 
     def tools(self) -> list:
-        from eve_bridge import firetv
+        from eve_bridge.apps import firetv
         return firetv.TOOLS
 
     def instructions(self, screenshot: bool = True) -> str:
-        from eve_bridge import firetv
+        from eve_bridge.apps import firetv
         return firetv.INSTRUCTIONS if screenshot else firetv.INSTRUCTIONS_NO_SCREENSHOT
 
     async def handle(self, name: str, args: dict) -> dict:
@@ -2550,7 +2552,7 @@ class _FakeTV:
 
 
 def test_the_tv_is_offered_out_loud_only_when_paired_never_in_a_lesson_and_without_the_screenshot() -> None:
-    from eve_bridge import voice_agent
+    from eve_bridge.voice import voice_agent
 
     names = lambda cfg: [t.get("name") for t in cfg["delegation"]["responses"]["tools"]]  # noqa: E731
     cfg = VoiceConfig()
@@ -2590,11 +2592,11 @@ class _FakeCamera:
         self.calls: list = []
 
     def tools(self) -> list:
-        from eve_bridge import obsbot_panel
+        from eve_bridge.apps import obsbot_panel
         return obsbot_panel.TOOLS
 
     def instructions(self) -> str:
-        from eve_bridge import obsbot_panel
+        from eve_bridge.apps import obsbot_panel
         return obsbot_panel.INSTRUCTIONS
 
     async def handle(self, name: str, args: dict) -> dict:
@@ -2603,7 +2605,7 @@ class _FakeCamera:
 
 
 def test_the_camera_is_offered_out_loud_only_when_there_is_one_and_never_in_a_lesson() -> None:
-    from eve_bridge import voice_agent
+    from eve_bridge.voice import voice_agent
 
     names = lambda cfg: [t.get("name") for t in cfg["delegation"]["responses"]["tools"]]  # noqa: E731
     cfg = VoiceConfig()

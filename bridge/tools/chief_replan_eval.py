@@ -45,8 +45,8 @@ from typing import Any, Mapping, Optional, Sequence
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from eve_bridge import chief, chief_card, chief_replan  # noqa: E402
-from eve_bridge.chief_card import Phase, PhaseResult, Refusal  # noqa: E402
+from eve_bridge.chief import chief, chief_card, chief_replan  # noqa: E402
+from eve_bridge.chief.chief_card import Phase, PhaseResult, Refusal  # noqa: E402
 
 DATA = ROOT / "tests" / "fixtures" / "chief"
 HOLDOUT = "replan_holdout.json"
@@ -166,8 +166,8 @@ async def score(data_dir: Path = DATA) -> dict[str, Any]:
         raise SystemExit("the blind set was already scored; it is scored once")
     if sha256(data_dir / HOLDOUT) != committed_sha(data_dir):
         raise SystemExit("the blind set does not match its committed sha256")
-    from eve_bridge.computer_agent import make_response_creator
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.computer.computer_agent import make_response_creator
+    from eve_bridge.core.envfile import load_env_file
 
     load_env_file()
     model, effort = chief.assess_settings()

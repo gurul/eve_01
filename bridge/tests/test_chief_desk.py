@@ -19,12 +19,12 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import chief, chief_replan
-from eve_bridge import chief_card as cc
-from eve_bridge import chief_desk as cd
-from eve_bridge import chief_ledger as cl
-from eve_bridge.chief_card import Nudges
-from eve_bridge.chief_desk import Choice, Desk, Item, Mandate, Route
+from eve_bridge.chief import chief, chief_replan
+from eve_bridge.chief import chief_card as cc
+from eve_bridge.chief import chief_desk as cd
+from eve_bridge.chief import chief_ledger as cl
+from eve_bridge.chief.chief_card import Nudges
+from eve_bridge.chief.chief_desk import Choice, Desk, Item, Mandate, Route
 
 ROOT = Path(__file__).resolve().parents[2]
 CHIEF_DOC = ROOT / "docs" / "stackchan" / "chief.md"

@@ -259,7 +259,7 @@ Every claim below is backed by code in this repository. Keep the video inside th
 | Claim | Status | Evidence |
 |---|---|---|
 | Wake word "hey eve", captions on its screen | works | `docs/stackchan/voice.md` |
-| Web search, remembers past chats | works | `bridge/src/eve_bridge/voice_agent.py`, `recall.py` |
+| Web search, remembers past chats | works | `bridge/src/eve_bridge/voice/voice_agent.py`, `recall.py` |
 | Does tasks on the Mac, asks before sending, paying or deleting | works | `computer_agent.py`, `README.md` |
 | Follows your face, finds objects, head pat reaction | works | `vision.py`, firmware `main.cpp` |
 | Dances | works, started from the Mac today (not by voice) | `cli.py` (`move dance`) |

@@ -10,9 +10,9 @@ import asyncio
 import json
 from pathlib import Path
 
-from eve_bridge import follow as fo
-from eve_bridge.follow import PresenceMap, SpeakerFollower
-from eve_bridge.vision import FaceResult
+from eve_bridge.robot import follow as fo
+from eve_bridge.robot.follow import PresenceMap, SpeakerFollower
+from eve_bridge.robot.vision import FaceResult
 
 
 def face_at(true_yaw: float, true_pitch: float, pose_yaw: float, pose_pitch: float, size: int = 22, conf: int = 90) -> FaceResult:
@@ -420,7 +420,7 @@ def test_it_never_looks_behind_itself_and_survives_a_dead_link_the_switch_and_th
 def test_the_tracker_hands_the_follower_every_face_with_the_frames_pose_and_never_dies_of_it() -> None:
     import base64
 
-    from eve_bridge.vision import FaceTracker, Rect
+    from eve_bridge.robot.vision import FaceTracker, Rect
 
     got: list = []
     sent: list[dict] = []
@@ -449,8 +449,8 @@ def test_the_tracker_hands_the_follower_every_face_with_the_frames_pose_and_neve
 
 
 def test_an_asked_for_pose_reaches_the_follower_through_the_head_and_presence_is_a_bus_topic() -> None:
-    from eve_bridge.head import Head
-    from eve_bridge.memory_bus import TOPICS
+    from eve_bridge.memory.memory_bus import TOPICS
+    from eve_bridge.robot.head import Head
 
     sent: list[dict] = []
     holds: list[float] = []

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from watchfiles import Change
 
-from eve_bridge.jsonl_tailer import JSONLTailer, _record_is_today, _today_key
+from eve_bridge.coding.jsonl_tailer import JSONLTailer, _record_is_today, _today_key
 
 
 def test_record_is_today_matches_local_day():
@@ -136,7 +136,7 @@ def test_run_reads_history_once_and_does_not_replay_it(tmp_path: Path, monkeypat
         emitted.append(args)
 
     monkeypatch.setattr(builtins, "open", track_open)
-    monkeypatch.setattr("eve_bridge.jsonl_tailer.awatch", no_watch)
+    monkeypatch.setattr("eve_bridge.coding.jsonl_tailer.awatch", no_watch)
     tailer = JSONLTailer(on_update, roots=[tmp_path], on_assistant_text=on_text)
     asyncio.run(tailer.run())
     assert reads == [str(path)]
@@ -167,7 +167,7 @@ def test_record_appended_after_history_sweep_is_emitted(tmp_path: Path, monkeypa
         yield {(Change.modified, str(path))}
 
     monkeypatch.setattr(tailer, "_initial_sweep", append_after_sweep)
-    monkeypatch.setattr("eve_bridge.jsonl_tailer.awatch", one_change)
+    monkeypatch.setattr("eve_bridge.coding.jsonl_tailer.awatch", one_change)
     asyncio.run(tailer.run())
     assert emitted == [(str(path), "new answer", "new")]
     assert tailer._tokens_per_file[str(path)] == 2
@@ -231,7 +231,7 @@ def test_process_file_stops_at_its_size_snapshot(tmp_path: Path, monkeypatch):
     snapshot_size = path.stat().st_size
     with path.open("a") as file:
         file.write(json.dumps(_assistant("later")) + "\n")
-    monkeypatch.setattr("eve_bridge.jsonl_tailer.os.path.getsize", lambda p: snapshot_size)
+    monkeypatch.setattr("eve_bridge.coding.jsonl_tailer.os.path.getsize", lambda p: snapshot_size)
     tailer = _sync_sweep(tmp_path)
     assert tailer._tokens_per_file[str(path)] == 1
     assert tailer._offsets[str(path)] == snapshot_size

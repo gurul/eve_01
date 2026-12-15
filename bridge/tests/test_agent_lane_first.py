@@ -12,8 +12,8 @@ from pathlib import Path
 
 from test_computer_agent import FakeClient, FakeWorker, _agent, _call, _message, _response
 
-from eve_bridge.computer_agent import LANE_FIRST_TIMEOUT_SECS, AgentConfig, WorkerClient, configured
-from eve_bridge.fast_lane import LANE_FIRST_DEFAULT
+from eve_bridge.computer.computer_agent import LANE_FIRST_TIMEOUT_SECS, AgentConfig, WorkerClient, configured
+from eve_bridge.computer.fast_lane import LANE_FIRST_DEFAULT
 
 
 class LaneWorker(FakeWorker):

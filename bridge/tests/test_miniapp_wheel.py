@@ -15,7 +15,7 @@ import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "eve_bridge"
+SRC = Path(__file__).resolve().parents[1] / "src" / "eve_bridge" / "link"
 PAGE = (SRC / "miniapp_page.html").read_text()
 IRO = (SRC / "miniapp_iro.min.js").read_text()
 TG = """window.Telegram={WebApp:new Proxy({initData:'x',initDataUnsafe:{},themeParams:{},version:'8.0',

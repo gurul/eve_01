@@ -17,7 +17,7 @@ eve talks to the TV with **network ADB**, the Android debugging bridge that
 Amazon documents for Fire TV. It needs no cloud, no hub and no app on the TV.
 eve runs Google's `adb` command on the Mac. No Python ADB library is added.
 
-The code is `bridge/src/eve_bridge/firetv.py`.
+The code is `bridge/src/eve_bridge/apps/firetv.py`.
 
 ## Setup on the TV
 

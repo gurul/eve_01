@@ -10,7 +10,7 @@ import pytest
 from test_phone_call import Brain, LiveVoice, is_, press, serve, signed, until
 from websockets.asyncio.client import connect
 
-from eve_bridge import phone_call
+from eve_bridge.voice import phone_call
 
 
 class RealtimeServer:

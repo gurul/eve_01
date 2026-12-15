@@ -19,65 +19,40 @@ from unittest import mock
 
 import pytest
 
-from eve_bridge import (
-    agentcard,
-    america,
+from eve_bridge.apps import (
     app_registry,
-    app_router,
-    apps_mcp,
-    browser_lane,
     canvas,
-    chat_log,
-    chief,
-    codex_warm,
-    composio_tools,
-    computer_agent,
-    desk_lane,
-    ears,
-    explore,
     firetv,
-    grade_router,
-    jev,
     lights,
-    listen_key,
-    live_expressions,
-    mac_camera,
-    meet,
-    mem0_memory,
-    memory,
-    memory_bus,
-    menu_tools,
-    miniapp,
-    monid,
-    notify,
     nyt,
     obsbot_panel,
     obsbot_usb,
-    opentable,
-    phone_call,
     phone_location,
     pika,
-    polar_lane,
-    profile,
-    scene,
-    science_search,
-    search_router,
-    second_brain,
-    share,
-    small_talk,
     spotify,
-    stick_link,
-    telegram,
-    think,
-    toolset_router,
-    transcripts,
-    updates,
-    version_check,
-    watch,
-    web_reader,
-    websearch,
-    work_sessions,
 )
+from eve_bridge.chat import chat_log, share, telegram
+from eve_bridge.chief import chief
+from eve_bridge.coding import work_sessions
+from eve_bridge.computer import browser_lane, codex_warm, computer_agent, desk_lane, polar_lane, web_reader
+from eve_bridge.core import notify, profile, version_check
+from eve_bridge.link import miniapp, stick_link, updates
+from eve_bridge.memory import mem0_memory, memory, memory_bus, second_brain, transcripts
+from eve_bridge.models import jev, think
+from eve_bridge.robot import explore, live_expressions, mac_camera, scene
+from eve_bridge.routing import app_router, grade_router, menu_tools, search_router, small_talk, toolset_router
+from eve_bridge.services import (
+    agentcard,
+    america,
+    apps_mcp,
+    composio_tools,
+    monid,
+    opentable,
+    science_search,
+    watch,
+    websearch,
+)
+from eve_bridge.voice import ears, listen_key, meet, phone_call
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "eve_bridge"
 CANARY = "CANARY-NOT-A-KEY-7f3c"
@@ -304,10 +279,10 @@ def test_the_ipc_socket_default_fills_only_what_is_unset() -> None:
 
 
 def test_the_log_line_carries_names_only(caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.INFO, logger="eve_bridge.profile")
+    caplog.set_level(logging.INFO, logger="eve_bridge.core.profile")
     env = {"EVE_PROFILE": "lite", "HOME": "/Users/someone", "TINYFISH_API_KEY": CANARY, "EVE_MINIAPP": "1", **KEY}
     profile.apply(env)
-    lines = [r.getMessage() for r in caplog.records if r.name == "eve_bridge.profile"]
+    lines = [r.getMessage() for r in caplog.records if r.name == "eve_bridge.core.profile"]
     assert len(lines) == 1
     assert "TINYFISH_API_KEY" in lines[0] and "EVE_BRIDGE_SOCK" in lines[0]
     assert CANARY not in lines[0] and "/Users/someone" not in lines[0]

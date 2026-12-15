@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from eve_bridge import typed_ask as ta
+from eve_bridge.models import typed_ask as ta
 
 APPS = ["Safari", "Google Chrome", "Preview", "System Settings", "Notes", "Warp"]
 

@@ -13,14 +13,14 @@ from __future__ import annotations
 
 import pytest
 
-from eve_bridge.ax_candidates import (
+from eve_bridge.computer.ax_candidates import (
     Candidate,
     Snapshot,
     is_account_change,
     needs_confirmation,
     rank_candidates,
 )
-from eve_bridge.fast_lane import Choice, MenuItem, Thresholds, gate, run_delegate
+from eve_bridge.computer.fast_lane import Choice, MenuItem, Thresholds, gate, run_delegate
 
 
 def cand(label: str, *, role: str = "link", app: str = "browser", in_content: bool = False,
@@ -197,8 +197,8 @@ def test_the_lane_confirms_an_href_only_vote_link_instead_of_clicking_it() -> No
 def test_the_outline_hint_uses_the_lanes_own_confirmation_rule(monkeypatch: pytest.MonkeyPatch) -> None:
     from types import SimpleNamespace
 
-    from eve_bridge import ax_candidates
-    from eve_bridge.desktop_helpers import Helpers
+    from eve_bridge.computer import ax_candidates
+    from eve_bridge.computer.desktop_helpers import Helpers
 
     rows = (cand("Follow", role="button", app="Safari", in_content=True, cid="0"),
             cand("Star Wars", role="link", app="Safari", in_content=True, cid="1"),
@@ -214,7 +214,7 @@ def test_the_outline_hint_uses_the_lanes_own_confirmation_rule(monkeypatch: pyte
 # ---- F4 integration: eve's own browser snapshot carries the raw href ---------------------------------------------
 
 def test_the_browser_lanes_snapshot_carries_query_bearing_hrefs_to_the_gate() -> None:
-    from eve_bridge.browser_lane import snapshot_from_page
+    from eve_bridge.computer.browser_lane import snapshot_from_page
 
     raw = {"url": "https://news.ycombinator.com/", "title": "Hacker News", "elements": [
         {"id": 1, "role": "link", "name": "", "href": "https://news.ycombinator.com/vote?id=1&how=up&goto=news",

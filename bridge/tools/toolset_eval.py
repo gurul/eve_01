@@ -35,7 +35,7 @@ from typing import Any, Callable, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge import toolset_router as tr  # noqa: E402
+from eve_bridge.routing import toolset_router as tr  # noqa: E402
 
 ROUTES = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "routes"
 TUNING, HOLDOUT = ROUTES / "toolset_tuning.json", ROUTES / "toolset_holdout.json"
@@ -65,8 +65,8 @@ def known(a: tr.ToolsetAnswer) -> tr.ToolsetAnswer:
 def live_predict() -> Callable[[Any, dict[str, Any]], dict[str, Any]]:
     import os
 
-    from eve_bridge import jev
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
+    from eve_bridge.models import jev
 
     load_env_file()
     url, key, model = jev.route_config(os.environ)

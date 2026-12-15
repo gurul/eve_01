@@ -222,7 +222,7 @@ def _build_with_snapshots(fake: Path, built: Path) -> Path:
     """A stand-in for a cached build: the transcripts, and per-night snapshots whose records name their night."""
     import shutil
 
-    from eve_bridge import records
+    from eve_bridge.memory import records
 
     shutil.copytree(fake / "transcripts", built / "transcripts")
     for day in ("2026-08-01", "2026-08-02", "2026-08-03"):
@@ -257,7 +257,8 @@ def test_build_keeps_a_snapshot_per_night_and_questions_see_only_the_past(ev: An
     """The real build loop (Dreamer, offline: reconcile and consolidate stubbed), then memory as of a question."""
     from dataclasses import dataclass
 
-    from eve_bridge import records, spend
+    from eve_bridge.core import spend
+    from eve_bridge.memory import records
 
     @dataclass
     class Change:
@@ -364,7 +365,7 @@ def test_rows_carry_no_words_and_the_summary_counts(ev: Any, fake: Path) -> None
 
 
 def test_estimate_makes_no_call_and_counts_the_data(ev: Any, fake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import records
+    from eve_bridge.memory import records
 
     monkeypatch.setattr(records, "OpenAIReconcileClient", lambda *a, **k: pytest.fail("no client in estimate"))
     ds = ev.load_dataset(fake)
@@ -390,8 +391,8 @@ def _text(text: str) -> dict[str, Any]:
 def _brain(ev: Any, fake: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replies: list[Any]) -> Any:
     import shutil
 
-    from eve_bridge import spend, system_context
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.core import spend, system_context
 
     spend.set_dir(tmp_path / "spend")
     monkeypatch.setattr(system_context, "context", system_context.context)     # pin_clock's patch is undone after
@@ -415,7 +416,7 @@ def test_ask_runs_the_real_loop_records_calls_and_refuses_other_tools(ev: Any, f
                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
     import asyncio
 
-    from eve_bridge import spend
+    from eve_bridge.core import spend
 
     replies = [_call("memory_search", {"query": "plum tart", "days_back": None}, "c1"),
                _call("remember", {"text": "x"}, "c2"),
@@ -445,7 +446,7 @@ def test_ask_stops_after_max_rounds_with_the_brains_own_summary(ev: Any, fake: P
                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
     import asyncio
 
-    from eve_bridge import spend
+    from eve_bridge.core import spend
 
     inlet, create, sent = _brain(ev, fake, tmp_path, monkeypatch, [])
     try:

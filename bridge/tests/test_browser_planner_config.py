@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from eve_bridge import computer_agent as ca
+from eve_bridge.computer import computer_agent as ca
 from eve_bridge.daemon import Daemon
 
 

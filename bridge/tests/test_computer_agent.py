@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import computer_agent as ca
-from eve_bridge.computer_agent import (
+from eve_bridge.computer import computer_agent as ca
+from eve_bridge.computer.computer_agent import (
     INSTRUCTIONS,
     TOOLS,
     AgentConfig,
@@ -25,7 +25,7 @@ from eve_bridge.computer_agent import (
     configured,
     describe_failure,
 )
-from eve_bridge.desktop_helpers import HELPER_NAMES
+from eve_bridge.computer.desktop_helpers import HELPER_NAMES
 
 # ---- fakes -------------------------------------------------------------------------
 
@@ -690,7 +690,7 @@ def test_worker_ready_line_is_logged(tmp_path: Path, caplog) -> None:
 def test_instructions_variants_track_fast_lane_default() -> None:
     """instructions(False) never names the helper; instructions(True) documents it; the shipped
     default variant is the one the eval decided (fast_lane.FAST_LANE_DEFAULT)."""
-    from eve_bridge.fast_lane import FAST_LANE_DEFAULT
+    from eve_bridge.computer.fast_lane import FAST_LANE_DEFAULT
 
     off, on = ca.instructions(False), ca.instructions(True, "model")
     assert "delegate" not in off and "delegate" not in json.dumps(ca.tools(False))
@@ -707,7 +707,7 @@ def test_instructions_variants_track_fast_lane_default() -> None:
 
 
 def test_instructions_tool_text_and_helper_names_agree_in_both_variants() -> None:
-    from eve_bridge.desktop_helpers import FAST_LANE_HELPERS
+    from eve_bridge.computer.desktop_helpers import FAST_LANE_HELPERS
 
     for fast_lane in (False, True):
         text, code_desc = ca.instructions(fast_lane), ca.tools(fast_lane)[0]["parameters"]["properties"]["code"]["description"]
@@ -733,7 +733,7 @@ def test_loop_sends_the_variant_the_config_selects_and_escalates_on_delegate_lin
 # ---- the bill per task (the Jev Engineering article: "track the bill per completed task") ----
 
 def test_the_run_log_ends_with_the_bill(tmp_path: Path) -> None:
-    from eve_bridge import jev
+    from eve_bridge.models import jev
 
     usage = {"input_tokens": 1_000_000, "input_tokens_details": {"cached_tokens": 200_000}, "output_tokens": 100_000}
     client = FakeClient([_response("r1", _message("ok"), usage=usage)])
@@ -757,7 +757,7 @@ def test_the_run_log_ends_with_the_bill(tmp_path: Path) -> None:
 
 
 def test_jev_calls_during_a_run_are_billed(tmp_path: Path) -> None:
-    from eve_bridge import jev
+    from eve_bridge.models import jev
 
     client = FakeClient([_response("r1", _message("ok"), usage={"input_tokens": 10, "output_tokens": 1})])
     a, _ = _agent(client, FakeWorker(), tmp_path)

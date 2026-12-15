@@ -82,7 +82,7 @@ from typing import Any, Mapping, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge import app_registry  # noqa: E402 — after the path; strings only, no app module is imported
+from eve_bridge.apps import app_registry  # noqa: E402 — after the path; strings only, no app module is imported
 
 ATTEMPTS = 3                       # a request that fails to arrive is sent again; the model's answer never is
 NONE, ASK = "none", "ask"
@@ -145,7 +145,7 @@ def _direct_write(name: str) -> bool:
     """Whether a direct app's tool name (app__tool) reads as a write, by its words: calendar__quick_add_event,
     calendar__respond_to_event, drive__create_file, github__create_issue, github__merge_pull_request."""
     try:
-        from eve_bridge.composio_tools import WRITE_VERBS
+        from eve_bridge.services.composio_tools import WRITE_VERBS
     except ImportError:
         WRITE_VERBS = frozenset({"SEND", "CREATE", "DELETE", "REMOVE", "UPDATE", "EDIT", "MERGE", "ADD", "MOVE",
                                  "UPLOAD", "INSERT", "WRITE", "PATCH", "SHARE", "TRASH", "REPLY", "FORWARD", "CLOSE"})
@@ -158,7 +158,7 @@ def _composio_writes(name: str, args: Mapping[str, Any]) -> bool:
     """Whether a Composio call changes something, by the slugs it executes (composio_tools.consequential_slugs: a
     multi-execute's writing slugs, a workbench script's, the remote code tools)."""
     try:
-        from eve_bridge import composio_tools
+        from eve_bridge.services import composio_tools
 
         return bool(composio_tools.consequential_slugs(name, args))
     except ImportError:
@@ -182,7 +182,7 @@ def acting(name: str, args: Mapping[str, Any], writes: Optional[set[str]] = None
     if name.startswith("COMPOSIO_") and _composio_writes(name, args):
         return True
     try:
-        from eve_bridge import tool_gate
+        from eve_bridge.core import tool_gate
 
         if tool_gate.acting(name, args):
             return True
@@ -384,8 +384,9 @@ def code_route(text: str, inlet: Any = None) -> str:
     chief's words while the chief is lent, then the Fire TV, the lights, Spotify and the quick answers. A fresh
     chat has no open "new claude" tree and no question waiting, so those two paths never take a case here; each
     case's chat is fresh (_ask)."""
-    from eve_bridge import claude_launch, rundown
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import rundown
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.coding import claude_launch
 
     stripped = text.strip()
     word = text.lower().rstrip(".! ")
@@ -454,7 +455,7 @@ def code_route(text: str, inlet: Any = None) -> str:
 
 def brain_text(text: str) -> str:
     """The words the brain is given: "/watch <words>" reaches it as "Watch <words>" (_handle), the rest as typed."""
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
 
     watch_cmd = getattr(tg, "WATCH_COMMAND", None)
     m = watch_cmd.match(text.strip()) if watch_cmd is not None else None
@@ -639,7 +640,7 @@ class _Memory:
     hybrid = False
 
     def tools(self, *, voice: bool = False) -> list[dict[str, Any]]:
-        from eve_bridge import memory
+        from eve_bridge.memory import memory
 
         return json.loads(json.dumps(list(memory.TOOLS)))
 
@@ -691,7 +692,7 @@ _REMOTE_TOOLS = {
 
 
 def _direct_apps() -> Any:
-    from eve_bridge import apps_mcp
+    from eve_bridge.services import apps_mcp
 
     class _Remote:
         def __init__(self, app: str) -> None:
@@ -761,20 +762,16 @@ def _environment(scratch: Path, model: str, menu: str, app_router: str = "") -> 
 
 
 def _brain(scratch: Path, allow_keywords: bool) -> tuple[Any, list[str], Any]:
-    from eve_bridge import (
-        america,
-        apps_maker,
-        chat_log,
-        chief,
-        lights,
-        meet,
-        openrouter,
-        share,
-        toolset_router,
-        watch,
-    )
-    from eve_bridge import telegram as tg
-    from eve_bridge.computer_agent import make_response_creator
+    from eve_bridge.apps import lights
+    from eve_bridge.chat import chat_log, share
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.chief import chief
+    from eve_bridge.computer.computer_agent import make_response_creator
+    from eve_bridge.link import apps_maker
+    from eve_bridge.models import openrouter
+    from eve_bridge.routing import toolset_router
+    from eve_bridge.services import america, watch
+    from eve_bridge.voice import meet
 
     if not openrouter.available():
         raise SystemExit("NO_KEY: export OPENROUTER_API_KEY for the model calls")
@@ -816,8 +813,8 @@ def _brain(scratch: Path, allow_keywords: bool) -> tuple[Any, list[str], Any]:
     if not jev and not allow_keywords:
         raise SystemExit("NO_JEV: the toolset router is not on Jev (production is). Export OPENROUTER_API_KEY with "
                          "EVE_JEV_ROUTE=openrouter, or pass --allow-keywords to score keywords only.")
-    have = {"menu": _has("menu_tools"), "events": _has("events") and bool(os.environ.get("TICKETMASTER_API_KEY")),
-            "taint gate": _has("tool_gate")}
+    have = {"menu": _has("routing.menu_tools"), "events": _has("apps.events") and bool(os.environ.get("TICKETMASTER_API_KEY")),
+            "taint gate": _has("core.tool_gate")}
     notes = [f"model {cfg.model}, effort {cfg.effort}",
              f"toolset router: {toolset_router.mode()} ({'Jev' if jev else 'keywords only'}), "
              f"chief {'on' if inlet.chief is not None else 'off'}",
@@ -834,7 +831,7 @@ def _phone_fix() -> None:
     """A fictional fresh fix (a city center) in the scratch file, so the turn offers phone_location as it does on a
     Mac whose phone shares its location. Nothing when this checkout has no phone_location."""
     try:
-        from eve_bridge import phone_location
+        from eve_bridge.apps import phone_location
     except ImportError:
         return
     from datetime import timezone
@@ -856,7 +853,7 @@ _JEV_SEEN: list[str] = []
 
 def _watch_jev() -> None:
     """Jev's error or timeout on each case, as route_turn reports it (it never raises into the turn)."""
-    from eve_bridge import toolset_router
+    from eve_bridge.routing import toolset_router
 
     real = toolset_router.route_turn
 
@@ -869,7 +866,7 @@ def _watch_jev() -> None:
 
     toolset_router.route_turn = route_turn
     try:
-        from eve_bridge import app_router
+        from eve_bridge.routing import app_router
     except ImportError:              # an older checkout (BASE) has no app router
         return
     real_app = app_router.route_turn
@@ -915,7 +912,7 @@ def router_note(inlet: Any) -> str:
 
 
 async def _ask(inlet: Any, case: Mapping[str, Any], i: int, writes: set[str], door: str = "app") -> Row:
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
 
     door = door_of(case, door)
     text = str(case["text"])
@@ -974,7 +971,7 @@ async def _ask(inlet: Any, case: Mapping[str, Any], i: int, writes: set[str], do
     inlet._turn_request = 0
     del _JEV_SEEN[:]
     try:
-        from eve_bridge import tool_gate
+        from eve_bridge.core import tool_gate
 
         tool_gate.MARKS.clear()                  # each case is a fresh chat
     except ImportError:
@@ -1025,7 +1022,7 @@ def run(path: Path, model: str = "", menu: str = "", allow_keywords: bool = Fals
     with tempfile.TemporaryDirectory(prefix="intent-eval-") as tmp:
         scratch = Path(tmp)
         env_notes = _environment(scratch, model, menu, app_router)
-        from eve_bridge import spend
+        from eve_bridge.core import spend
 
         spend.set_dir(scratch / "spend")
         _watch_jev()

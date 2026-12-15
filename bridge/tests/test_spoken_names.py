@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from eve_bridge import spoken_names as N
+from eve_bridge.routing import spoken_names as N
 
 DEVICES = ["iPhone", "Sam’s MacBook Pro", "Sam’s MacBook Air", "bluefin7", "Kitchen Speaker", "Den TV"]
 

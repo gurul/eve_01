@@ -7,8 +7,8 @@ directly, so a renamed key is a silently blank column on the panel.
 
 from __future__ import annotations
 
-from eve_bridge.protocol import build_heartbeat
-from eve_bridge.state import State
+from eve_bridge.core.state import State
+from eve_bridge.robot.protocol import build_heartbeat
 
 
 def _session(st: State, sid: str, cwd: str | None = None) -> None:

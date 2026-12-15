@@ -1,4 +1,4 @@
-// Writes bridge/src/eve_bridge/openui_prompt.txt: the OpenUI Lang
+// Writes bridge/src/eve_bridge/link/openui_prompt.txt: the OpenUI Lang
 // reference the brain gets for a turn that came from the Eve Link app.
 //
 // When to use OpenUI at all is not decided here: the bridge puts that rule,
@@ -38,7 +38,7 @@ const { openuiChatPromptOptions } = await import("@openuidev/react-ui/genui-lib"
 const { createParser, generateSystemPrompt } = await import("@openuidev/react-lang");
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = resolve(here, "../../../../bridge/src/eve_bridge/openui_prompt.txt");
+const out = resolve(here, "../../../../bridge/src/eve_bridge/link/openui_prompt.txt");
 
 /** The components the brain is told about: what a reply in a phone chat uses. */
 export const CHAT_COMPONENTS = [

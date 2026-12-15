@@ -13,12 +13,12 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import jev_verify as jv
-from eve_bridge.typed_ask import StepAnswer
+from eve_bridge.link import jev_verify as jv
+from eve_bridge.models.typed_ask import StepAnswer
 
 pytest.importorskip("playwright.async_api")
 
-from eve_bridge.app_check import check_app  # noqa: E402
+from eve_bridge.link.app_check import check_app  # noqa: E402
 
 # A small expense splitter: add a person, add an expense, see who owes whom.
 SPLITTER = """<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -234,7 +234,7 @@ def test_when_jev_goes_down_in_one_journey_the_others_stop_with_the_check() -> N
 
     from playwright.async_api import async_playwright
 
-    from eve_bridge import app_check
+    from eve_bridge.link import app_check
 
     asked: list[str] = []
     literal = LiteralJev()
@@ -408,7 +408,7 @@ def test_journeys_are_skipped_when_the_scripted_pass_already_found_the_app_hung(
         monkeypatch: pytest.MonkeyPatch) -> None:
     import time
 
-    from eve_bridge import app_check
+    from eve_bridge.link import app_check
 
     monkeypatch.setattr(app_check, "CHECK_TIMEOUT_S", 6.0)
     page = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">

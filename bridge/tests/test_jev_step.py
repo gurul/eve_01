@@ -10,8 +10,8 @@ from typing import Any
 
 from test_fast_lane import Clock, Effectors, Senses, calendar, cand, snap
 
-from eve_bridge import typed_ask as ta
-from eve_bridge.fast_lane import JEV_MAX_OPTIONS, run_delegate
+from eve_bridge.computer.fast_lane import JEV_MAX_OPTIONS, run_delegate
+from eve_bridge.models import typed_ask as ta
 
 
 def envelope(target: str, options: dict[str, str], *, p: float = 0.95, present: float = 0.95,

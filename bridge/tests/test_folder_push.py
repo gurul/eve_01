@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge.folder_push import (
+from eve_bridge.robot.folder_push import (
     CHUNK_SIZE,
     MAX_TOTAL_BYTES,
     _enumerate_files,

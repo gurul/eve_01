@@ -9,8 +9,8 @@ import json
 
 import pytest
 
-from eve_bridge import ax_candidates as ax
-from eve_bridge.ax_candidates import (
+from eve_bridge.computer import ax_candidates as ax
+from eve_bridge.computer.ax_candidates import (
     SENSITIVE_LABEL,
     Candidate,
     Snapshot,

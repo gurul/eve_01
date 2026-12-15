@@ -18,8 +18,8 @@ from typing import Any, Awaitable, Callable, Optional
 
 import pytest
 
-from eve_bridge import claude_peer
-from eve_bridge.claude_peer import Delivery, Inbox, Peer
+from eve_bridge.coding import claude_peer
+from eve_bridge.coding.claude_peer import Delivery, Inbox, Peer
 
 
 @pytest.fixture(autouse=True)

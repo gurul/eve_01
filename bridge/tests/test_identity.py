@@ -18,8 +18,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from eve_bridge import identity
-from eve_bridge.identity import (
+from eve_bridge.robot import identity
+from eve_bridge.robot.identity import (
     CAPACITY,
     EnrolmentGate,
     FaceIdentity,
@@ -28,8 +28,8 @@ from eve_bridge.identity import (
     crop_rect,
     euclidean,
 )
-from eve_bridge.scene import SceneWatcher
-from eve_bridge.vision import FaceTracker, Frame, Rect
+from eve_bridge.robot.scene import SceneWatcher
+from eve_bridge.robot.vision import FaceTracker, Frame, Rect
 
 W, H = 160, 120
 OWNER = [1.0, 0.0, 0.0]
@@ -162,7 +162,7 @@ def test_load_rejects_malformed_and_keeps_going(tmp_path: Path, raw: str, caplog
     path.write_text(raw)
     c = _core(path=path)
     c.enrol(OWNER)
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.identity"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.robot.identity"):
         assert c.load() == 0
     assert "identity: ignoring" in caplog.text
     assert c.prints == [OWNER]           # a bad file does not wipe memory
@@ -220,7 +220,7 @@ def _driver(core: OwnerIdentity, vec, listen_down: bool = False, now: list[float
 def test_process_enrols_only_while_key_down_with_one_big_face(tmp_path: Path, caplog) -> None:
     core = _core(path=tmp_path / "owner.json")
     fi, state, now = _driver(core, OWNER)
-    with caplog.at_level(logging.INFO, logger="eve_bridge.identity"):
+    with caplog.at_level(logging.INFO, logger="eve_bridge.robot.identity"):
         assert fi.process(_frame(), [BIG]) == "unknown"          # key up: no enrol
         assert len(core) == 0
         state["down"] = True
@@ -259,7 +259,7 @@ def test_process_describer_failure_is_logged_not_raised(caplog) -> None:
         raise RuntimeError("vision down")
 
     fi = FaceIdentity(_core(), describe=boom)
-    with caplog.at_level(logging.ERROR, logger="eve_bridge.identity"):
+    with caplog.at_level(logging.ERROR, logger="eve_bridge.robot.identity"):
         assert fi.process(_frame(), [BIG]) == "unknown"
     assert "feature print failed" in caplog.text
 
@@ -270,7 +270,7 @@ def test_transition_logs_are_rate_limited(caplog) -> None:
     seen = {"vec": STRANGER}
     now = [0.0]
     fi = FaceIdentity(core, describe=lambda f, r: seen["vec"], clock=lambda: now[0])
-    with caplog.at_level(logging.INFO, logger="eve_bridge.identity"):
+    with caplog.at_level(logging.INFO, logger="eve_bridge.robot.identity"):
         fi.process(_frame(), [BIG])                 # unknown: first classification logs
         fi.process(_frame(), [BIG])                 # same: silent
         seen["vec"] = OWNER_NEAR
@@ -282,7 +282,7 @@ def test_transition_logs_are_rate_limited(caplog) -> None:
         now[0] = 62.0
         seen["vec"] = OWNER_NEAR
         fi.process(_frame(), [BIG])                 # owner: logs
-    lines = [r.getMessage() for r in caplog.records if r.name == "eve_bridge.identity"]
+    lines = [r.getMessage() for r in caplog.records if r.name == "eve_bridge.robot.identity"]
     assert lines == [
         "identity: unknown face (d=1.41)",
         "identity: unknown face (d=1.41)",
@@ -436,6 +436,6 @@ def test_daemon_identity_ipc_without_identity_reads_file(tmp_path: Path, monkeyp
 
 def test_make_describer_none_off_darwin(monkeypatch: pytest.MonkeyPatch, caplog) -> None:
     monkeypatch.setattr(identity.sys, "platform", "linux")
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.identity"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.robot.identity"):
         assert identity.make_describer() is None
     assert "needs macOS Vision" in caplog.text

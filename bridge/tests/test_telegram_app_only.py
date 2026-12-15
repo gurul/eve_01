@@ -8,9 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from eve_bridge import telegram
-from eve_bridge.phone_call import foreign
-from eve_bridge.telegram import BotApi, MutedBotApi, TelegramInlet, configured
+from eve_bridge.chat import telegram
+from eve_bridge.chat.telegram import BotApi, MutedBotApi, TelegramInlet, configured
+from eve_bridge.voice.phone_call import foreign
 
 TOKEN = "123456:test-token-not-real"
 OWNER = 42
@@ -113,7 +113,7 @@ def test_app_only_still_keeps_the_token_out_of_logs():
 
 
 def test_the_mini_apps_pin_never_reaches_telegram_in_app_mode():
-    from eve_bridge.miniapp import bot_caller
+    from eve_bridge.link.miniapp import bot_caller
 
     bot = bot_caller(TOKEN, environ={"EVE_TELEGRAM": "app"})
     try:

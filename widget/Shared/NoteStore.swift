@@ -3,12 +3,12 @@
 // Data flow: eve-bridge writes, under `~/.config/eve-bridge/notes/`:
 //   YYYY-MM-DD.md   diary lines `- HH:MM yaw=+20 pitch=40 — <thought>` and, at
 //                   night, a `## Evening reflection` section of `- insight` lines
-//   memory.jsonl    one record per frame (bridge/src/eve_bridge/diary.py):
+//   memory.jsonl    one record per frame (bridge/src/eve_bridge/memory/diary.py):
 //                   thought, observations, what changed, tags, novelty,
 //                   importance, whether it was written, valence/arousal/label
 //   profile.md      ROOM / HUMAN / SELF / RULES blocks eve rewrites nightly
 //   photos/YYYY-MM-DD/HHMMSS-<id>.jpg  the pictures eve kept of views it
-//                   found cool (bridge/src/eve_bridge/photos.py); a record
+//                   found cool (bridge/src/eve_bridge/robot/photos.py); a record
 //                   references one by a path relative to the notes directory
 // and, under its memory folder `~/.config/eve-bridge/memory/` (records.py):
 //   records/starred.md       `- claim (YYYY-MM-DD)`: what the owner said to remember

@@ -40,9 +40,9 @@ async def _no(question: str) -> str:
 
 
 async def run_lane(goals: list[str]) -> list[dict]:
-    from eve_bridge import computer_agent as ca
-    from eve_bridge.browser_lane import BrowserLane, BrowserLaneConfig, make_step_asker
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.computer import computer_agent as ca
+    from eve_bridge.computer.browser_lane import BrowserLane, BrowserLaneConfig, make_step_asker
+    from eve_bridge.core.envfile import load_env_file
 
     load_env_file()
     env = {**os.environ, "EVE_JEV_STEP": "1"}
@@ -68,8 +68,8 @@ async def run_lane(goals: list[str]) -> list[dict]:
 
 
 async def run_codex(goals: list[str]) -> list[dict]:
-    from eve_bridge.codex_computer import CodexComputerAgent
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.computer.codex_computer import CodexComputerAgent
+    from eve_bridge.core.envfile import load_env_file
 
     load_env_file()
     out = []

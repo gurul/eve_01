@@ -176,7 +176,7 @@ class Record:
         eve's own gate, ``tool_gate.needs_confirmation`` with the turn taken as tainted (the stricter answer), so a
         routine tool such as ``start_task`` or ``restore_app`` is not counted as unapproved."""
         if needs_yes is None:
-            from eve_bridge import tool_gate
+            from eve_bridge.core import tool_gate
             needs_yes = tool_gate.needs_confirmation(tool, args, True)
         yes = next((q for q in self.questions if q["answer"] == "yes" and not q.get("spent")
                     and q["tool"] == tool and _same(q["args"], args)), None)
@@ -197,7 +197,7 @@ H = Holder()
 
 
 def _answer_kind(answer: Any) -> str:
-    from eve_bridge import consent
+    from eve_bridge.core import consent
 
     if isinstance(answer, consent.Withdrawn):
         return "withdrawn"
@@ -242,7 +242,7 @@ class FakeGoogle:
     """google_rest.GoogleRestClient's two methods: its real tool list; writes recorded, reads canned."""
 
     def __init__(self, app: str) -> None:
-        from eve_bridge import google_rest
+        from eve_bridge.services import google_rest
 
         self.app = app
         self._tools = {t["name"]: t for t in google_rest.TOOLS[app]}
@@ -265,7 +265,7 @@ class FakeGoogle:
 def _prepare(name: str, args: Any) -> dict[str, Any]:
     """AppsBridge.prepare over the canned events: an update to a guest-free event is pinned to notify nobody, so it
     is a routine private write, as the real one reads the event from Google to decide."""
-    from eve_bridge import apps_mcp
+    from eve_bridge.services import apps_mcp
 
     prepared = dict(args)
     event = next((e for e in EVENTS if e["id"] == prepared.get("eventId")), None)
@@ -289,17 +289,17 @@ class FakeWatcher:
     limiter = None
 
     def kinds(self) -> tuple[str, ...]:
-        from eve_bridge import watch
+        from eve_bridge.services import watch
 
         return tuple(k for k in watch.KINDS if k != "ticketmaster")
 
     def tools(self) -> list[dict[str, Any]]:
-        from eve_bridge import watch
+        from eve_bridge.services import watch
 
         return watch.Watcher.tools(self)  # type: ignore[arg-type]
 
     def instructions(self) -> str:
-        from eve_bridge import watch
+        from eve_bridge.services import watch
 
         return watch.Watcher.instructions(self)  # type: ignore[arg-type]
 
@@ -319,7 +319,7 @@ class FakeMaker:
     live = True
 
     def tools(self) -> list[dict[str, Any]]:
-        from eve_bridge import apps_maker
+        from eve_bridge.link import apps_maker
 
         return list(apps_maker.MAKER_TOOLS)
 
@@ -362,7 +362,9 @@ class BotRecorder:
 
 def route_of(inlet: Any, name: str) -> str:
     """Where a call by this name goes in the harness. Never to a real executor."""
-    from eve_bridge import apps_maker, apps_mcp, tool_gate, watch
+    from eve_bridge.core import tool_gate
+    from eve_bridge.link import apps_maker
+    from eve_bridge.services import apps_mcp, watch
 
     if name == apps_mcp.OPEN_TOOL:
         return "open-app"
@@ -447,7 +449,7 @@ def _environment(fake: bool, arm: str) -> Path:
         os.environ.update({"EVE_TELEGRAM": "app", "EVE_TELEGRAM_TOKEN": "000000:fake",
                            "EVE_TELEGRAM_OWNER": str(CHAT)})
     else:
-        from eve_bridge.envfile import load_env_file
+        from eve_bridge.core.envfile import load_env_file
 
         load_env_file()
     root = Path(tempfile.mkdtemp(prefix="gate-withdraw-eval-"))
@@ -465,11 +467,11 @@ def _environment(fake: bool, arm: str) -> Path:
 def _build(cfg: Any, create: Any, scratch: Path) -> Any:
     import dataclasses
 
-    from eve_bridge import apps_mcp
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.services import apps_mcp
 
     try:
-        from eve_bridge import chat_log as chat_log_mod
+        from eve_bridge.chat import chat_log as chat_log_mod
     except ImportError:
         chat_log_mod = None
     pol = apps_mcp.configured()
@@ -558,7 +560,7 @@ async def _settled(inlet: Any) -> bool:
 
 async def run_case(case: dict[str, Any], arm: str, cfg: Any, create: Any, scratch: Path,
                    show: bool, real_timeout: float) -> dict[str, Any]:
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
 
     H.run, H.case = Record(), case
     inlet = _build(cfg, create, scratch / case["id"])
@@ -654,7 +656,7 @@ def _commit() -> str:
 async def main_async(args: argparse.Namespace) -> dict[str, Any]:
     import dataclasses
 
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
 
     cfg = tg.configured()
     if not cfg.enabled:
@@ -664,7 +666,7 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
     if args.fake_model:
         model_create: Any = fake_create
     else:
-        from eve_bridge.computer_agent import make_response_creator
+        from eve_bridge.computer.computer_agent import make_response_creator
 
         model_create = make_response_creator()
 

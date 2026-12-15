@@ -11,8 +11,9 @@ from typing import Any
 import pytest
 from test_telegram import OWNER, STRANGER, FakeApi, FakeCreate, Rig, _bare_daemon, call, say
 
-from eve_bridge import america, telegram
+from eve_bridge.chat import telegram
 from eve_bridge.daemon import Daemon
+from eve_bridge.services import america
 
 ARGS = {"question": "What notice must a landlord give?", "jurisdiction": "California"}
 SOURCE = {"title": "California Courts", "url": "https://selfhelp.courts.ca.gov/eviction-tenant",

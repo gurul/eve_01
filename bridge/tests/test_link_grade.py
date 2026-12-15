@@ -15,8 +15,10 @@ import pytest
 from test_link_chat import events, http, real_rig, serve
 from test_telegram import CFG, say
 
-from eve_bridge import grade_router, link_chat, telegram, toolset_router
-from eve_bridge.grade_router import GradeAnswer
+from eve_bridge.chat import telegram
+from eve_bridge.link import link_chat
+from eve_bridge.routing import grade_router, toolset_router
+from eve_bridge.routing.grade_router import GradeAnswer
 
 TEXT = "plan my week around three deadlines and a flight"
 
@@ -81,7 +83,7 @@ def test_an_auto_app_turn_graded_think_runs_on_the_think_model(tmp_path: Path,
                                                                caplog: pytest.LogCaptureFixture) -> None:
     grader = FakeGrader(noul=0.99)
     rig = rig_with(tmp_path, grader, "Thought it through.")
-    with caplog.at_level(logging.INFO, logger="eve_bridge.telegram"):
+    with caplog.at_level(logging.INFO, logger="eve_bridge.chat.telegram"):
         assert app_turns(rig, tmp_path, "auto") == [(["Thought it through."], True, 0)]
     (req,) = rig.create.requests
     assert (req["model"], req["reasoning"]) == (CFG.app_think_model, {"effort": CFG.app_think_effort})
@@ -108,7 +110,7 @@ def test_an_auto_app_turn_graded_instant_keeps_todays_payload(tmp_path: Path) ->
                          ids=["error", "timeout"])
 def test_jev_failing_or_slow_is_instant(tmp_path: Path, grader: FakeGrader, caplog: pytest.LogCaptureFixture) -> None:
     rig = rig_with(tmp_path, grader, "Quick.")
-    with caplog.at_level(logging.INFO, logger="eve_bridge.telegram"):
+    with caplog.at_level(logging.INFO, logger="eve_bridge.chat.telegram"):
         assert app_turns(rig, tmp_path, "auto") == [(["Quick."], True, 0)]
     (req,) = rig.create.requests
     assert (req["model"], req["reasoning"]) == (CFG.model, {"effort": CFG.effort})

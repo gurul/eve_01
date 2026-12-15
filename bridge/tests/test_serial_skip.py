@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import serial_transport
+from eve_bridge.robot import serial_transport
 
 
 class _Port:
@@ -58,7 +58,8 @@ def test_the_daemon_joins_the_skip_list_with_the_controller(monkeypatch: pytest.
     monkeypatch.setenv("EVE_SERIAL_SKIP", "0A:00:00:00:00:03")
     monkeypatch.setenv("EVE_CONTROLLER_SERIAL", "0A:00:00:00:00:02")
     monkeypatch.setattr(serial_transport, "EveSerial", FakeSerial)
-    from eve_bridge import controller, daemon
+    from eve_bridge import daemon
+    from eve_bridge.robot import controller
     monkeypatch.setattr(controller, "Controller", lambda *a, **k: object())
     try:
         daemon.Daemon(serial_port="/dev/cu.usbmodem*")

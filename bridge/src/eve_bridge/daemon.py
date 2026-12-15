@@ -11,25 +11,39 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
-    from .key_tap import KeyTapper
+    from .computer.key_tap import KeyTapper
 
-from . import app_registry, claude_live, mac_camera, mem0_memory, openrouter, photos, voice_agent
-from . import dream as dream_mod
-from . import follow as follow_mod
-from . import memory as memory_mod
-from . import recall as recall_mod
-from . import records as records_mod
-from . import telegram as telegram_mod
-from . import transcripts as transcripts_mod
-from .audit import AuditLog
-from .ble import EveBLE
-from .caption_pager import CaptionPager, PagerConfig
-from .codex_computer import CodexComputerAgent
-from .computer_agent import configured as agent_configured
-from .diary import DiaryTaker, Emote, Thought, build_emote_cmd, make_diary_client
-from .ears import Ears, keyword_id
-from .ears import configured as ears_configured
-from .explore import (
+from .apps import app_registry
+from .chat import telegram as telegram_mod
+from .coding import claude_live
+from .coding.jsonl_tailer import JSONLTailer
+from .coding.matchers import MatcherConfig, classify_command
+from .coding.matchers import load_config as load_matcher_config
+from .coding.read_policy import is_within
+from .computer.codex_computer import CodexComputerAgent
+from .computer.computer_agent import configured as agent_configured
+from .core.audit import AuditLog
+from .core.ipc import IPCServer
+from .core.state import State, notification_waits
+from .core.version_check import check as version_check
+from .learning.think_aloud import LISTEN_ACTIONS
+from .memory import dream as dream_mod
+from .memory import mem0_memory
+from .memory import memory as memory_mod
+from .memory import recall as recall_mod
+from .memory import records as records_mod
+from .memory import transcripts as transcripts_mod
+from .memory.diary import DiaryTaker, Emote, Thought, build_emote_cmd, make_diary_client
+from .memory.memory_bus import MemoryBus
+from .memory.memory_bus import configured as bus_configured
+from .models import openrouter
+from .models.think import configured as think_configured
+from .models.think import make_thinker
+from .robot import follow as follow_mod
+from .robot import mac_camera, photos
+from .robot.ble import EveBLE
+from .robot.caption_pager import CaptionPager, PagerConfig
+from .robot.explore import (
     Action,
     Explorer,
     ExploreRefused,
@@ -42,40 +56,24 @@ from .explore import (
     build_look_cmd,
     build_mode_cmd,
 )
-from .explore import configured as explore_configured
-from .head import Head
-from .identity import FaceIdentity, OwnerIdentity, configured_threshold, make_describer
-from .identity import default_path as identity_default_path
-from .intent import make_intent_classifier
-from .ipc import IPCServer
-from .jsonl_tailer import JSONLTailer
-from .learning.think_aloud import LISTEN_ACTIONS
-from .listen_key import Stopper, start_listen_key
-from .live_expressions import LiveExpressions, phone_expressions_on
-from .matchers import MatcherConfig, classify_command
-from .matchers import load_config as load_matcher_config
-from .memory_bus import MemoryBus
-from .memory_bus import configured as bus_configured
-from .notes import RoomNotes, make_notes_client
-from .notes import configured as notes_configured
-from .protocol import (
+from .robot.explore import configured as explore_configured
+from .robot.head import Head
+from .robot.identity import FaceIdentity, OwnerIdentity, configured_threshold, make_describer
+from .robot.identity import default_path as identity_default_path
+from .robot.live_expressions import LiveExpressions, phone_expressions_on
+from .robot.protocol import (
     ENTRY_MAX_BYTES,
     HEARTBEAT_KEEPALIVE,
     build_heartbeat,
     build_time_sync,
     truncate_utf8_bytes,
 )
-from .read_policy import is_within
-from .scene import SceneWatcher, make_scene_client
-from .scene import configured as scene_configured
-from .sound import SoundSetting, build_sound_cmd, quiet_caption
-from .state import State, notification_waits
-from .think import configured as think_configured
-from .think import make_thinker
-from .thought_screen import ThoughtScreen
-from .version_check import check as version_check
-from .vision import STATS_INTERVAL_SECS as VISION_STATS_SECS
-from .vision import (
+from .robot.scene import SceneWatcher, make_scene_client
+from .robot.scene import configured as scene_configured
+from .robot.sound import SoundSetting, build_sound_cmd, quiet_caption
+from .robot.thought_screen import ThoughtScreen
+from .robot.vision import STATS_INTERVAL_SECS as VISION_STATS_SECS
+from .robot.vision import (
     FaceTracker,
     Frame,
     build_cam_cmd,
@@ -84,6 +82,13 @@ from .vision import (
     decode_frame,
     make_detector,
 )
+from .routing.intent import make_intent_classifier
+from .voice import voice_agent
+from .voice.ears import Ears, keyword_id
+from .voice.ears import configured as ears_configured
+from .voice.listen_key import Stopper, start_listen_key
+from .voice.notes import RoomNotes, make_notes_client
+from .voice.notes import configured as notes_configured
 
 # Entry text is prefixed with a 2-byte marker ("> ", "@ ", "+ ") before being
 # stored. Budget the user-supplied portion so the full entry stays within the
@@ -118,8 +123,8 @@ class Daemon:
             # USB CDC transport (Freenove FNK0104B port): same wire protocol,
             # different pipe. Kept on the .ble attribute so the rest of the
             # daemon doesn't care which transport is live.
-            from .controller import Controller, controller_serial
-            from .serial_transport import EveSerial, serial_skip
+            from .robot.controller import Controller, controller_serial
+            from .robot.serial_transport import EveSerial, serial_skip
             # A controller board (controller.py, the Voice PE) is named by its
             # USB serial; the robot's glob must never open it, nor any board in
             # EVE_SERIAL_SKIP.
@@ -328,7 +333,7 @@ class Daemon:
         # flashed the fork-only CJK firmware variant (`m5stickc-plus-cjk-*`)
         # and tells the bridge which one via env var. None = stock firmware,
         # ASCII-only content. See protocol.CJK_CODECS for the mapping.
-        from .protocol import CJK_CODECS
+        from .robot.protocol import CJK_CODECS
         _target = os.environ.get("EVE_CJK_TARGET", "").strip()
         self._cjk_codec: Optional[str] = CJK_CODECS.get(_target) if _target else None
         if self._cjk_codec is not None:
@@ -399,7 +404,7 @@ class Daemon:
         tasks.append(asyncio.create_task(self._explore_loop(), name="explore"))
         tasks.append(asyncio.create_task(self._thought_caption_loop(), name="thought-captions"))
         # codex_warm.py: one Codex agent started ahead of time, so a hard task's handoff is the turn only.
-        from . import codex_warm
+        from .computer import codex_warm
         warm_on, warm_age = codex_warm.configured()
         Daemon._warn_removed_computer()
         self._codex_warm = codex_warm.WarmCodex(CodexComputerAgent, enabled=warm_on and self._agent_cfg.enabled,
@@ -442,18 +447,18 @@ class Daemon:
             tasks.append(asyncio.create_task(link.updates.loop(self._shutdown), name="updates"))
         # The providers' own spend figures (spend_sync.py): OpenRouter always, OpenAI and Anthropic with an admin
         # key; at start and hourly, on a worker thread. The Spending view shows them beside eve's own meter.
-        from . import spend_sync
+        from .core import spend_sync
         tasks.append(asyncio.create_task(spend_sync.loop(self._shutdown), name="spend-sync"))
         # The places history (places.py): hourly, raw fixes and visits past their days go, and home and work are
         # inferred again. Nothing runs while EVE_PLACES is off or nothing has been kept.
-        from . import places
+        from .apps import places
         tasks.append(asyncio.create_task(places.loop(self._shutdown), name="places"))
         # The Fire TV's home screen (firetv.py): when Projectivy is installed, Amazon's home screen with the ads is
         # replaced by Projectivy again, and Projectivy's Home-button service is turned back on. EVE_FIRETV_HOME=0
         # stops it.
         tv = Daemon._firetv_hub(self)
         if tv is not None and hasattr(tv, "keep_home"):
-            from . import firetv
+            from .apps import firetv
             if firetv.keep_home_enabled():
                 tasks.append(asyncio.create_task(tv.keep_home(self._shutdown), name="firetv-home"))
         # The nightly dream (dream.py): the one automatic writer of the records and the mem0 index. It
@@ -528,7 +533,7 @@ class Daemon:
         """Notes still recording when the daemon stops are written now, transcript only, so a restart never
         loses them: they live only in memory until written (review, 2026-10-04, of notes on the phone: "notes
         never lost"). Each gets ``phone_call.NOTES_SHUTDOWN_SECS``; the phone's are texted as usual."""
-        from .phone_call import NOTES_SHUTDOWN_SECS
+        from .voice.phone_call import NOTES_SHUTDOWN_SECS
 
         server = getattr(getattr(self, "_miniapp", None), "server", None)
         phone = getattr(getattr(server, "calls", None), "notes", None)
@@ -678,7 +683,7 @@ class Daemon:
         rosbridge_url, claude_url = "off", "off"
         if cfg.rosbridge:
             try:
-                from .rosbridge import RosbridgeServer
+                from .memory.rosbridge import RosbridgeServer
                 server = RosbridgeServer(self.bus, host=cfg.rosbridge_host, port=cfg.rosbridge_port)
                 await server.start()
                 self._rosbridge = server
@@ -687,7 +692,7 @@ class Daemon:
                 log.warning("memory bus: rosbridge did not start (%s: %s)", type(e).__name__, e)
         if cfg.claude_mem:
             try:
-                from .claude_mem import ClaudeMemMirror, ClaudeMemSink
+                from .memory.claude_mem import ClaudeMemMirror, ClaudeMemSink
                 sink = ClaudeMemSink(self.bus, project="eve", url=cfg.claude_mem_url)
                 sink.start()
                 self._claude_mem_sink = sink
@@ -774,7 +779,7 @@ class Daemon:
         """/eve/memory/recall: search the owner's claude-mem for eve's memories."""
         if self._claude_mem_sink is None:
             return {"results": [], "error": "claude-mem is off (EVE_CLAUDE_MEM=1)"}
-        from .claude_mem import recall
+        from .memory.claude_mem import recall
         query = " ".join(str(args.get("query") or "").split())[:500]
         try:
             limit = max(1, min(int(args.get("limit", 5)), 20))
@@ -1068,7 +1073,7 @@ class Daemon:
         already open, or the board's button is held to talk. The button is
         the board's last ptt edge, not the desk call's ``held``: a call that
         ends mid-hold drops ``held``, and a press during a conversation never
-        reaches the desk (verification/Eve/DeskCall.lean)."""
+        reaches the desk."""
         return (self._listen_down
                 or (self._conversation is not None and not self._conversation.done())
                 or getattr(self, "_ptt_held", False))
@@ -1078,8 +1083,8 @@ class Daemon:
         chat as the brain and the phone call's OpenAI voice, and wait while the phone is on a call. Each call
         speaks on the Voice PE when the controller is connected as it starts, else on the Mac."""
         if getattr(self, "_desk_calls", None) is None:
-            from .desk_call import BoardSpeaker, DeskCalls, Speaker
-            from .phone_call import make_voice
+            from .voice.desk_call import BoardSpeaker, DeskCalls, Speaker
+            from .voice.phone_call import make_voice
 
             def phone_busy() -> bool:
                 # Only a phone call that has the chat and is using it (phone_call.IDLE_YIELD_SECS): an open, unused
@@ -1124,7 +1129,7 @@ class Daemon:
         eve (voice_gate.py). None — today's behaviour — when it is off, when the conversation was opened
         without a wake word, or for a think-aloud lesson, where eve takes notes on whoever speaks. The model
         loads once, off the loop; anything wrong with it is simply "no gate"."""
-        from . import voice_gate
+        from .voice import voice_gate
 
         ears = getattr(self, "_ears", None)
         wake = getattr(ears, "last_wake_audio", b"") or b""
@@ -1153,7 +1158,7 @@ class Daemon:
             self._head_asker = False
             if (os.environ.get("EVE_HEAD_MODEL") or "").strip().lower() == "jev":
                 try:
-                    from . import jev, typed_ask
+                    from .models import jev, typed_ask
 
                     url, key, model = jev.route_config(os.environ)
                     sync = typed_ask.make_jev_head_asker(jev.make_predict(url, key, model, timeout_s=1.5),
@@ -1272,7 +1277,7 @@ class Daemon:
         eve-link``. The notes are texted to the owner the way the Meet notetaker's are: the history gets
         ``about``, never the words heard (the transcript is anyone's, and the chat reading it as its own would
         be a stored prompt injection)."""
-        from .phone_call import PhoneNotes
+        from .voice.phone_call import PhoneNotes
 
         async def notify(text: str, about: str = "") -> None:
             await inlet.tell_owner(text, about=about, title=telegram_mod.NOTES_TITLE)
@@ -1291,7 +1296,7 @@ class Daemon:
         """"claude: <text>" from the phone: raise the session's terminal (focus_terminal.py) and type the
         line with Return, through System Events. Real keystrokes into whatever is then frontmost — which is
         why it only runs while the owner has said "claude on"."""
-        from .focus_terminal import _osascript, focus_session_terminal
+        from .coding.focus_terminal import _osascript, focus_session_terminal
 
         await focus_session_terminal(cwd or "")
         await asyncio.sleep(0.3)
@@ -1318,7 +1323,7 @@ class Daemon:
         """EVE_COMPOSIO=1 with a key: the owner's Composio session (composio_tools.py), started on a
         thread so a slow or down Composio never holds the daemon; the text brain offers its tools once it is
         up. None otherwise. Gmail read only, the calendar writable, the rest asked first (the module)."""
-        from . import composio_tools
+        from .services import composio_tools
 
         cfg = composio_tools.configured(os.environ, owner_ids)
         if not cfg.enabled:
@@ -1341,7 +1346,7 @@ class Daemon:
         APIs, GitHub and Maps through their MCP servers, each up only when signed in (``apps login google``, the
         env file's tokens). Started on a thread so a slow or down server never holds the daemon; the text brain
         offers them once up. None otherwise. Composio (``_make_apps``) keeps Slack, Notion and Linear."""
-        from . import apps_mcp
+        from .services import apps_mcp
 
         cfg = apps_mcp.configured(os.environ)
         if not cfg.enabled:
@@ -1366,7 +1371,8 @@ class Daemon:
         slow brain and memory (the same Memory, None while memory is off) the voice session gets, the owner's
         apps (direct: Google, GitHub, Maps; Composio: Slack, Notion, Linear) and their second brain (the vault).
         None — today's behaviour — otherwise."""
-        from . import opentable, second_brain
+        from .memory import second_brain
+        from .services import opentable
 
         memory = getattr(self, "_memory", None)
 
@@ -1377,7 +1383,7 @@ class Daemon:
         if tg.enabled:
             log.info("second brain: %s", f"on at {vault.root}" if vault.enabled else "off (EVE_SECOND_BRAIN)")
         # The watcher texts through this door, so it exists only with it. Made here, started beside the door.
-        from . import watch as watch_mod
+        from .services import watch as watch_mod
 
         try:
             watcher = watch_mod.make_watcher() if tg.enabled else None
@@ -1392,7 +1398,7 @@ class Daemon:
                            if tg.enabled and openrouter.available() else None)
         # The chat log (chat_log.py): on for every install unless EVE_CHAT_LOG=0, memory on or off, so a quiet
         # spell or a restart never empties the chat's history. Forget reaches it through the Memory, when one is lent.
-        from . import chat_log as chat_log_mod
+        from .chat import chat_log as chat_log_mod
 
         chat_log = chat_log_mod.open_configured() if tg.enabled else None
         if chat_log is not None and memory is not None:
@@ -1432,7 +1438,7 @@ class Daemon:
         (chief_start, chief_stop, chief_mac_free), a Go is the door's question (chief_ask), a message goes through
         tell_owner (chief_notify), and the options call through the door's own Responses creator. A chief that
         cannot be built costs the chief, never the door."""
-        from . import chief as chief_mod
+        from .chief import chief as chief_mod
 
         if not chief_mod.enabled():
             log.info("chief: off (EVE_CHIEF=%s)", chief_mod.mode())
@@ -1465,7 +1471,7 @@ class Daemon:
         ``floor="codex"`` (the chief's one-way act, 2026-09-29): Codex and nothing else: no reflex and no other
         body (the web reader, the Chrome lane), so the act the owner approved goes whole to the agent that asks
         before a consequential step."""
-        from . import app_reflex
+        from .computer import app_reflex
 
         warm = getattr(self, "_codex_warm", None)       # codex_warm.py: a Codex agent already started
         make_inner = ((lambda: warm.take(on_event, ask_user)) if warm is not None
@@ -1485,7 +1491,7 @@ class Daemon:
         return agent
 
     def _start_miniapp(self, tasks: list) -> None:
-        from . import miniapp
+        from .link import miniapp
 
         cfg = miniapp.configured()
         if not cfg.enabled:
@@ -1499,7 +1505,7 @@ class Daemon:
         self._miniapp = miniapp.MiniApp(cfg)
         # "Call eve" in the Mini App (phone_call.py): push to talk into the Telegram chat's own brain, every
         # reply read back. It needs the chat (the brain) and the OpenRouter key (the ears and the voice).
-        from .phone_call import PhoneCalls, make_voice
+        from .voice.phone_call import PhoneCalls, make_voice
 
         server = getattr(self._miniapp, "server", None)
         if server is not None:
@@ -1507,11 +1513,11 @@ class Daemon:
             # the hub the chat and the voice share, or None when it is off or not set up on this Mac
             for slot, hub in Daemon._app_hubs(self).items():
                 setattr(server, slot, hub)
-            from .link_memory import MemoryPanel
+            from .link.link_memory import MemoryPanel
 
             # the Memory card (link_memory.py): the memory is built after this, on a thread, so it is read per call
             server.memory = MemoryPanel(lambda: getattr(self, "_memory", None))
-            from .link_notes import NotesPanel
+            from .link.link_notes import NotesPanel
 
             server.notes = NotesPanel()                      # Notes, the owner's vault (link_notes.py, second_brain.py)
             server.calls = PhoneCalls(
@@ -1521,8 +1527,8 @@ class Daemon:
             # The Work tab: every Claude Code session on the Mac, talked to through its own messaging socket, and new
             # ones in ~/Documents/personal/work (work_sessions.py, docs/work-sessions.md); EVE_WORK_SESSIONS=0 leaves
             # them off and the routes answer 503. eve's inbox (claude_peer.Inbox) lets a session answer the owner.
-            from . import work_sessions
-            from .link_chat import LinkChat
+            from .coding import work_sessions
+            from .link.link_chat import LinkChat
 
             if work_sessions.enabled():
                 self._work = work_sessions.WorkSessions(state=lambda: self.state)
@@ -1544,7 +1550,7 @@ class Daemon:
         if getattr(self, "_telegram", None) is not None:
             # "make me a habit tracker" texted to eve builds an app (apps_maker.ChatMaker); its Open button
             # is sent to the chat when the build is done.
-            from . import apps_maker
+            from .link import apps_maker
 
             inlet = self._telegram
             door = apps_maker.ChatMaker(self._miniapp, lambda coro, name: inlet._spawn(coro, name))
@@ -1563,7 +1569,7 @@ class Daemon:
         work = getattr(self, "_work", None)
         if work is None:
             return
-        from . import claude_peer
+        from .coding import claude_peer
 
         inbox = claude_peer.Inbox(work.heard, on_receipt=work.receipt)
         try:
@@ -1589,7 +1595,7 @@ class Daemon:
         """EVE_BROWSER_ATTACH=1: the browser lane attached to the owner's own Chrome, kept for the daemon's
         life (connected on the first web task, not now). EVE_BROWSER_OWN=1: the same lane on eve's own
         Chrome instead (browser_lane.py, EVE'S OWN CHROME). None otherwise, or without Playwright."""
-        from . import browser_lane, polar_lane
+        from .computer import browser_lane, polar_lane
 
         if polar_lane.configured().enabled:
             log.info("chrome lane: off — EVE_BROWSER_POLAR hands browser-only web tasks to Polar's agent")
@@ -1605,7 +1611,7 @@ class Daemon:
         # Jev grounds each click unless the owner turned it off (EVE_JEV_STEP=0).
         env = {**os.environ, "EVE_JEV_STEP": os.environ.get("EVE_JEV_STEP", "1")}
         lane = browser_lane.BrowserLane(cfg, step_asker=browser_lane.make_step_asker(env))
-        from . import chrome_consent
+        from .computer import chrome_consent
 
         if cfg.steel:
             log.info("chrome lane: on — web tasks try eve's Steel browser first (local Steel, no key, "
@@ -1637,7 +1643,7 @@ class Daemon:
             ctl = getattr(self, "_controller", None)
             if app.slot == "spotify" and hub is not None and ctl is not None:
                 # Spotify mode on the Voice PE: its ring green, its dial the volume, its clicks the transport
-                from .music_mode import MusicMode
+                from .robot.music_mode import MusicMode
 
                 self._music_mode = MusicMode(hub, ctl.show, say=Daemon._board_say(self))
                 hub.mode = self._music_mode
@@ -1677,7 +1683,7 @@ class Daemon:
         """The owner's Canvas (canvas.py), read only, for the Telegram brain; None when CANVAS_BASE_URL or
         CANVAS_API_TOKEN is unset. Made once per daemon."""
         if not hasattr(self, "_canvas"):
-            from . import canvas as canvas_mod
+            from .apps import canvas as canvas_mod
 
             try:
                 self._canvas = canvas_mod.make_canvas()
@@ -1691,7 +1697,7 @@ class Daemon:
         the direct apps' Google sign-in can write to Drive (share.google_token, a file check, no network). None
         unless EVE_SHARE=1. Made once per daemon (2026-10-04)."""
         if not hasattr(self, "_share"):
-            from . import share as share_mod
+            from .chat import share as share_mod
 
             try:
                 self._share = share_mod.make_share(token=share_mod.google_token())
@@ -1702,7 +1708,7 @@ class Daemon:
 
     def _make_agentcard(self) -> Any:
         """Optional user-scoped purchasing for the shared chat/call brain. No live request at startup."""
-        from . import agentcard
+        from .services import agentcard
 
         try:
             return agentcard.make_agentcard()
@@ -1713,7 +1719,7 @@ class Daemon:
     def _make_america(self) -> Any:
         """Optional America.gov legal information for the shared chat/call brain; no startup request."""
         if not hasattr(self, "_america"):
-            from . import america
+            from .services import america
 
             try:
                 self._america = america.make_america()
@@ -1725,7 +1731,7 @@ class Daemon:
     def _board_say(self) -> Any:
         """A few words on the Voice PE's speaker (the device picker's names), with the call voice; None without
         one (no OPENROUTER_API_KEY): the picker then shows the ring alone."""
-        from .phone_call import make_voice
+        from .voice.phone_call import make_voice
 
         voice = make_voice()
         if voice is None:
@@ -1735,7 +1741,7 @@ class Daemon:
             ctl = getattr(self, "_controller", None)
             if not text or ctl is None or not ctl.connected:
                 return
-            from .desk_call import BoardSpeaker
+            from .voice.desk_call import BoardSpeaker
 
             pcm = await asyncio.to_thread(lambda: b"".join(voice.speak_stream(text)))
             speaker = BoardSpeaker(ctl.send_audio)
@@ -1748,9 +1754,9 @@ class Daemon:
         reads the owner's calendar through the direct Calendar (apps_mcp, Google's API) for "join my 3pm", and writes the notes beside
         the room notes. Chrome's "Allow remote debugging?" for its connection goes through the same broker as the
         Chrome lane's. None when it is off or cannot run."""
-        from . import chrome_consent
-        from . import meet as meet_mod
-        from .notes import notes_dir
+        from .computer import chrome_consent
+        from .voice import meet as meet_mod
+        from .voice.notes import notes_dir
 
         broker = chrome_consent.ConsentBroker(
             lambda q: Daemon._ask_owner_on_phone(self, q),
@@ -1782,7 +1788,7 @@ class Daemon:
 
     def _desk(self) -> Any:
         """desk_lane.DeskLane.attempt, made once for the daemon's life, or None with EVE_DESK_LANE=0."""
-        from . import desk_lane
+        from .computer import desk_lane
 
         if not desk_lane.enabled():
             return None
@@ -1799,7 +1805,7 @@ class Daemon:
         With EVE_BROWSER_POLAR=1 the browser is the last resort (owner, 2026-10-24: "only browser for when it
         can't use anything else"): a reading task the web reader cannot answer goes to Polar's agent, not to
         Codex in the owner's Chrome."""
-        from . import polar_lane, web_reader
+        from .computer import polar_lane, web_reader
 
         chrome = Daemon._chrome_body(self, make_inner, on_event, ask_user)
         reader_on = web_reader.configured().enabled
@@ -1826,7 +1832,7 @@ class Daemon:
     def _reader_route(self) -> Any:
         """browser_router's Jev router, made once (None without a Jev route: every task stays where it was)."""
         if not hasattr(self, "_reader_router"):
-            from . import browser_router
+            from .routing import browser_router
 
             self._reader_router = browser_router.jev_router()
             if self._reader_router is None:
@@ -1837,14 +1843,14 @@ class Daemon:
         """The Chrome lane as ReflexFirstAgent's second body, for web goals (browser_lane.is_web_goal: a URL, a
         site, the browser). {} when the lane is off: every task stays Codex's. With EVE_BROWSER_POLAR=1 the body
         is Polar's agent instead (polar_lane.py), and a browser-only goal never falls back to Steel or Codex."""
-        from . import polar_lane
+        from .computer import polar_lane
 
         polar = polar_lane.configured()
         if polar.enabled:
-            from . import browser_lane
+            from .computer import browser_lane
 
             async def polar_route(goal: str) -> str:
-                from .task_router import installed_apps
+                from .routing.task_router import installed_apps
 
                 return "polar" if browser_lane.is_browser_only_goal(goal, installed_apps()) else "codex"
 
@@ -1854,12 +1860,12 @@ class Daemon:
         lane = getattr(self, "_chrome_lane", None)
         if lane is None:
             return {}
-        from . import browser_lane, chrome_consent, chrome_lane
+        from .computer import browser_lane, chrome_consent, chrome_lane
 
         if getattr(self, "_planner_create", None) is None and not openrouter.available():
             log.warning("chrome lane: OPENROUTER_API_KEY is not set; web tasks go to Codex")
             return {}
-        from .computer_agent import ComputerAgent, browser_config, make_response_creator
+        from .computer.computer_agent import ComputerAgent, browser_config, make_response_creator
 
         telegram_on = getattr(self, "_telegram", None) is not None
         broker = chrome_consent.ConsentBroker(
@@ -1878,7 +1884,7 @@ class Daemon:
             return ComputerAgent(create, config=browser_config(cfg), on_event=ev, ask_user=ask, browser=lane)
 
         async def route_body(goal: str) -> str:
-            from .task_router import installed_apps
+            from .routing.task_router import installed_apps
 
             return "chrome" if browser_lane.is_browser_only_goal(goal, installed_apps()) else "codex"
 
@@ -2592,7 +2598,7 @@ class Daemon:
         # `eve-bridge move …`: a named motion the BOARD runs. The host
         # only names it; motion.h admits every number before a servo sees it,
         # so this path cannot ask for something unsafe however it is called.
-        from . import motion as motion_mod
+        from .robot import motion as motion_mod
         kind = str(req.get("kind") or "osc")
         try:
             if kind == "stop":
@@ -2690,7 +2696,7 @@ class Daemon:
         if isinstance(prompt, str) and prompt:
             self.state.add_entry(f"> {truncate_utf8_bytes(prompt, _ENTRY_PAYLOAD_MAX_BYTES)}")
         # The relay's turn boundary: the lines that follow answer this prompt, read on the call it was said on only
-        # if eve typed it from a call (telegram.relay_turn_began; verification/Eve/CallScope.lean).
+        # if eve typed it from a call (telegram.relay_turn_began).
         inlet = getattr(self, "_telegram", None)
         if inlet is not None and inlet.claude:
             sess = self.state.sessions.get(session_id)
@@ -2750,7 +2756,7 @@ class Daemon:
         if not self.ble.connected:
             return {"ok": False, "error": "ble not connected"}
         try:
-            from .folder_push import push_character
+            from .robot.folder_push import push_character
             result = await push_character(self, path)
         except Exception as e:  # noqa: BLE001
             log.exception("push_character failed")
@@ -3058,7 +3064,7 @@ class Daemon:
         cached = getattr(self, "_command_risk_cache", None)
         if cached is not None:
             return cached or None
-        from . import typed_ask
+        from .models import typed_ask
         raw = (os.environ.get("EVE_COMMAND_RISK") or typed_ask.COMMAND_RISK_DEFAULT).strip().lower()
         if raw not in typed_ask.COMMAND_RISK_MODES:
             log.warning("command risk: EVE_COMMAND_RISK=%r is not one of %s; off", raw, typed_ask.COMMAND_RISK_MODES)
@@ -3066,7 +3072,7 @@ class Daemon:
         built: Any = False
         if raw != "off":
             try:
-                from . import jev
+                from .models import jev
                 url, key, model = jev.route_config(os.environ)
                 seconds = jev.timeout_from_env(os.environ)
                 asker = typed_ask.make_jev_command_asker(jev.make_predict(url, key, model, timeout_s=seconds),
@@ -3232,7 +3238,7 @@ class Daemon:
             # The board's button held to talk (Voice PE, desk_call.py): the Mini App's push-to-talk call, on
             # the desk. A wake-word conversation already has the mic, so a press during one is ignored. A
             # release always goes through: dropped, it left the mic of a press made before the conversation
-            # open (verification/Eve/DeskCall.lean).
+            # open.
             self._note_activity()
             on = bool(obj.get("on"))
             self._ptt_held = on
@@ -3258,7 +3264,7 @@ class Daemon:
             # A tap on the pet in attention state: raise the terminal of the
             # session that is waiting on the human (oldest pending permission,
             # else newest needs-input session).
-            from .focus_terminal import focus_session_terminal
+            from .coding.focus_terminal import focus_session_terminal
             cwd = self.state.attention_cwd()
             log.info("focus: requested for %r", cwd or "(unknown session)")
             _spawn(self, focus_session_terminal(cwd))
@@ -3266,7 +3272,7 @@ class Daemon:
         if cmd == "key":
             # Swipe-down on the pet → Enter on the host.
             if self._keys is None:
-                from .key_tap import KeyTapper
+                from .computer.key_tap import KeyTapper
                 self._keys = KeyTapper()
             self._keys.tap(str(obj.get("name") or ""))
             return
@@ -3298,8 +3304,7 @@ class Daemon:
             # The {"cmd":"status"} in _send_resync goes out on every reconnect
             # and is answered by the same fresh link that then goes deaf; when
             # it counted, "resync ack + one poll ack" made the streak of two
-            # after every reconnect and the RTS pulse never fired
-            # (verification/Eve/Serial.lean, B).
+            # after every reconnect and the RTS pulse never fired.
             answered_poll = self._status_sent_at is not None
             self._status_sent_at = None
             self._status_missed = 0
@@ -3468,8 +3473,7 @@ class Daemon:
         """Register a waiter for ``ack_type`` NOW, before the request goes out,
         and return its future; pass it to wait_for_ack(waiter=...). Registering
         after the send left a window in which the board's ack reached the
-        router with no waiter and was dropped (verification/Eve/Serial.lean,
-        C). ``n``, when given, is the ack's expected "n" field."""
+        router with no waiter and was dropped. ``n``, when given, is the ack's expected "n" field."""
         # Waiters whose request never went out (the send failed) were cancelled
         # by their caller; prune them here.
         self._ack_waiters = [w for w in self._ack_waiters if not w[2].done()]
@@ -3611,7 +3615,7 @@ def _log_permission_config_summary(matchers: MatcherConfig) -> None:
     """
     import json
 
-    from .claude_home import claude_config_dirs
+    from .coding.claude_home import claude_config_dirs
     # The daemon serves every config home it was pointed at, so summarize the
     # first one that actually exists rather than assuming ~/.claude.
     candidates = [d / "settings.json" for d in claude_config_dirs()]

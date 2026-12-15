@@ -6,7 +6,7 @@ sibling that shares a prefix, or a path that is not absolute, is never inside.
 
 from __future__ import annotations
 
-from eve_bridge.read_policy import is_within
+from eve_bridge.coding.read_policy import is_within
 
 # ---- is_within ----
 

@@ -11,8 +11,8 @@ from pathlib import Path
 
 from test_computer_agent import FakeClient, FakeWorker, _agent, _message, _response
 
-from eve_bridge import task_router as tr
-from eve_bridge.computer_agent import AgentConfig, configured
+from eve_bridge.computer.computer_agent import AgentConfig, configured
+from eve_bridge.routing import task_router as tr
 
 APPS = ["Spotify", "TV", "Terminal", "Safari", "Slack", "Google Chrome", "System Settings", "Notes", "Mail", "Music",
         "Reminders", "Preview", "Calendar"]
@@ -98,7 +98,7 @@ def test_a_model_is_asked_only_after_the_gates_and_may_only_add_a_bare_launch() 
 
 
 def test_jev_is_asked_in_its_own_idiom_and_gated_by_absolute_answers() -> None:
-    from eve_bridge import typed_ask as ta
+    from eve_bridge.models import typed_ask as ta
 
     seen: dict = {}
 
@@ -124,7 +124,7 @@ def test_jev_is_asked_in_its_own_idiom_and_gated_by_absolute_answers() -> None:
 
 
 def test_each_model_is_asked_differently_for_a_head_pose() -> None:
-    from eve_bridge import typed_ask as ta
+    from eve_bridge.models import typed_ask as ta
 
     laya, jevq = ta.LAYA_HEAD_QUESTIONS, ta.JEV_HEAD_QUESTIONS
     # laya: relative choices only, short options, the gate is a choice too
@@ -201,7 +201,7 @@ def test_reflexes_off_is_the_old_path_and_the_default_is_the_evals(tmp_path: Pat
 def test_the_routing_doc_states_the_shipped_defaults_and_names_every_knob() -> None:
     import re
 
-    from eve_bridge.fast_lane import DEFAULT_DECIDE, LANE_FIRST_DEFAULT
+    from eve_bridge.computer.fast_lane import DEFAULT_DECIDE, LANE_FIRST_DEFAULT
 
     root = Path(__file__).resolve().parents[2]
     text = (root / "docs" / "stackchan" / "routing.md").read_text(encoding="utf-8")
@@ -225,7 +225,7 @@ def test_the_routing_doc_states_the_shipped_defaults_and_names_every_knob() -> N
 
 
 def test_is_question_is_one_rule_for_both_routers() -> None:
-    from eve_bridge.lane_router import is_question
+    from eve_bridge.routing.lane_router import is_question
 
     assert is_question("what's playing?") and is_question("is Slack open") and is_question("open it?")
     assert not is_question("open it?", polite=True)          # "can you open it?" is a request

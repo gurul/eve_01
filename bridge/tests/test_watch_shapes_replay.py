@@ -17,8 +17,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import test_telegram as T  # noqa: E402  (the Telegram rig, reused, not re-implemented)
 
-from eve_bridge import watch  # noqa: E402
-from eve_bridge.watch import Watch, WatchConfig, Watcher  # noqa: E402
+from eve_bridge.services import watch  # noqa: E402
+from eve_bridge.services.watch import Watch, WatchConfig, Watcher  # noqa: E402
 
 HUGE = "1" + "0" * 400                  # a JSON integer literal no float can hold
 

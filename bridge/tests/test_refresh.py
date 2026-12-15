@@ -5,7 +5,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
-from eve_bridge import refresh
+from eve_bridge.core import refresh
 
 NOW = datetime(2026, 10, 16, 18, 0, tzinfo=timezone.utc)
 

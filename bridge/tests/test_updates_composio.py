@@ -13,9 +13,10 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import composio_tools, updates, updates_composio
-from eve_bridge.updates import Sources, Updates, clean_cards, gather, lost_kinds, ref_kind
-from eve_bridge.updates_composio import READ_SLUGS, Reader, SourceOff
+from eve_bridge.link import updates, updates_composio
+from eve_bridge.link.updates import Sources, Updates, clean_cards, gather, lost_kinds, ref_kind
+from eve_bridge.link.updates_composio import READ_SLUGS, Reader, SourceOff
+from eve_bridge.services import composio_tools
 
 TZ = timezone(timedelta(hours=-7))
 NOW = datetime(2026, 10, 12, 9, 30, tzinfo=TZ)

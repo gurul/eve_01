@@ -1,4 +1,4 @@
-// Writes bridge/src/eve_bridge/json_render_prompt.txt: the json-render
+// Writes bridge/src/eve_bridge/link/json_render_prompt.txt: the json-render
 // reference the brain gets for a turn from the Eve Link app while the card
 // engine is json-render (the bridge's EVE_CARD_ENGINE; docs/app-chat.md,
 // "The card engine").
@@ -23,7 +23,7 @@ import { catalog, SPEC_FENCE } from "../src/jsonCatalog.ts";
 import { inspectSpec } from "../src/specProgram.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = resolve(here, "../../../../bridge/src/eve_bridge/json_render_prompt.txt");
+const out = resolve(here, "../../../../bridge/src/eve_bridge/link/json_render_prompt.txt");
 
 const library = catalog.prompt({ mode: "standalone" });
 function section(from, to) {

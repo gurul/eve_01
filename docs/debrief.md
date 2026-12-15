@@ -6,7 +6,7 @@ chat or the voice "what did we decide about the Voice PE?", "where does the Muse
 work stand?" or "what was I working on yesterday?", and eve looks it up in the notes
 and answers with their dates.
 
-The module is `bridge/src/eve_bridge/debrief.py`; it is an app in the registry
+The module is `bridge/src/eve_bridge/apps/debrief.py`; it is an app in the registry
 ([Adding an app](adding-an-app.md)).
 
 ## Turning it on

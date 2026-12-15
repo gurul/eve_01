@@ -38,7 +38,7 @@ def digest(value):
 
 def current_fragments():
     """Evaluate only the reviewed instruction method with static default server data."""
-    module = ast.parse((ROOT / 'bridge/src/eve_bridge/apps_mcp.py').read_text())
+    module = ast.parse((ROOT / 'bridge/src/eve_bridge/services/apps_mcp.py').read_text())
     servers = next(n for n in module.body if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.target.id == 'SERVERS')
     method = next(n for c in module.body if isinstance(c, ast.ClassDef) and c.name == 'AppsBridge' for n in c.body if isinstance(n, ast.FunctionDef) and n.name == 'instructions')
     def server(app, label, url, auth, policy, *rest):
@@ -48,7 +48,7 @@ def current_fragments():
     clients = dict.fromkeys(('gmail', 'calendar', 'drive', 'contacts'))
     obj = SimpleNamespace(_clients=clients, policy={k: namespace['SERVERS'][k].policy for k in clients}, repos=[])
     instructions = namespace['instructions'](obj)
-    maker = ast.parse((ROOT / 'bridge/src/eve_bridge/apps_maker.py').read_text())
+    maker = ast.parse((ROOT / 'bridge/src/eve_bridge/link/apps_maker.py').read_text())
     tool_list = next(n.value for n in maker.body if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.target.id == 'MAKER_TOOLS')
     description = None
     for node in tool_list.elts:

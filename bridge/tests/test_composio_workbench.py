@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from eve_bridge.composio_tools import (
+from eve_bridge.services.composio_tools import (
     DEFAULT_TOOLKIT_POLICY,
     WORKBENCH,
     consequential_slugs,

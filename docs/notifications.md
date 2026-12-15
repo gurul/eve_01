@@ -100,7 +100,7 @@ Set these in `~/.config/eve-bridge/env` and restart the daemon.
 
 ## How it is built
 
-- `bridge/src/eve_bridge/notify.py`: the topic, the plain text, the
+- `bridge/src/eve_bridge/core/notify.py`: the topic, the plain text, the
   `Notifier` (bursts and the 20-second gap) and the post.
 - `telegram.MutedBotApi`: in app-only mode, each `sendMessage`, `sendPhoto` and
   `sendDocument` goes to `Notifier.offer_send`. That call returns at once; the

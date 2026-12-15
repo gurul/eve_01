@@ -10,8 +10,10 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import anthropic_responses as ar
-from eve_bridge import computer_agent, openrouter, pricing, spend
+from eve_bridge.computer import computer_agent
+from eve_bridge.core import pricing, spend
+from eve_bridge.models import anthropic_responses as ar
+from eve_bridge.models import openrouter
 
 TOOL = {"type": "function", "name": "get_weather", "description": "The weather.", "strict": True,
         "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}
@@ -55,7 +57,7 @@ def test_the_request_is_the_messages_api_body() -> None:
 
 
 def test_the_instructions_are_cached_in_two_parts_cut_at_the_chats_today_block() -> None:
-    from eve_bridge.telegram import TODAY_HEADER
+    from eve_bridge.chat.telegram import TODAY_HEADER
 
     assert TODAY_HEADER in ar.CACHE_SPLITS
     blocks = ar.system_blocks("Stable part." + TODAY_HEADER + "10:02 owner: hi", ["It is Thursday."])
@@ -137,7 +139,7 @@ def test_the_reply_in_the_responses_shape_usage_refusal_and_a_cut_reply() -> Non
     cut = ar.response({"id": "m", "stop_reason": "max_tokens", "content": [{"type": "text", "text": "a"}],
                        "usage": {}}, req([]))
     assert cut["status"] == "incomplete" and cut["incomplete_details"] == {"reason": "max_output_tokens"}
-    from eve_bridge.telegram import parse_response
+    from eve_bridge.chat.telegram import parse_response
 
     calls, text, carry = parse_response(r, allowed={"get_weather"})
     assert calls[0]["args"] == {"city": "Paris"} and text == "Checking."

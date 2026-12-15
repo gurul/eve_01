@@ -41,7 +41,7 @@ from typing import Any, Optional
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from eve_bridge import browser_intent  # noqa: E402
+from eve_bridge.routing import browser_intent  # noqa: E402
 
 HOLDOUT = ROOT / "tests" / "fixtures" / "browser_intent" / "holdout.jsonl"
 OUT = ROOT.parent / "docs" / "browser-intent-eval.json"

@@ -17,9 +17,9 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import chief_card as cc
-from eve_bridge import chief_ledger as cl
-from eve_bridge.chief_card import Approval, Card, Evidence, Live, PhaseResult, Refusal
+from eve_bridge.chief import chief_card as cc
+from eve_bridge.chief import chief_ledger as cl
+from eve_bridge.chief.chief_card import Approval, Card, Evidence, Live, PhaseResult, Refusal
 
 SAID = "find me a standing desk under $600 and order it"
 

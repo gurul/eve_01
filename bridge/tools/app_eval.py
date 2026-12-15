@@ -50,7 +50,7 @@ CALLS: contextvars.ContextVar[list[dict[str, Any]]] = contextvars.ContextVar("ca
 
 def owner_env() -> dict[str, str]:
     """The key and the owner's clock/location settings: the shell's first, then the env file's. Never printed."""
-    from eve_bridge.envfile import parse_env_file
+    from eve_bridge.core.envfile import parse_env_file
 
     try:
         file = parse_env_file(ENV_FILE.read_text())
@@ -72,7 +72,7 @@ def usage_row(usage: Any) -> dict[str, int]:
 
 
 async def build_one(maker: Any, out: Path, request: str, edit: str) -> dict[str, Any]:
-    from eve_bridge import apps_maker
+    from eve_bridge.link import apps_maker
 
     stages: list[str] = []
     t0 = time.perf_counter()
@@ -84,8 +84,8 @@ async def build_one(maker: Any, out: Path, request: str, edit: str) -> dict[str,
             extra = f" ({n} problem{'s' if n != 1 else ''})" if stage == "fixing" else ""
             print(f"  [{time.perf_counter() - t0:5.0f} s] {label}: {stage}{extra}", file=sys.stderr, flush=True)
 
-    from eve_bridge import jev
-    from eve_bridge.pricing import estimate_jev_cost
+    from eve_bridge.core.pricing import estimate_jev_cost
+    from eve_bridge.models import jev
 
     calls: list[dict[str, Any]] = []
     CALLS.set(calls)
@@ -132,7 +132,7 @@ def screenshot_path(out: Path, slug: str) -> Path:
 
 async def check_only(out: Path, app: Path) -> int:
     """The check alone (script, then journeys) on a page on disk, appended to OUT/report.json under "checks"."""
-    from eve_bridge import app_check, jev_verify
+    from eve_bridge.link import app_check, jev_verify
 
     html = (app / "index.html").read_text()
     try:
@@ -174,8 +174,9 @@ async def main() -> int:
         owner_env()
         return await check_only(args.out.resolve(), args.check.resolve())
 
-    from eve_bridge import apps_maker, openrouter
-    from eve_bridge.miniapp import cost_usd
+    from eve_bridge.link import apps_maker
+    from eve_bridge.link.miniapp import cost_usd
+    from eve_bridge.models import openrouter
 
     out = args.out.resolve()
     if out / "apps" == apps_maker.DEFAULT_ROOT.resolve() or out == apps_maker.DEFAULT_ROOT.resolve():

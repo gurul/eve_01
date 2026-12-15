@@ -137,7 +137,7 @@ async def rtc_viewer(port: int, token: str, secs: float, stream) -> tuple[int, f
     """A WebRTC viewer as the app makes one, while ``stream`` (an open tunnel-format response) keeps reading."""
     from aiortc import RTCPeerConnection, RTCSessionDescription
 
-    from eve_bridge import pika
+    from eve_bridge.apps import pika
 
     pc = RTCPeerConnection()
     ch = pc.createDataChannel("video", ordered=False, maxPacketLifeTime=150)

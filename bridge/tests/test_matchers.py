@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge.matchers import (
+from eve_bridge.coding.matchers import (
     MatcherConfig,
     classify_command,
     load_config,
@@ -184,7 +184,7 @@ def test_strict_with_replace_defaults(tmp_path: Path):
     assert classify_command("rm x", cfg) == "ask"  # rm no longer always_ask
 
 
-# ---- the allow tier is one simple command (verification/Eve/Command.lean) ----
+# ---- the allow tier is one simple command ----
 #
 # An auto_allow pattern is anchored at the start of the command, so before
 # this guard `echo x; rm -rf ~` matched `^echo( |$)` and was allowed outright:

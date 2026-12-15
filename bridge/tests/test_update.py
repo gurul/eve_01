@@ -7,8 +7,8 @@ effectful. We test the helpers + the bail-out branches.
 
 from __future__ import annotations
 
-from eve_bridge import update
-from eve_bridge import version_check as vc
+from eve_bridge.core import update
+from eve_bridge.core import version_check as vc
 
 
 def _fake_info(current="0.1.0", latest=None, fetched_at=0.0):

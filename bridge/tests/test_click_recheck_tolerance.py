@@ -22,7 +22,7 @@ from typing import Any, Callable, Optional
 import pytest
 from browser_fakes import FakePage, button, link
 
-from eve_bridge import browser_lane as bl
+from eve_bridge.computer import browser_lane as bl
 
 HREF = "https://news.example/item?id=41"
 

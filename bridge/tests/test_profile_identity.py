@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import profile
+from eve_bridge.core import profile
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 CANARY = "CANARY-NOT-A-KEY-7f3c"
@@ -93,7 +93,7 @@ def test_no_profile_no_firewall_and_lite_has_one(tmp_path: Path) -> None:
     script = tmp_path / "run.py"
     script.write_text(
         "import json, os, subprocess\n"
-        "from eve_bridge import profile\n"
+        "from eve_bridge.core import profile\n"
         "changed = profile.apply(os.environ)\n"
         "profile.install_firewall()\n"
         "try:\n"
@@ -123,7 +123,7 @@ def test_install_firewall_in_full_eve_says_so_and_installs_nothing(tmp_path: Pat
     script.write_text(
         "import logging, sys\n"
         "logging.basicConfig(level=logging.INFO, stream=sys.stdout, format='%(message)s')\n"
-        "from eve_bridge import profile\n"
+        "from eve_bridge.core import profile\n"
         "profile.install_firewall('audit')\n"
         "profile.install_firewall()\n"
         "print('counts', profile.firewall_counts())\n")

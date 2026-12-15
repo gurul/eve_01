@@ -25,7 +25,7 @@ Scope: Establish whether Eve can invoke Codex's existing desktop Computer Use th
   EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=5cdd84c66b04/21 entries; output=......                                                                   [100%] | 6 passed in 0.09s
 
 - [x] G6: Changed Python files pass lint and the existing voice, Telegram and daemon tests pass.
-  CHECK: bridge/.venv/bin/ruff check bridge/src/eve_bridge/codex_computer.py bridge/src/eve_bridge/telegram.py bridge/src/eve_bridge/telegram_images.py bridge/src/eve_bridge/rundown.py bridge/src/eve_bridge/daemon.py bridge/src/eve_bridge/voice_agent.py bridge/tests/test_codex_computer.py bridge/tests/test_rundown.py bridge/tests/test_telegram_images.py && bridge/.venv/bin/python -m pytest -q -p no:cacheprovider bridge/tests/test_telegram.py bridge/tests/test_voice_agent.py bridge/tests/test_daemon_*.py
+  CHECK: bridge/.venv/bin/ruff check bridge/src/eve_bridge/computer/codex_computer.py bridge/src/eve_bridge/chat/telegram.py bridge/src/eve_bridge/chat/telegram_images.py bridge/src/eve_bridge/chat/rundown.py bridge/src/eve_bridge/daemon.py bridge/src/eve_bridge/voice/voice_agent.py bridge/tests/test_codex_computer.py bridge/tests/test_rundown.py bridge/tests/test_telegram_images.py && bridge/.venv/bin/python -m pytest -q -p no:cacheprovider bridge/tests/test_telegram.py bridge/tests/test_voice_agent.py bridge/tests/test_daemon_*.py
   EXPECT: passed
   EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=5cdd84c66b04/21 entries; output=.......                                                                  [100%] | 223 passed in 25.13s
 

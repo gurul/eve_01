@@ -34,8 +34,9 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Optional
 
-from eve_bridge import jev, pricing
-from eve_bridge.eye_model import LABELS, ConversationContext, JevEyeModel
+from eve_bridge.core import pricing
+from eve_bridge.models import jev
+from eve_bridge.robot.eye_model import LABELS, ConversationContext, JevEyeModel
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/emotion"
@@ -208,8 +209,8 @@ def run_legacy(args: argparse.Namespace) -> int:
     results[0]["cost_usd"] = round(pricing.estimate_jev_cost(jev.METER.input_tokens), 5)
     results[0]["calls"] = jev.METER.calls
     if args.laya:
-        from eve_bridge.eye_model import LiveEyeModel
-        from eve_bridge.live_expressions import DEFAULT_MODEL
+        from eve_bridge.robot.eye_model import LiveEyeModel
+        from eve_bridge.robot.live_expressions import DEFAULT_MODEL
 
         path = Path(os.environ.get("EVE_EXPRESSION_MODEL", str(DEFAULT_MODEL))).expanduser()
         results.append(score("laya", LiveEyeModel(path), sets))

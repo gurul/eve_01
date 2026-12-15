@@ -7,10 +7,10 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import app_reflex
-from eve_bridge import task_router as tr
-from eve_bridge import typed_ask as ta
-from eve_bridge.app_reflex import ReflexFirstAgent
+from eve_bridge.computer import app_reflex
+from eve_bridge.computer.app_reflex import ReflexFirstAgent
+from eve_bridge.models import typed_ask as ta
+from eve_bridge.routing import task_router as tr
 
 APPS = ["Spotify", "Safari", "Google Chrome", "System Settings", "Notes", "Warp", "TV", "Messages", "Slack"]
 

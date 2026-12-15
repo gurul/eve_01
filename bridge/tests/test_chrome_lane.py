@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from eve_bridge.agent_contract import AgentEvent
-from eve_bridge.chrome_lane import ChromeLaneAgent
+from eve_bridge.computer.agent_contract import AgentEvent
+from eve_bridge.computer.chrome_lane import ChromeLaneAgent
 
 
 class Planner:
@@ -147,7 +147,7 @@ def test_chrome_approval_is_asked_in_the_owners_telegram_chat() -> None:
 def test_a_dead_connection_is_replaced_on_the_next_connect() -> None:
     from types import SimpleNamespace
 
-    from eve_bridge.browser_lane import BrowserLane, BrowserLaneConfig
+    from eve_bridge.computer.browser_lane import BrowserLane, BrowserLaneConfig
 
     lane = BrowserLane(BrowserLaneConfig(attach=True))
     events = []
@@ -215,7 +215,7 @@ def test_after_codex_took_over_the_picture_is_codexs_tab() -> None:
 def test_the_telegram_screenshot_prefers_the_browser_and_falls_back_to_the_desktop(tmp_path) -> None:
     from typing import Optional
 
-    from eve_bridge.telegram import TelegramConfig, TelegramInlet
+    from eve_bridge.chat.telegram import TelegramConfig, TelegramInlet
 
     sent: list[tuple[str, str]] = []
 

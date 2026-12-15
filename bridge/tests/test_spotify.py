@@ -10,7 +10,7 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import spotify as S
+from eve_bridge.apps import spotify as S
 
 TRACK = {"name": "One More Time", "uri": "spotify:track:1", "duration_ms": 320000,
          "artists": [{"name": "Daft Punk"}],

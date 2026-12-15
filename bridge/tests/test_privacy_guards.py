@@ -40,9 +40,11 @@ from test_telegram import CFG as TG_CFG
 from test_telegram import FakeApi, FakeCreate, Rig, call, say, tap_update
 from test_voice_agent import FakeAgent, FakeConnection, _eventually, _session, _tool_call
 
-from eve_bridge import claude_mem, dream, mem0_memory, recall, records, telegram, think, transcripts
+from eve_bridge.chat import telegram
 from eve_bridge.daemon import Daemon
-from eve_bridge.memory_bus import MemoryBus
+from eve_bridge.memory import claude_mem, dream, mem0_memory, recall, records, transcripts
+from eve_bridge.memory.memory_bus import MemoryBus
+from eve_bridge.models import think
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -239,9 +241,9 @@ def test_every_leak_detector_catches_a_planted_leak(tmp_path: Path, caplog: pyte
     assert stray_copies(tmp_path, home, word) == [planted]
 
     caplog.set_level(logging.DEBUG)
-    logging.getLogger("eve_bridge.telegram").info("clean line")
+    logging.getLogger("eve_bridge.chat.telegram").info("clean line")
     assert logged(caplog.records, word) == []
-    logging.getLogger("eve_bridge.telegram").info("said: %s", word)
+    logging.getLogger("eve_bridge.chat.telegram").info("said: %s", word)
     assert logged(caplog.records, word) == [f"said: {word}"]
 
     assert asks_to_store([{"store": False}]) == []

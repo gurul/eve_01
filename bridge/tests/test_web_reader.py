@@ -12,9 +12,12 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import firecrawl, search_router, spend, tinyfish, watch, web_reader, websearch
-from eve_bridge.agent_contract import AgentEvent
-from eve_bridge.web_reader import ReaderConfig, WebReaderAgent
+from eve_bridge.computer import web_reader
+from eve_bridge.computer.agent_contract import AgentEvent
+from eve_bridge.computer.web_reader import ReaderConfig, WebReaderAgent
+from eve_bridge.core import spend
+from eve_bridge.routing import search_router
+from eve_bridge.services import firecrawl, tinyfish, watch, websearch
 
 PAGES = [{"url": "https://www.weather.example/denver", "title": "Denver forecast", "markdown": "Sat: snow, 28F."},
          {"url": "https://news.example/denver", "title": "Denver news", "markdown": "Storm this weekend."}]
@@ -197,7 +200,7 @@ def test_a_failed_search_is_a_fetch_error_from_tinyfish(monkeypatch: pytest.Monk
 
 
 def test_the_switch(monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import browser_router
+    from eve_bridge.routing import browser_router
 
     assert web_reader.configured({}).enabled is False                                   # no key
     assert web_reader.configured({"TINYFISH_API_KEY": "tf-x"}).enabled is browser_router.SHIPPED

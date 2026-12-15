@@ -18,9 +18,10 @@ from test_link_chat import FakeInlet, events, http, messages, real_rig, serve, s
 from test_link_uploads import jpeg, turn_with, upload
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, call, say
 
-from eve_bridge import link_chat, link_reactions, telegram
-from eve_bridge.link_reactions import Reactions, clean
-from eve_bridge.link_uploads import UploadStore
+from eve_bridge.chat import telegram
+from eve_bridge.link import link_chat, link_reactions
+from eve_bridge.link.link_reactions import Reactions, clean
+from eve_bridge.link.link_uploads import UploadStore
 
 CID = "c-0123456789"           # a client_id the app sends: also the turn's id, so the page knows its bubble
 
@@ -264,7 +265,7 @@ def test_a_photo_from_the_app_wears_eyes_while_eve_reads_it_and_they_go_when_the
 
 
 def test_a_telegram_photo_for_eve_still_gets_no_eyes(tmp_path: Path) -> None:
-    from eve_bridge import telegram_images as media
+    from eve_bridge.chat import telegram_images as media
 
     class Photo(FakeApi):
         async def receive_image(self, item: Any) -> Any:

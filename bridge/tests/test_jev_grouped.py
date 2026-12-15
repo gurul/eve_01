@@ -5,8 +5,9 @@ from __future__ import annotations
 import itertools
 from typing import Any
 
-from eve_bridge import fast_lane, typed_ask
-from eve_bridge.typed_ask import STEP_NONE, ask_jev_step, ask_jev_step_grouped, make_step_asker
+from eve_bridge.computer import fast_lane
+from eve_bridge.models import typed_ask
+from eve_bridge.models.typed_ask import STEP_NONE, ask_jev_step, ask_jev_step_grouped, make_step_asker
 
 
 def clock() -> float:
@@ -136,7 +137,7 @@ class _Senses:
 
 
 def _snapshot(n: int):
-    from eve_bridge.ax_candidates import Candidate, Snapshot
+    from eve_bridge.computer.ax_candidates import Candidate, Snapshot
 
     els = tuple(Candidate(id=str(i), role="button", label=f"Thing {i}", value="", frame=(10, 10 + 30 * i, 80, 20),
                           actions=("AXPress",), enabled=True, app="App", in_content=False, in_dialog=False,

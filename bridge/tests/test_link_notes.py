@@ -12,7 +12,8 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import link_notes, second_brain
+from eve_bridge.link import link_notes
+from eve_bridge.memory import second_brain
 
 
 def vault(tmp_path: Path) -> Path:

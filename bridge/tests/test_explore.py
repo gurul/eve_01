@@ -16,9 +16,9 @@ from types import MethodType, SimpleNamespace
 
 import pytest
 
-from eve_bridge import explore
-from eve_bridge.caption_pager import CaptionPager
-from eve_bridge.explore import (
+from eve_bridge.robot import explore
+from eve_bridge.robot.caption_pager import CaptionPager
+from eve_bridge.robot.explore import (
     LOOK_INTERVAL_SECS,
     PAN_PITCHES,
     PAN_YAWS,
@@ -46,7 +46,7 @@ from eve_bridge.explore import (
     note_line,
     read_notes,
 )
-from eve_bridge.vision import Frame
+from eve_bridge.robot.vision import Frame
 
 W, H = 160, 120
 
@@ -508,7 +508,7 @@ def test_data_url() -> None:
 def test_note_taker_appends_and_logs(tmp_path: Path, caplog) -> None:
     client = _FakeClient("Two mugs by the window.")
     taker = NoteTaker(client, tmp_path, wall=lambda: datetime(2026, 9, 5, 15, 30))
-    with caplog.at_level(logging.INFO, logger="eve_bridge.explore"):
+    with caplog.at_level(logging.INFO, logger="eve_bridge.robot.explore"):
         path = asyncio.run(taker.take(Note(_frame(9), 20, 40)))
     taker.stop()
     assert path == tmp_path / "2026-09-05.md"
@@ -521,7 +521,7 @@ def test_note_taker_appends_and_logs(tmp_path: Path, caplog) -> None:
 def test_note_taker_failure_skips_and_logs_once_per_ten_minutes(tmp_path: Path, caplog) -> None:
     clock = {"t": 0.0}
     taker = NoteTaker(_FakeClient(fail=RuntimeError("boom")), tmp_path, clock=lambda: clock["t"])
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.explore"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.robot.explore"):
         assert asyncio.run(taker.take(Note(_frame(), 0, 40))) is None
         clock["t"] = 100.0
         assert asyncio.run(taker.take(Note(_frame(), 0, 40))) is None
@@ -536,14 +536,14 @@ def test_note_taker_failure_skips_and_logs_once_per_ten_minutes(tmp_path: Path, 
 
 def test_note_taker_timeout(tmp_path: Path, caplog) -> None:
     taker = NoteTaker(_FakeClient(delay=0.2), tmp_path, timeout=0.02)
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.explore"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.robot.explore"):
         assert asyncio.run(taker.take(Note(_frame(), 0, 40))) is None
     taker.stop()
     assert "timed out" in caplog.text
 
 
 def test_make_note_client_without_key_is_none(caplog) -> None:
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.explore"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.robot.explore"):
         assert explore.make_note_client(_cfg(), environ={}) is None
     assert "OPENROUTER_API_KEY not set" in caplog.text
 

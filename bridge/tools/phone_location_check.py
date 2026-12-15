@@ -22,7 +22,8 @@ from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge import envfile, phone_location  # noqa: E402
+from eve_bridge.apps import phone_location  # noqa: E402
+from eve_bridge.core import envfile
 
 LIVE_MIN = 30
 KEYS = (phone_location.SWITCH, phone_location.FILE_ENV)

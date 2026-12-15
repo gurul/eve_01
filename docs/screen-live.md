@@ -103,10 +103,10 @@ it (`GET /api/link/controls` does not name it).
 
 | File | What it holds |
 |---|---|
-| `bridge/src/eve_bridge/screen_live.py` | The switch, the two sources, the fitting loop, the frame loop, the panel. |
-| `bridge/src/eve_bridge/live_video.py` | The viewers, shared with the camera: the tunnel stream and the WebRTC peers. |
-| `bridge/src/eve_bridge/obsbot_panel.py` | `Capture`: one source for every viewer, the newest frame only. |
-| `bridge/src/eve_bridge/app_registry.py` | The `screen` slot (`hidden=True`). |
-| `bridge/src/eve_bridge/telegram.py` | `TelegramInlet.task_view()`: "browser", "desktop" or "". |
+| `bridge/src/eve_bridge/apps/screen_live.py` | The switch, the two sources, the fitting loop, the frame loop, the panel. |
+| `bridge/src/eve_bridge/link/live_video.py` | The viewers, shared with the camera: the tunnel stream and the WebRTC peers. |
+| `bridge/src/eve_bridge/apps/obsbot_panel.py` | `Capture`: one source for every viewer, the newest frame only. |
+| `bridge/src/eve_bridge/apps/app_registry.py` | The `screen` slot (`hidden=True`). |
+| `bridge/src/eve_bridge/chat/telegram.py` | `TelegramInlet.task_view()`: "browser", "desktop" or "". |
 | `bridge/src/eve_bridge/daemon.py` | Gives the hub the chat's `task_view` (`Daemon._task_view`). |
 | `bridge/tests/test_screen_live.py` | The tests. None reads the real screen. |

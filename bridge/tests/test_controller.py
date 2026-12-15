@@ -6,7 +6,7 @@ import asyncio
 import functools
 from typing import Any
 
-from eve_bridge import controller
+from eve_bridge.robot import controller
 
 
 def run(test):
@@ -123,8 +123,8 @@ async def test_the_controller_gets_the_heartbeat_with_no_robot_plugged_in() -> N
     # itself offline after 30 s and refuses hold to talk.
     from types import SimpleNamespace
 
+    from eve_bridge.core.state import State
     from eve_bridge.daemon import Daemon
-    from eve_bridge.state import State
 
     ctl, _ = make()
     ctl.link.plug(True)

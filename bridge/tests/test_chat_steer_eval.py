@@ -116,7 +116,7 @@ def test_duplicate_acts_counts_extra_runs_of_one_acting_call() -> None:
 
 def test_no_real_executor_is_reachable(runs: dict[str, dict]) -> None:
     sys.path.insert(0, str(BRIDGE / "src"))
-    from eve_bridge import tool_gate
+    from eve_bridge.core import tool_gate
 
     for run in runs.values():
         for r in run["rows"]:
@@ -137,7 +137,7 @@ def test_the_web_stub_is_a_read_and_answers_canned_words() -> None:
     sys.path.insert(0, str(BRIDGE / "src"))
     import chat_steer_eval as cs
 
-    from eve_bridge import tool_gate
+    from eve_bridge.core import tool_gate
 
     for name in cs.WEB_TOOLS:
         assert tool_gate.policy(name) == "read" and not tool_gate.acting(name, {})
@@ -147,7 +147,8 @@ def test_the_web_stub_is_a_read_and_answers_canned_words() -> None:
 
 def test_the_drivable_tools_are_listed_gated_and_offered(runs: dict[str, dict]) -> None:
     sys.path.insert(0, str(BRIDGE / "src"))
-    from eve_bridge import google_rest, tool_gate
+    from eve_bridge.core import tool_gate
+    from eve_bridge.services import google_rest
 
     listed = json.loads(TOOLS.read_text())
     withdraw = json.loads((BRIDGE / "tests" / "fixtures" / "gate_withdraw_tools.json").read_text())["tools"]
@@ -204,7 +205,7 @@ def test_the_quick_answer_stub_answers_only_known_sources() -> None:
     sys.path.insert(0, str(BRIDGE / "src"))
     import chat_steer_eval as cs
 
-    from eve_bridge import quick_answers as qa
+    from eve_bridge.routing import quick_answers as qa
 
     assert asyncio.run(cs.quick_get(qa.GEOCODE_URL, {"name": "lisbon"}))["results"][0]["name"] == "Lisbon"
     assert asyncio.run(cs.quick_get(qa.FORECAST_URL, {})) is cs.QUICK_FORECAST

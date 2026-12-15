@@ -17,8 +17,16 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import vault as vlt
-from eve_bridge.vault import Keychain, Refused, Vault, VaultError, canonical_origin, site_allows, totp
+from eve_bridge.computer import vault as vlt
+from eve_bridge.computer.vault import (
+    Keychain,
+    Refused,
+    Vault,
+    VaultError,
+    canonical_origin,
+    site_allows,
+    totp,
+)
 
 
 class FakeSecurity:

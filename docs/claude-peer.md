@@ -1,6 +1,6 @@
 # Talking to a running Claude Code session (claude_peer)
 
-`bridge/src/eve_bridge/claude_peer.py` lets eve put the owner's words into any
+`bridge/src/eve_bridge/coding/claude_peer.py` lets eve put the owner's words into any
 live Claude Code session on the Mac, and hear a session's answer, through
 Claude Code's own cross-session messaging. It is what the Work tab uses to talk
 to a session that is already running in Warp, Terminal, an IDE or tmux, without

@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 from test_computer_agent import FakeClient, FakeWorker, _agent, _message, _response
 
-from eve_bridge import plan_contract as pc
-from eve_bridge import task_router
-from eve_bridge.computer_agent import PLAN_EXEC_DEFAULT, AgentConfig, configured
+from eve_bridge.computer import plan_contract as pc
+from eve_bridge.computer.computer_agent import PLAN_EXEC_DEFAULT, AgentConfig, configured
+from eve_bridge.routing import task_router
 
 PLAN = {"needs_eyes": False, "why": "", "final_say": "Calendar is on the year view.", "success": None, "steps": [
     {"kind": "open_app", "target": "Calendar", "label_hint": "", "text": "", "key": "", "expect": None,

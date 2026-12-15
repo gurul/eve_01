@@ -26,9 +26,11 @@ from test_link_chat import FakeInlet, events, store_at, two_lines
 from test_lite_link_channel import FakeChannel, answers, door, req, until
 from test_phone_call import Brain, Voice
 
-from eve_bridge import link_chat, lite_rtc, phone_call
-from eve_bridge.lite_rtc import RtcError, RtcHub, rewrite_local_candidates
-from eve_bridge.phone_call import PhoneCalls
+from eve_bridge.link import link_chat
+from eve_bridge.lite import lite_rtc
+from eve_bridge.lite.lite_rtc import RtcError, RtcHub, rewrite_local_candidates
+from eve_bridge.voice import phone_call
+from eve_bridge.voice.phone_call import PhoneCalls
 
 aiortc = pytest.importorskip("aiortc")
 av = pytest.importorskip("av")
@@ -471,14 +473,14 @@ SESSION = """
 import asyncio, json, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from eve_bridge import profile
+from eve_bridge.core import profile
 profile.install_firewall("enforce")
 import test_lite_rtc_loopback as t
 from test_link_chat import FakeInlet, store_at, two_lines
 from test_lite_link_channel import answers, door, req, until
 from test_phone_call import Brain
-from eve_bridge.lite_rtc import RtcHub
-from eve_bridge.phone_call import PhoneCalls
+from eve_bridge.lite.lite_rtc import RtcHub
+from eve_bridge.voice.phone_call import PhoneCalls
 
 async def go(tmp):
     inlet = FakeInlet(store_at(tmp), two_lines)
@@ -524,7 +526,7 @@ def test_a_webrtc_session_under_the_lite_firewall_starts_no_program_and_opens_no
     """The process firewall eve lite runs under (profile.install_firewall) refuses every program but three and the
     private folders. One whole session, a turn over link and a call with eve's spoken answer, runs under it in a
     subprocess (an audit hook cannot be removed) and is refused nothing; then a program start is (the control)."""
-    profile = pytest.importorskip("eve_bridge.profile")
+    profile = pytest.importorskip("eve_bridge.core.profile")
     if not hasattr(profile, "install_firewall") or not hasattr(profile, "firewall_counts"):
         pytest.skip("profile.py has no process firewall yet")
     home, work = tmp_path / "home", tmp_path / "work"

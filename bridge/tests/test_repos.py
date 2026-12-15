@@ -1,4 +1,4 @@
-"""Repos (eve_bridge/repos.py, docs/repos.md): questions about the owner's code, answered by a read-only, headless
+"""Repos (eve_bridge/apps/repos.py, docs/repos.md): questions about the owner's code, answered by a read-only, headless
 Claude Code session in the repository, with follow-ups in the same thread. Claude Code is a stub here."""
 
 from __future__ import annotations
@@ -12,8 +12,9 @@ from pathlib import Path
 
 import pytest
 
-import eve_bridge.repos as app_mod
-from eve_bridge import app_registry, tool_gate
+import eve_bridge.apps.repos as app_mod
+from eve_bridge.apps import app_registry
+from eve_bridge.core import tool_gate
 
 # A stand-in for claude: logs its argv, its cwd and whether it got an API key, then answers per MODE.
 STUB = """import json, os, sys, time

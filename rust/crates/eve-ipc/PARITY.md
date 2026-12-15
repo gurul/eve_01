@@ -4,7 +4,7 @@ Status: complete
 ## Modules
 | Python | Rust |
 |---|---|
-| `bridge/src/eve_bridge/ipc.py` | `src/lib.rs`, plus `src/pyjson.rs` for the `json.loads` it calls and `src/printable.rs` for `str.isprintable()` (tests in `src/tests.rs`) |
+| `bridge/src/eve_bridge/core/ipc.py` | `src/lib.rs`, plus `src/pyjson.rs` for the `json.loads` it calls and `src/printable.rs` for `str.isprintable()` (tests in `src/tests.rs`) |
 
 ## API
 | Python | Rust | Notes |

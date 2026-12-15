@@ -6,8 +6,8 @@ import asyncio
 from types import MethodType, SimpleNamespace
 from typing import Any
 
-from eve_bridge import typed_ask as ta
 from eve_bridge.daemon import Daemon
+from eve_bridge.models import typed_ask as ta
 
 
 def answers(**nouls: float) -> dict[str, Any]:

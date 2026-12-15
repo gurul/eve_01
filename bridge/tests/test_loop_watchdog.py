@@ -4,9 +4,9 @@ import logging
 import signal
 import time
 
-from eve_bridge.loop_watchdog import PET_SECS, LoopWatchdog, register_dump_signal
+from eve_bridge.core.loop_watchdog import PET_SECS, LoopWatchdog, register_dump_signal
 
-LOGGER = "eve_bridge.loop_watchdog"
+LOGGER = "eve_bridge.core.loop_watchdog"
 
 
 def _hold_the_loop(secs: float) -> None:

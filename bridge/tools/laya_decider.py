@@ -17,14 +17,14 @@ from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge.decider import WARMUP_CONTEXT, WARMUP_OBJECTIVE, WARMUP_OPTIONS, Decider  # noqa: E402
+from eve_bridge.models.decider import WARMUP_CONTEXT, WARMUP_OBJECTIVE, WARMUP_OPTIONS, Decider  # noqa: E402
 
 CHECKPOINT_FILES = ("model.safetensors", "rl_agent_config.json", "encoder/config.json", "tokenizer/tokenizer.json")
 
 
 def model_path() -> str:
     """The checkpoint directory the eye expressions use (live_expressions.DEFAULT_MODEL)."""
-    from eve_bridge.live_expressions import DEFAULT_MODEL
+    from eve_bridge.robot.live_expressions import DEFAULT_MODEL
 
     return str(DEFAULT_MODEL)
 

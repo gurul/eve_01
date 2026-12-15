@@ -12,8 +12,9 @@ import httpx
 import pytest
 from initdata import sign_init_data
 
-from eve_bridge import miniapp, spend
-from eve_bridge.miniapp import (
+from eve_bridge.core import spend
+from eve_bridge.link import miniapp
+from eve_bridge.link.miniapp import (
     MiniApp,
     MiniAppConfig,
     MiniAppServer,
@@ -206,7 +207,7 @@ def test_anyone_else_gets_nothing_and_the_chat_route_is_gone(tmp_path: Path) -> 
 @pytest.mark.parametrize("cap, want", [(0.0, None), (2.0, 2.0)])
 def test_me_reports_all_of_todays_spend_the_builds_share_and_the_cap_if_any(tmp_path: Path, cap: float,
                                                                             want) -> None:
-    from eve_bridge import spend
+    from eve_bridge.core import spend
 
     async def go():
         srv = run_server(tmp_path, cap=cap)
@@ -397,7 +398,7 @@ class SlowClaude:
         self.answers, self.gate, self.calls = list(answers), gate, 0
 
     async def __call__(self, messages, progress):
-        from eve_bridge.apps_maker import Generated
+        from eve_bridge.link.apps_maker import Generated
 
         self.calls += 1
         progress("thinking", 0)
@@ -417,7 +418,7 @@ class PhoneCheck:
         self.bad = bad
 
     async def __call__(self, html: str, *, seed=None):
-        from eve_bridge.app_check import CheckReport
+        from eve_bridge.link.app_check import CheckReport
 
         await asyncio.sleep(0.05)
         issues = ["Tapping Add threw TypeError."] if self.bad in html else []
@@ -492,7 +493,7 @@ def test_a_change_goes_to_the_app_named_by_its_slug_and_an_unknown_one_is_refuse
 def test_a_build_that_fails_says_why_and_what_today_cost(tmp_path: Path) -> None:
     class Refuses(SlowClaude):
         async def __call__(self, messages, progress):
-            from eve_bridge.apps_maker import Generated
+            from eve_bridge.link.apps_maker import Generated
 
             return Generated("I can't help with that.", dict(USAGE), "refusal")
 
@@ -626,7 +627,8 @@ def test_a_build_from_the_chat_door_also_holds_off_the_page(tmp_path: Path) -> N
 def test_the_daemon_shares_one_set_of_apps_being_changed_between_the_doors(monkeypatch) -> None:
     from types import SimpleNamespace
 
-    from eve_bridge import apps_maker, daemon
+    from eve_bridge import daemon
+    from eve_bridge.link import apps_maker
 
     pytest.importorskip("anthropic")
 
@@ -1336,7 +1338,7 @@ def test_an_app_reports_what_it_does_on_the_phone_to_the_log(tmp_path: Path, cap
         other = await raw(port, "POST", "/api/apps/reading-list/report", {"t": t, "platform": "ios"})
         return ok, forged, other
 
-    with caplog.at_level("INFO", logger="eve_bridge.miniapp"):
+    with caplog.at_level("INFO", logger="eve_bridge.link.miniapp"):
         ok, forged, other = with_server(app, body)
     assert ok.status_code == 200 and forged.status_code == 403 and other.status_code == 403
     lines = [r.getMessage() for r in caplog.records if "on the phone" in r.getMessage()]
@@ -1355,7 +1357,7 @@ def test_opening_loading_and_saving_an_app_are_logged(tmp_path: Path, caplog) ->
         await raw(port, "POST", "/api/apps/habit-tracker/load", {"t": t})
         return page
 
-    with caplog.at_level("INFO", logger="eve_bridge.miniapp"):
+    with caplog.at_level("INFO", logger="eve_bridge.link.miniapp"):
         page = with_server(app, body)
     said = " / ".join(r.getMessage() for r in caplog.records)
     assert page.status_code == 200 and "/eve.js" in page.text
@@ -1659,8 +1661,8 @@ class JourneyFails:
     """The phone check, faked: every page passes the script and fails one journey."""
 
     async def __call__(self, html: str, *, seed=None, journeys=None):
-        from eve_bridge.app_check import CheckReport
-        from eve_bridge.jev_verify import JourneyResult, JourneyRun
+        from eve_bridge.link.app_check import CheckReport
+        from eve_bridge.link.jev_verify import JourneyResult, JourneyRun
 
         run = JourneyRun(results=[JourneyResult("Add one", "step", steps=2, step=1, step_words='tap "Add"',
                                                 reason='tap "Add": could not find "Add" (the controls on screen: '
@@ -1671,7 +1673,7 @@ class JourneyFails:
 def test_the_page_hears_a_journey_problem_in_plain_words_and_a_failed_change_as_a_change(tmp_path: Path) -> None:
     class Refuses(SlowClaude):
         async def __call__(self, messages, progress):
-            from eve_bridge.apps_maker import Generated
+            from eve_bridge.link.apps_maker import Generated
 
             return Generated("I can't help with that.", dict(USAGE), "refusal")
 
@@ -1778,7 +1780,7 @@ def test_requests_from_before_results_were_kept_say_so_once(tmp_path: Path) -> N
 
 
 def test_the_lights_card_is_the_owners_only_and_drives_the_lights(tmp_path: Path) -> None:
-    from eve_bridge import lights
+    from eve_bridge.apps import lights
 
     applied: list = []
 

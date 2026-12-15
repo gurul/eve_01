@@ -15,7 +15,7 @@ import pytest
 from test_fast_lane import Effectors
 from test_plan_success_guard import Page, go, outcome, raw
 
-from eve_bridge import plan_contract as pc
+from eve_bridge.computer import plan_contract as pc
 
 
 def ok(url: str, host: Optional[str], query: str, here: str = "") -> bool:

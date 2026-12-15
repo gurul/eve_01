@@ -43,9 +43,11 @@ from unittest import mock
 
 import pytest
 
-from eve_bridge import _service_launchd, cli, installer, ipc, lite, lite_web, profile, service, web_auth
+from eve_bridge import cli
 from eve_bridge import daemon as daemon_mod
-from eve_bridge import update as update_mod
+from eve_bridge.core import _service_launchd, installer, ipc, profile, service
+from eve_bridge.core import update as update_mod
+from eve_bridge.lite import lite, lite_web, web_auth
 
 CANARY = "CANARY-NOT-A-KEY-7f3c"          # a one-time code and a key that are not token-shaped (AGENTS rule 2)
 PORT = 48780
@@ -54,7 +56,7 @@ INSTALLER = REPO / "install-lite.sh"
 SERVICE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 LITE_LABEL = "com.github.eve-bridge.lite"
 FULL_LABEL = "com.github.eve-bridge.daemon"
-BANNED = ("eve_bridge.daemon", "eve_bridge.ble", "bleak")
+BANNED = ("eve_bridge.daemon", "eve_bridge.robot.ble", "bleak")
 RUN = subprocess.run                      # the real one: the `programs` fixture replaces subprocess.run
 
 

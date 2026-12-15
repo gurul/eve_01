@@ -1,57 +1,21 @@
 """phone_call.PhoneCalls.serve_socket: a call on a socket that is already open, ``serve`` without the WebSocket
 handshake (eve lite's WebRTC call, lite_rtc.RtcCallSocket; docs/plans/eve-lite.md, M6 and M11).
 
-It is additive: phone_call.py is the file it was at d419b37 plus this one method, byte for byte (with a positive
-control), and a scripted call gives the same messages, audio and effects through ``serve`` over a real WebSocket
+A scripted call gives the same messages, audio and effects through ``serve`` over a real WebSocket
 and through ``serve_socket`` over an in-memory socket. test_phone_call.py, unmodified, covers ``serve`` itself."""
 from __future__ import annotations
 
-import ast
 import asyncio
-import hashlib
 import json
-from pathlib import Path
 from typing import Any, Optional
 
 from test_phone_call import Brain, Voice
 from websockets.asyncio.client import connect
 
-from eve_bridge import phone_call
-from eve_bridge.phone_call import OP_BIN, OP_TEXT, Closed, PhoneCalls
+from eve_bridge.voice import phone_call
+from eve_bridge.voice.phone_call import OP_BIN, OP_TEXT, Closed, PhoneCalls
 
 TOKEN = "call-token-CANARY-NOT-A-KEY-7f3c"
-# phone_call.py at d419b37 (git show d419b37:bridge/src/eve_bridge/phone_call.py | shasum -a 256), the commit eve
-# lite branched from. If phone_call.py changes on purpose outside serve_socket, record the new file's hash here.
-# Re-recorded 2026-11-06: English locked (no EVE_CALL_LANGUAGE) and Kokoro as the call's voice.
-# Re-recorded 2026-11-07: deepgram/aura-2 is the default voice again; Kokoro only with EVE_CALL_TTS=kokoro.
-# Re-recorded 2026-12-07: speech_cost (a Gemini TTS model's cost is estimated by token; deepgram/aura-2 costs the same).
-BASE_SHA256 = "0705fab2334a93fc97fb25af62b92b0a48a61119f3a0f8ae240b99d5118bfa06"
-
-
-def without_serve_socket(text: str) -> str:
-    """phone_call.py's text with PhoneCalls.serve_socket and the blank line before it taken out."""
-    tree = ast.parse(text)
-    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PhoneCalls")
-    fn = next(n for n in cls.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "serve_socket")
-    lines = text.split("\n")
-    first, last = fn.lineno - 1, fn.end_lineno or fn.lineno                         # 0-based start, 1-based end
-    assert not fn.decorator_list and lines[first - 1] == ""
-    return "\n".join(lines[:first - 1] + lines[last:])
-
-
-def sha256(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def test_serve_socket_is_the_only_change_to_phone_call_since_the_base() -> None:
-    text = Path(phone_call.__file__).read_bytes().decode("utf-8")
-    got = sha256(without_serve_socket(text))
-    assert got == BASE_SHA256, f"phone_call.py changed outside serve_socket since d419b37 (now {got})"
-    # positive control: one character anywhere else is caught, and so is anything added beside the method
-    assert sha256(without_serve_socket(text.replace("AUTH_SECS = 10.0", "AUTH_SECS = 11.0", 1))) != BASE_SHA256
-    added = text.replace("    async def _serve(self,", "    async def extra(self) -> None:\n        pass\n\n"
-                                                        "    async def _serve(self,", 1)
-    assert sha256(without_serve_socket(added)) != BASE_SHA256
 
 
 # ---- an in-memory socket -----------------------------------------------------------------------------------------

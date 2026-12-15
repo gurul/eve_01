@@ -1,6 +1,6 @@
 # Gates: Eve browser permissions and pictures
 
-OWNS: bridge/src/eve_bridge/codex_chat.py, bridge/src/eve_bridge/codex_computer.py, bridge/src/eve_bridge/codex_relay.py, bridge/src/eve_bridge/telegram.py, bridge/tests/test_codex_chat.py, bridge/tests/test_codex_permissions.py, bridge/tests/test_codex_computer.py, bridge/tests/test_codex_relay.py, bridge/tests/test_telegram.py, docs/codex-computer-use/README.md, docs/stackchan/telegram.md, README.md, docs/browser-delivery/**
+OWNS: bridge/src/eve_bridge/coding/codex_chat.py, bridge/src/eve_bridge/computer/codex_computer.py, bridge/src/eve_bridge/codex_relay.py, bridge/src/eve_bridge/chat/telegram.py, bridge/tests/test_codex_chat.py, bridge/tests/test_codex_permissions.py, bridge/tests/test_codex_computer.py, bridge/tests/test_codex_relay.py, bridge/tests/test_telegram.py, docs/codex-computer-use/README.md, docs/stackchan/telegram.md, README.md, docs/browser-delivery/**
 
 Scope: Honor ordinary website access, send the correct browser picture, and start a fresh Codex chat in an accessible saved folder from Telegram. The owner's later request replaces existing-task selection.
 
@@ -23,7 +23,7 @@ Scope: Honor ordinary website access, send the correct browser picture, and star
   EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=9b77915ca749/21 entries; output=............                                                             [100%] | 84 passed in 0.78s
 
 - [x] G3: Changed Python passes lint and the patch has no whitespace errors.
-  CHECK: bridge/.venv/bin/ruff check bridge/src/eve_bridge/codex_chat.py bridge/src/eve_bridge/codex_computer.py bridge/src/eve_bridge/codex_relay.py bridge/src/eve_bridge/telegram.py bridge/tests/test_codex_chat.py bridge/tests/test_codex_permissions.py bridge/tests/test_codex_computer.py bridge/tests/test_codex_relay.py bridge/tests/test_telegram.py && git diff --check
+  CHECK: bridge/.venv/bin/ruff check bridge/src/eve_bridge/coding/codex_chat.py bridge/src/eve_bridge/computer/codex_computer.py bridge/src/eve_bridge/codex_relay.py bridge/src/eve_bridge/chat/telegram.py bridge/tests/test_codex_chat.py bridge/tests/test_codex_permissions.py bridge/tests/test_codex_computer.py bridge/tests/test_codex_relay.py bridge/tests/test_telegram.py && git diff --check
   EXPECT: All checks passed
   EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=9b77915ca749/21 entries; output=All checks passed!
 

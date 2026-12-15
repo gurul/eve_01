@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from eve_bridge import ipc
+from eve_bridge.core import ipc
 from eve_bridge.hooks._client import post
 
 

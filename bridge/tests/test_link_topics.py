@@ -8,8 +8,8 @@ from pathlib import Path
 
 from test_link_chat import FakeInlet, at, http, serve, store_at
 
-from eve_bridge import link_chat, link_topics
-from eve_bridge.link_topics import Bookmarks, Titler, segment
+from eve_bridge.link import link_chat, link_topics
+from eve_bridge.link.link_topics import Bookmarks, Titler, segment
 
 
 def row(i: int, t: float, role: str = "owner", text: str = "hi") -> dict:
@@ -185,7 +185,7 @@ def test_a_list_titles_in_the_background_without_racing_the_reply(tmp_path: Path
 # ---- infinite scroll: ?before=<message id> ------------------------------------------------------------------------
 
 def test_older_pages_reach_the_first_day_in_order(tmp_path: Path) -> None:
-    from eve_bridge.link_chat import HISTORY_LIMIT, read_before, read_messages
+    from eve_bridge.link.link_chat import HISTORY_LIMIT, read_before, read_messages
 
     store = store_at(tmp_path)
     for d in range(1, 6):                                       # five days, 60 lines each: 300 lines

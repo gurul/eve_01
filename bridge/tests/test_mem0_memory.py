@@ -13,10 +13,10 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import mem0_memory
-from eve_bridge.mem0_memory import Mem0Config, OwnerMemory, configured, mem0_config
-from eve_bridge.recall import RecallConfig
-from eve_bridge.transcripts import TranscriptConfig, Transcripts
+from eve_bridge.memory import mem0_memory
+from eve_bridge.memory.mem0_memory import Mem0Config, OwnerMemory, configured, mem0_config
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts
 
 DAY = "2026-09-20"
 
@@ -258,7 +258,7 @@ def test_a_day_goes_in_as_user_and_assistant_messages_dated_with_channel_and_onc
 def test_a_line_kept_as_outside_words_goes_in_as_a_placeholder(tmp_path: Path) -> None:
     """Round-4 review: mem0 ingested a reply written after a read (``out``) whole, so a page's words could become a
     memory of the owner. It keeps its place, with its words left out, as the dream's day_text does."""
-    from eve_bridge import transcripts as transcripts_mod
+    from eve_bridge.memory import transcripts as transcripts_mod
 
     mem, fake = index(tmp_path)
     t = Transcripts(TranscriptConfig(enabled=True, root=tmp_path / "tx"), wall=lambda: at(23))
@@ -431,7 +431,7 @@ def test_extraction_and_embeddings_go_to_openrouter_with_no_openai_key(tmp_path:
     assert sent[-1]["max_completion_tokens"] == mem0_memory.EXTRACT_MAX_OUTPUT_TOKENS
     import openai
 
-    from eve_bridge import openrouter
+    from eve_bridge.models import openrouter
 
     real.embedding_model.client = openrouter.client(http_client=openai.DefaultHttpxClient(
         transport=httpx2.MockTransport(embed_reply)))

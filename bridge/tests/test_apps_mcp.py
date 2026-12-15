@@ -16,8 +16,8 @@ from typing import Any, Callable
 import httpx
 import pytest
 
-from eve_bridge import apps_mcp, google_rest
-from eve_bridge.apps_mcp import AppsBridge, AppsConfig, McpClient, McpError
+from eve_bridge.services import apps_mcp, google_rest
+from eve_bridge.services.apps_mcp import AppsBridge, AppsConfig, McpClient, McpError
 
 
 def cfg(tmp_path: Path, environ: dict[str, str] | None = None, **policy: str) -> AppsConfig:
@@ -692,7 +692,7 @@ def test_maps_links_follow_googles_url_scheme() -> None:
 
 
 def test_an_event_is_compacted_for_the_model_and_keeps_what_meet_reads() -> None:
-    from eve_bridge import meet
+    from eve_bridge.voice import meet
 
     raw = {"kind": "calendar#event", "etag": "\"1\"", "id": "e1", "status": "confirmed", "htmlLink": "https://g/e1",
            "created": "x", "updated": "x", "summary": "Standup", "description": "Agenda. " + "y" * 900 +

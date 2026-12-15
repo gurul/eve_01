@@ -24,7 +24,7 @@ async def main() -> int:
     index.write_text(json.dumps({"items": [{"handle": "v_check000", "kind": "card", "label": "Check", "origin": ""}]}))
     os.environ["EVE_VAULT_INDEX"] = str(index)
     os.environ["EVE_VAULT_KEYCHAIN"] = str(tmp / "none.keychain-db")
-    from eve_bridge.codex_computer import VAULT_INSTRUCTIONS, CodexComputerAgent
+    from eve_bridge.computer.codex_computer import VAULT_INSTRUCTIONS, CodexComputerAgent
 
     async def no_answer(_: str) -> str:
         return "no"

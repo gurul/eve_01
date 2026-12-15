@@ -9,7 +9,9 @@ from typing import Any
 import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, run_rig, say, settle
 
-from eve_bridge import link_chat, muse_cards, muse_pi, telegram
+from eve_bridge.apps import muse_cards, muse_pi
+from eve_bridge.chat import telegram
+from eve_bridge.link import link_chat
 
 LIST = ("Here are three laptops under $1,300:\n\n"
         "1. Aero 14: $1,299.50, 14 inch, 18 hours of battery\n"

@@ -38,7 +38,7 @@ say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
 tell() {   # one line to the owner's phone through eve's own notifications (notify.py); never fails the run
   "$PY" - "$1" <<'EOF' >/dev/null 2>&1 || true
 import sys
-from eve_bridge import notify
+from eve_bridge.core import notify
 token = notify.read_token()
 if token:
     notify.post_once(token, sys.argv[1], notify.configured().base)
@@ -169,7 +169,7 @@ git -C "$WT" add ios/EveLink/Web/package.json ios/EveLink/Web/pnpm-lock.yaml ios
   ios/EveLink/Packages/EveChat/Package.swift ios/EveLink/Packages/EveChat/Package.resolved \
   ios/EveLink/Packages/EveCards/Sources/EveCardCore/Resources/card-catalog.json \
   ios/EveLink/Packages/EveCards/Tests/EveCardCoreTests/Fixtures/card-parity.json \
-  bridge/src/eve_bridge/json_render_prompt.txt docs/app-chat.md
+  bridge/src/eve_bridge/link/json_render_prompt.txt docs/app-chat.md
 git -C "$WT" commit -q -m "json-render: $have -> $want
 
 Nightly update (tools/json_render_update.sh): the card rules, the Swift catalog

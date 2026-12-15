@@ -56,15 +56,15 @@ from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge import jev_verify as jv  # noqa: E402
-from eve_bridge.typed_ask import StepAnswer, StepGates, fit_step_gates  # noqa: E402
+from eve_bridge.link import jev_verify as jv  # noqa: E402
+from eve_bridge.models.typed_ask import StepAnswer, StepGates, fit_step_gates  # noqa: E402
 
 ENV_FILE = Path.home() / ".config" / "eve-bridge" / "env"
 EXPECT_GRID = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95)
 
 
 def owner_env() -> dict[str, str]:
-    from eve_bridge.envfile import parse_env_file
+    from eve_bridge.core.envfile import parse_env_file
 
     try:
         file = parse_env_file(ENV_FILE.read_text())
@@ -85,14 +85,15 @@ def cid(*parts: Any) -> str:
 # ---- write: Claude writes each app's journeys ---------------------------------------------------------------
 
 async def write(out: Path, dirs: list[Path], model: str) -> None:
-    from eve_bridge import apps_maker, openrouter
+    from eve_bridge.link import apps_maker
+    from eve_bridge.models import openrouter
 
     env = owner_env()
     client = openrouter.anthropic_client(env["OPENROUTER_API_KEY"])     # Claude through OpenRouter
     apps = sorted({p.parent for d in dirs for p in d.glob("*/index.html")})
     (out / "apps").mkdir(parents=True, exist_ok=True)
     spent = 0.0
-    from eve_bridge.miniapp import cost_usd
+    from eve_bridge.link.miniapp import cost_usd
 
     async def one(i: int, src: Path) -> float:
         name = f"{src.name}--{i}"
@@ -189,7 +190,7 @@ class Oracle:
 async def record(out: Path) -> None:
     from playwright.async_api import async_playwright
 
-    from eve_bridge import app_check
+    from eve_bridge.link import app_check
 
     steps: list[dict[str, Any]] = []
     expects: list[dict[str, Any]] = []
@@ -339,7 +340,7 @@ def build_cases(out: Path) -> dict[str, list[dict[str, Any]]]:
 # ---- ask: Jev answers every case ------------------------------------------------------------------------------
 
 def ask(out: Path, jobs: int) -> None:
-    from eve_bridge import jev
+    from eve_bridge.models import jev
 
     env = owner_env()
     url, key, model = jev.route_config(env)

@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 import pytest
 from test_watch_security import _Quiet, _serve, loopback_is_public  # noqa: F401
 
-from eve_bridge import watch
+from eve_bridge.services import watch
 
 
 @pytest.mark.usefixtures("loopback_is_public")

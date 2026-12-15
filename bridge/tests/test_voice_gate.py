@@ -11,7 +11,7 @@ import base64
 import struct
 from typing import Optional, Sequence
 
-from eve_bridge import voice_gate as vg
+from eve_bridge.voice import voice_gate as vg
 
 BLOCK = 8                      # samples per fake block
 OWNER, OTHER, THIRD = 1000, 2000, 3000

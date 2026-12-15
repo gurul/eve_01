@@ -9,7 +9,7 @@ import re
 
 import pytest
 
-from eve_bridge import meet
+from eve_bridge.voice import meet
 
 playwright_api = pytest.importorskip("playwright.sync_api")
 

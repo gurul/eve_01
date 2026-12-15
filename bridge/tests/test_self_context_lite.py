@@ -15,7 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import self_context, telegram, think
+from eve_bridge.chat import self_context, telegram
+from eve_bridge.models import think
 
 PLACEHOLDER = "placeholder-not-a-key"
 # eve lite's environment as profile.apply leaves it, for the switches these lines read (profile.LITE_FORCED's)
@@ -125,10 +126,10 @@ def test_the_lite_block_never_imports_the_voice_the_ears_or_the_mini_app(tmp_pat
     """eve lite's process never loads full eve's voice halves or Mini App to describe them: a fresh interpreter."""
     code = textwrap.dedent(f"""
         import json, sys
-        from eve_bridge import self_context
+        from eve_bridge.chat import self_context
         self_context.lines({LITE_ENV!r})
-        print(json.dumps(sorted(m for m in ("eve_bridge.voice_agent", "eve_bridge.ears", "eve_bridge.miniapp",
-                                             "eve_bridge.computer_agent", "eve_bridge.lights") if m in sys.modules)))
+        print(json.dumps(sorted(m for m in ("eve_bridge.voice.voice_agent", "eve_bridge.voice.ears", "eve_bridge.link.miniapp",
+                                             "eve_bridge.computer.computer_agent", "eve_bridge.apps.lights") if m in sys.modules)))
     """)
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(tmp_path)}
     out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=120)

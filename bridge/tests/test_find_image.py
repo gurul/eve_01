@@ -7,7 +7,7 @@ import os
 
 import pytest
 
-from eve_bridge import events, find_image
+from eve_bridge.apps import events, find_image
 
 
 def page(src: str, w: int, h: int, title: str = "Climate Pledge Arena", index: int = 1) -> dict:
@@ -69,7 +69,7 @@ def test_the_brain_is_offered_the_tool_when_on() -> None:
 def test_only_an_app_turn_is_offered_the_picture_tool(monkeypatch: pytest.MonkeyPatch) -> None:
     from test_telegram import FakeApi, FakeCreate, Rig
 
-    from eve_bridge import telegram
+    from eve_bridge.chat import telegram
 
     monkeypatch.setenv("EVE_FIND_IMAGE", "1")
     rig = Rig(FakeApi(), FakeCreate())

@@ -1,7 +1,7 @@
 # The New York Times
 
 eve reads The New York Times with five tools, in the chat, the app chat and out loud
-(`bridge/src/eve_bridge/nyt.py`). Four of them need an NYT API key. One, `nyt_headlines`, also works without a key.
+(`bridge/src/eve_bridge/apps/nyt.py`). Four of them need an NYT API key. One, `nyt_headlines`, also works without a key.
 
 | Tool | API | What it answers | Needs the key |
 |---|---|---|---|

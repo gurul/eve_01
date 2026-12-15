@@ -27,8 +27,10 @@ from test_telegram import (
     update,
 )
 
-from eve_bridge import agentcard, phone_call, self_context, telegram
+from eve_bridge.chat import self_context, telegram
 from eve_bridge.daemon import Daemon
+from eve_bridge.services import agentcard
+from eve_bridge.voice import phone_call
 
 ARGS = {"conversation_id": "conversation-1", "cart_hashes": ["0123456789abcdef"]}
 

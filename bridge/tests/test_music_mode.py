@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from eve_bridge import music_mode as M
-from eve_bridge import spotify as S
+from eve_bridge.apps import spotify as S
+from eve_bridge.robot import music_mode as M
 
 
 class FakeSpotify:
@@ -192,7 +192,7 @@ def test_spotify_mode_by_words_and_by_the_tool() -> None:
 # ---- the controller keeps the mode for a board that reconnects ----
 
 def test_controller_show_keeps_the_mode_only() -> None:
-    from eve_bridge.controller import INPUT_CMDS, Controller
+    from eve_bridge.robot.controller import INPUT_CMDS, Controller
 
     class Link:
         connected = True

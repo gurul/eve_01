@@ -7,10 +7,10 @@ import pytest
 from PIL import Image
 from test_fast_lane import Effectors, calendar, cand, snap
 
-from eve_bridge import decision_lane as dl
-from eve_bridge import decisions as d
-from eve_bridge.desk_lane import DeskLane, codex_note
-from eve_bridge.desktop_helpers import _LaneAdapter
+from eve_bridge.computer import decision_lane as dl
+from eve_bridge.computer.desk_lane import DeskLane, codex_note
+from eve_bridge.computer.desktop_helpers import _LaneAdapter
+from eve_bridge.models import decisions as d
 
 
 class Senses:
@@ -172,7 +172,7 @@ def test_successful_multiple_steps_have_separate_observations_and_verifications(
 def test_adapter_observation_uses_captured_retina_frame_in_screen_points(monkeypatch):
     from test_desktop_helpers import Bench, FakeAutoGUI, img
 
-    from eve_bridge import ax_candidates
+    from eve_bridge.computer import ax_candidates
 
     before = calendar()
     monkeypatch.setattr(ax_candidates, "ax_snapshot", lambda *a, **kw: before)
@@ -199,7 +199,7 @@ def test_pixel_checker_has_positive_and_negative_controls():
 def test_daemon_wiring_only_tries_decisions_after_zero_input_keyword_mismatch(monkeypatch):
     from test_desk_lane import FakeHelpers
 
-    from eve_bridge import decisions
+    from eve_bridge.models import decisions
 
     seen = []
 

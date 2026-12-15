@@ -29,8 +29,10 @@ from typing import Any, Callable, Optional
 
 import pytest
 
-from eve_bridge import dream, lite, recall, records, toolchain
+from eve_bridge.core import toolchain
 from eve_bridge.daemon import Daemon
+from eve_bridge.lite import lite
+from eve_bridge.memory import dream, recall, records
 
 # What the daemon reads off itself, and what lite's copies take as arguments instead.
 SELF_TO_ARGUMENT = {"_recall_cfg": "cfg", "_shutdown": "shutdown", "_background": "background"}

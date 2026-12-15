@@ -18,7 +18,8 @@ from typing import Any
 import pytest
 from test_telegram import CFG, call, say
 
-from eve_bridge import link_chat, telegram
+from eve_bridge.chat import telegram
+from eve_bridge.link import link_chat
 
 BRIDGE = Path(__file__).resolve().parents[1]
 REPO = BRIDGE.parent

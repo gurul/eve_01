@@ -13,11 +13,11 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import memory_cues as mc
-from eve_bridge import records
-from eve_bridge.memory import Memory
-from eve_bridge.recall import RecallConfig
-from eve_bridge.transcripts import TranscriptConfig, Transcripts
+from eve_bridge.memory import memory_cues as mc
+from eve_bridge.memory import records
+from eve_bridge.memory.memory import Memory
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts
 
 TZ = datetime(2026, 9, 21, 12, 0).astimezone().tzinfo
 THURSDAY = datetime(2026, 10, 1, 18, 0, tzinfo=TZ)          # 2026-10-01 is a Thursday
@@ -276,7 +276,7 @@ def test_the_block_is_capped(tmp_path: Path) -> None:
 
 
 def test_logs_carry_counts_never_words(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level("INFO", logger="eve_bridge.memory_cues")
+    caplog.set_level("INFO", logger="eve_bridge.memory.memory_cues")
     make_memory(tmp_path).cues("Ordering takeout tonight")
     text = " ".join(r.getMessage() for r in caplog.records)
     assert "memory cues:" in text and "peanut" not in text.lower() and "takeout" not in text.lower()
@@ -286,8 +286,8 @@ def test_logs_carry_counts_never_words(tmp_path: Path, caplog: pytest.LogCapture
 
 def _turn(mem: Memory, words: str, monkeypatch: pytest.MonkeyPatch, *, lite: bool = False) -> list[dict[str, Any]]:
     """One Telegram turn through the real _think; → the first request's input items."""
-    from eve_bridge import spend
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.core import spend
 
     seen: list[dict[str, Any]] = []
 

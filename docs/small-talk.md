@@ -1,6 +1,6 @@
 # Small talk
 
-`bridge/src/eve_bridge/small_talk.py` answers pure small talk ("hi", "thanks", "good night") with one Haiku 5.5 call
+`bridge/src/eve_bridge/routing/small_talk.py` answers pure small talk ("hi", "thanks", "good night") with one Haiku 5.5 call
 instead of the full chat brain. The eval is `bridge/tools/small_talk_eval.py`. The acceptance ledger is
 [small-talk-gates.md](small-talk-gates.md).
 

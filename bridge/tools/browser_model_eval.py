@@ -21,7 +21,7 @@ What is different from production, on purpose:
 - Codex is NOT behind the lane: a run that hands off is recorded as a handoff, so the numbers are the lane's.
 
 Every model goes to OpenRouter's Responses-compatible API (https://openrouter.ai/api/v1, OPENROUTER_API_KEY) with
-the same request; a bare OpenAI name ("gpt-6-astra") is sent as "openai/gpt-6-astra" (eve_bridge.openrouter).
+the same request; a bare OpenAI name ("gpt-6-astra") is sent as "openai/gpt-6-astra" (eve_bridge.models.openrouter).
 Until 2026-10-08 OpenAI models went to OpenAI directly on OPENAI_API_KEY.
 
 Success is decided by code, never by a model: the fixture server's recorded state (a submission, the cart,
@@ -438,7 +438,7 @@ def outcome_of(answer: str, note: str) -> str:
 def make_creator(model: str, env: dict[str, str], calls: list[dict[str, Any]]) -> Callable[[dict[str, Any]], Any]:
     """responses.create for `model`, recording each call's usage, on OpenRouter's Responses API (a bare OpenAI name
     gets its "openai/" prefix there). The request itself is otherwise passed through untouched."""
-    from eve_bridge import openrouter
+    from eve_bridge.models import openrouter
 
     client = openrouter.async_client(env["OPENROUTER_API_KEY"])
 
@@ -460,8 +460,8 @@ def make_creator(model: str, env: dict[str, str], calls: list[dict[str, Any]]) -
 
 async def run_one(task: Task, model: str, env: dict[str, str], state: FixtureState, port: int,
                   step_asker: Any) -> dict[str, Any]:
-    from eve_bridge import computer_agent as ca
-    from eve_bridge.browser_lane import BrowserLane, BrowserLaneConfig
+    from eve_bridge.computer import computer_agent as ca
+    from eve_bridge.computer.browser_lane import BrowserLane, BrowserLaneConfig
 
     profile = Path(tempfile.mkdtemp(prefix="eve-eval-profile-"))
     lane = BrowserLane(BrowserLaneConfig(profile=profile, headless=True, attach=False),
@@ -535,8 +535,8 @@ async def run_one(task: Task, model: str, env: dict[str, str], state: FixtureSta
 
 
 async def run_models(models: list[str], task_ids: list[str], repeats: int, out_dir: Path) -> list[dict[str, Any]]:
-    from eve_bridge.browser_lane import make_step_asker
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.computer.browser_lane import make_step_asker
+    from eve_bridge.core.envfile import load_env_file
 
     load_env_file()
     env = dict(os.environ)

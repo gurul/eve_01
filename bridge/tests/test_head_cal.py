@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from eve_bridge import head_cal
+from eve_bridge.robot import head_cal
 
 
 def fake(answer: dict[str, Any] | None):

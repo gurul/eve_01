@@ -40,16 +40,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keyword-only", action="store_true", help="no Jev: the keyword gate decides alone (the A/B's third arm)")
     args = p.parse_args(argv)
 
-    from eve_bridge import plan_contract as pc
-    from eve_bridge import task_router
-    from eve_bridge.computer_agent import configured
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.computer import plan_contract as pc
+    from eve_bridge.computer.computer_agent import configured
+    from eve_bridge.core.envfile import load_env_file
+    from eve_bridge.routing import task_router
 
     load_env_file()
     import pyautogui
 
-    from eve_bridge.desktop_helpers import Helpers
-    from eve_bridge.desktop_worker import start_jev_asker
+    from eve_bridge.computer.desktop_helpers import Helpers
+    from eve_bridge.computer.desktop_worker import start_jev_asker
 
     helpers = Helpers(pyautogui)
     helpers.bind(lambda *values: print("   ", *values), lambda _image: None)
@@ -68,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
             helpers.open_app(named)                          # as _plan_once does: plan against the right window
             outline = helpers.outline()
         print(f"outline: {outline['app']}, {len(outline['lines'])} controls ({time.perf_counter() - t0:.2f} s)")
-        from eve_bridge import openrouter
+        from eve_bridge.models import openrouter
 
         t1 = time.perf_counter()
         response = openrouter.client().responses.create(**pc.plan_request(

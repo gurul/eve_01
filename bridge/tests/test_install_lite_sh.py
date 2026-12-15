@@ -31,8 +31,8 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import toolchain
-from eve_bridge.envfile import parse_env_file
+from eve_bridge.core import toolchain
+from eve_bridge.core.envfile import parse_env_file
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="install-lite.sh installs on macOS")
 
@@ -886,7 +886,7 @@ def test_release_tree_changes_cover_the_web_page_and_both_scripts(tmp_path: Path
         pytest.skip("git here would be macOS's developer-tools stand-in")
     repo = tmp_path / "repo"
     ships = {
-        "bridge/src/eve_bridge/lite.py": True,
+        "bridge/src/eve_bridge/lite/lite.py": True,
         "bridge/pyproject.toml": True,
         "bridge/uv.lock": True,
         "ios/EveLink/Web/package.json": True,
@@ -988,7 +988,9 @@ def test_release_cli_check_catches_a_wait_that_takes_no_value(tmp_path: Path, wa
     package.mkdir()
     ran = tmp_path / "ran.log"
     (package / "__init__.py").write_text("")
-    (package / "profile.py").write_text("def install_firewall(mode='enforce'):\n    pass\n")
+    (package / "core").mkdir()
+    (package / "core" / "__init__.py").write_text("")
+    (package / "core" / "profile.py").write_text("def install_firewall(mode='enforce'):\n    pass\n")
     (package / "cli.py").write_text(FAKE_CLI.replace("@WAIT@", wait).replace("@RAN@", repr(str(ran))))
     scratch = tmp_path / "tmp"
     scratch.mkdir()

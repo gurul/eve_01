@@ -13,10 +13,10 @@ from typing import Any, Optional, Sequence
 
 import pytest
 
-from eve_bridge import memory_index as mi
-from eve_bridge.memory import MEMORY_SEARCH, Memory, memory_search_tool
-from eve_bridge.recall import RecallConfig
-from eve_bridge.transcripts import TranscriptConfig, Transcripts
+from eve_bridge.memory import memory_index as mi
+from eve_bridge.memory.memory import MEMORY_SEARCH, Memory, memory_search_tool
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts
 
 TZ = datetime(2026, 9, 21, 12, 0).astimezone().tzinfo
 SENTINEL = "quokka-sentinel-9Z"
@@ -164,7 +164,7 @@ def test_resolve_args_from_alone_both_and_unreadable() -> None:
 # ---- units -------------------------------------------------------------------------------------------------------
 
 def test_units_are_rounds_an_owner_line_with_eves_reply() -> None:
-    from eve_bridge.transcripts import speaker
+    from eve_bridge.memory.transcripts import speaker
 
     rows = [
         {"ts": "2026-09-01T10:00:00", "ch": "telegram", "conv": "a", "who": "eve", "kind": "say", "text": "Morning."},
@@ -492,7 +492,7 @@ def _search_call(i: int) -> dict[str, Any]:
 
 def _turns(mem: Memory, scripts: list[list[dict[str, Any]]], monkeypatch: pytest.MonkeyPatch) -> list[list[bool]]:
     """Each script as one Telegram turn through the real _think; → per turn, whether each memory call ran."""
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
 
     script: list[dict[str, Any]] = []
     calls: list[dict[str, Any]] = []
@@ -522,7 +522,7 @@ def _turns(mem: Memory, scripts: list[list[dict[str, Any]]], monkeypatch: pytest
 
 def test_telegram_allows_three_memory_reads_a_turn_with_retry_on(tmp_path: Path,
                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import spend
+    from eve_bridge.core import spend
 
     spend.set_dir(tmp_path / "spend")
     four = [_search_call(i) for i in range(4)] + [_reply("done")]
@@ -545,8 +545,8 @@ def test_voice_is_not_told_of_a_cap_it_does_not_have(tmp_path: Path, monkeypatch
 
 def test_two_telegram_turns_at_once_keep_their_own_memory_count(tmp_path: Path,
                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import spend
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.core import spend
 
     spend.set_dir(tmp_path / "spend")
     try:

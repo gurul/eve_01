@@ -6,7 +6,7 @@ things are ... cuz rn u get pure coordinates". Before this, eve kept only the ph
 and turns it into words: "Home, since 18:40", "Equinox, usually Mon, Wed and Fri around 18:00, about 1 h",
 "Wednesday: Home 00:00-08:30; Work 09:00-17:30; Home 17:50-now. Missed: Equinox".
 
-The Mac's side is `bridge/src/eve_bridge/places.py`; the phone's is `ios/EveLink/App/LocationSharer.swift` and
+The Mac's side is `bridge/src/eve_bridge/apps/places.py`; the phone's is `ios/EveLink/App/LocationSharer.swift` and
 `ios/EveLink/Shared/PhoneLocation.swift`.
 
 ## What eve can answer

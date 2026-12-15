@@ -2,7 +2,7 @@
 
 Owner, 2026-10-12: "allow me to query on eve as well". eve can search about 200 million scholarly papers (OpenAlex
 titles and abstracts) with one tool, `science_search`, in the chat, the app chat and out loud
-(`bridge/src/eve_bridge/science_search.py`).
+(`bridge/src/eve_bridge/services/science_search.py`).
 
 The search is ScienceMadeReadable's public API, `https://api.sciencemadereadable.com/api/data`. It is free, needs
 no key and no account, and is read-only. Its guide is `<base>/llms.txt` and its parameters are `<base>/openapi.json`.

@@ -5,7 +5,7 @@ location to the bridge on the Mac. eve can then answer "where am I", "what's nea
 from here" and the weather where the owner is, in the chat, the app chat and out loud.
 
 The phone's side is `ios/EveLink/App/LocationSharer.swift` and `ios/EveLink/Shared/PhoneLocation.swift`; the
-Mac's side is `bridge/src/eve_bridge/phone_location.py`. The Settings row is described in
+Mac's side is `bridge/src/eve_bridge/apps/phone_location.py`. The Settings row is described in
 [the app chat doc](app-chat.md).
 
 ## What the phone sends, and when
@@ -220,10 +220,10 @@ temporary path.
 | `ios/EveLink/Shared/Movement.swift` | a tracking session's rules, the queue of points that wait, and the track's body (tested on the Mac) |
 | `ios/EveLink/App/SettingsSheet.swift` | the Location section in Settings |
 | `ios/EveLink/project.yml` | the two location purpose strings and the `location` background mode |
-| `bridge/src/eve_bridge/phone_location.py` | parsing (a fix, and a track with `parse_track`), storage, the tool and the switch |
-| `bridge/src/eve_bridge/link_chat.py` | the `POST /api/link/location` and `POST /api/link/track` routes |
-| `bridge/src/eve_bridge/places.py` | the history every fix and track point goes into (`record_fix`, `record_fixes`) |
-| `bridge/src/eve_bridge/movement.py` | the Movement app's sheet: a day's path from the history |
+| `bridge/src/eve_bridge/apps/phone_location.py` | parsing (a fix, and a track with `parse_track`), storage, the tool and the switch |
+| `bridge/src/eve_bridge/link/link_chat.py` | the `POST /api/link/location` and `POST /api/link/track` routes |
+| `bridge/src/eve_bridge/apps/places.py` | the history every fix and track point goes into (`record_fix`, `record_fixes`) |
+| `bridge/src/eve_bridge/apps/movement.py` | the Movement app's sheet: a day's path from the history |
 | `bridge/tools/phone_location_check.py` | the live check |
 | `~/.config/eve-bridge/phone-location.json` | the latest fix (0600; `EVE_PHONE_LOCATION_FILE` moves it) |
 

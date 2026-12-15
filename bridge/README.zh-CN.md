@@ -190,7 +190,7 @@ hud 调用也带同样的 `--socket`（或者 `export EVE_BRIDGE_SOCK=:49000`
 
 Token 数对当日 `~/.claude/projects/*.jsonl` 里的 `usage.output_tokens` 求和。
 花销基于同一批记录估算（`input + output + 缓存读写 × 各模型费率`），费率表
-写死在 [`pricing.py`](src/eve_bridge/pricing.py)，要改/加模型直接编辑即可。
+写死在 [`pricing.py`](src/eve_bridge/core/pricing.py)，要改/加模型直接编辑即可。
 这不是账单真相，只作为辅助提示。
 
 ## 与 Claude Code `permissions` 配置的配合

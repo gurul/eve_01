@@ -39,7 +39,7 @@ from typing import Any, Callable, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge import task_router as tr  # noqa: E402
+from eve_bridge.routing import task_router as tr  # noqa: E402
 
 DEFAULT_DATA = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "routes" / "requests.json"
 MIN_PRECISION = 0.95
@@ -162,7 +162,7 @@ def print_summary(title: str, s: dict[str, Any]) -> None:
 
 def load_model(name: str) -> Callable[[str], tuple[str, float]]:
     """A `choose(goal) -> (key, p_top)` over MODEL_OPTIONS, through decider.Decider."""
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
 
     load_env_file()
     if name == "laya":
@@ -170,7 +170,7 @@ def load_model(name: str) -> Callable[[str], tuple[str, float]]:
 
         decider = laya_decider.load(style="compact")
     elif name == "jev":
-        from eve_bridge import jev
+        from eve_bridge.models import jev
 
         decider = jev.load(style="compact")
     else:
@@ -193,8 +193,8 @@ def native_jev(tuning: dict[str, Any], seen: list[dict[str, Any]], holdout: Opti
     import statistics
     import time
 
-    from eve_bridge import typed_ask as ta
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
+    from eve_bridge.models import typed_ask as ta
 
     load_env_file()
     if model_name == "laya":
@@ -203,7 +203,7 @@ def native_jev(tuning: dict[str, Any], seen: list[dict[str, Any]], holdout: Opti
         predict = laya_decider.load(style="compact")._predict
         asker = ta.ask_laya_request
     else:
-        from eve_bridge import jev
+        from eve_bridge.models import jev
 
         url, key, model = jev.route_config(os.environ)
         predict = jev.make_predict(url, key, model, timeout_s=8.0)
@@ -278,9 +278,9 @@ def quit_eval(data_dir: Path) -> int:
     import statistics
     import time
 
-    from eve_bridge import jev
-    from eve_bridge import typed_ask as ta
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
+    from eve_bridge.models import jev
+    from eve_bridge.models import typed_ask as ta
 
     tuning = json.loads((data_dir / "quit_tuning.json").read_text(encoding="utf-8"))
     holdout = json.loads((data_dir / "holdout_quit.json").read_text(encoding="utf-8"))
@@ -355,9 +355,9 @@ def browser_eval(data_dir: Path) -> int:
     import statistics
     import time
 
-    from eve_bridge import browser_router as br
-    from eve_bridge import jev
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
+    from eve_bridge.models import jev
+    from eve_bridge.routing import browser_router as br
 
     load_env_file()
     url, key, model = jev.route_config(os.environ)
@@ -423,7 +423,7 @@ def search_bar(said: list[str], truth: list[str]) -> dict[str, Any]:
     """The pre-registered bar, exactly: {"routed", "firecrawl_wrong", "tinyfish", "tinyfish_right",
     "tinyfish_precision", "a", "b", "c", "shipped"}. No routes to tinyfish leaves (c) with nothing to be wrong
     about: it holds (precision None)."""
-    from eve_bridge import search_router as sr
+    from eve_bridge.routing import search_router as sr
 
     routed = sum(1 for s_ in said if s_ != sr.PERPLEXITY)
     fc_wrong = sum(1 for s_, t in zip(said, truth, strict=True) if s_ == sr.FIRECRAWL and t != sr.FIRECRAWL)
@@ -447,11 +447,11 @@ def search_eval(data_dir: Path, seen_names: tuple[str, ...] = SEARCH_SEEN, holdo
     import statistics
     import time
 
-    from eve_bridge import search_router as sr
+    from eve_bridge.routing import search_router as sr
 
     if predict is None:
-        from eve_bridge import jev
-        from eve_bridge.envfile import load_env_file
+        from eve_bridge.core.envfile import load_env_file
+        from eve_bridge.models import jev
 
         load_env_file()
         url, key, model = jev.route_config(os.environ)

@@ -7,7 +7,7 @@ import json
 import httpx
 import pytest
 
-from eve_bridge import apps_mcp, composio_tools, google_rest
+from eve_bridge.services import apps_mcp, composio_tools, google_rest
 
 
 def direct(name, args, rule="auto"):
@@ -215,7 +215,7 @@ def test_prepare_failed_read_asks_and_does_not_log_event_content(failure, caplog
     with httpx.Client(transport=httpx.MockTransport(respond)) as http:
         bridge = calendar_bridge(google_rest.GoogleRestClient("calendar", lambda: "test", http=http))
         args = {"eventId": "event", "summary": "Moved"}
-        with caplog.at_level("INFO", logger="eve_bridge.apps_mcp"):
+        with caplog.at_level("INFO", logger="eve_bridge.services.apps_mcp"):
             prepared = bridge.prepare("calendar__update_event", args)
         assert prepared == args and bridge.decide("calendar__update_event", prepared).action == "ask"
         assert "preparation failed" in caplog.text and "PRIVATE EVENT TEXT" not in caplog.text

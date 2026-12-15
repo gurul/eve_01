@@ -90,7 +90,7 @@ owner has to tell two folders of the same name apart.
    (the task's first line, 80 characters), the Terminal window id and tab tty,
    the client id and the token's SHA-256, never the token.
 3. One Terminal window opens. Its only line is made of code-made words:
-   `cd '<work folder>' && exec '<python>' -P -m eve_bridge.work_sessions launch <id>`.
+   `cd '<work folder>' && exec '<python>' -P -m eve_bridge.coding.work_sessions launch <id>`.
    It reaches osascript as an argument (`on run argv`), never inside the
    script's source. `-P` keeps the work folder off `sys.path`: sessions
    write files there, and a `json.py` or `uuid.py` left at its root must not
@@ -282,7 +282,7 @@ never `--fork-session`. The session keeps its id and its transcript (checked
 live on 2026-10-26), and the text is its next prompt. eve keeps a record under
 that same id, so the row, replies, stop and eve's tools work on it as on any
 Work session. The line in the window is
-`... -m eve_bridge.work_sessions resume <id>`; `launch` and `resume` are the
+`... -m eve_bridge.coding.work_sessions resume <id>`; `launch` and `resume` are the
 only verbs, and the id must be a UUID.
 
 Resume is refused when eve cannot tell whether the session still runs
@@ -303,7 +303,7 @@ profile leaves a finished process (open, or closed).
 ## eve's tools in a session (eve_mcp.py)
 
 The session's MCP config names one stdio server, `eve`:
-`<python> -P -m eve_bridge.eve_mcp` (`-P`: Claude Code starts it in the work folder, which stays off `sys.path`; also `eve-bridge mcp`, which starts before
+`<python> -P -m eve_bridge.coding.eve_mcp` (`-P`: Claude Code starts it in the work folder, which stays off `sys.path`; also `eve-bridge mcp`, which starts before
 the env file is read, so the server holds none of eve's keys), with
 `EVE_MCP_SESSION` and `EVE_MCP_TOKEN` in its environment. It holds no tools
 of its own. It speaks JSON-RPC 2.0 over stdio (initialize, ping, tools/list,
@@ -362,11 +362,11 @@ reply, a transcript line, a token or a tool's arguments (AGENTS.md rule 9).
 
 | File | What |
 |---|---|
-| `bridge/src/eve_bridge/work_sessions.py` | the list, start / detail / reply / continue / stop, typing, `launch` and `resume` |
-| `bridge/src/eve_bridge/claude_peer.py` | Claude Code's session registry, the send into a session's socket, eve's inbox |
-| `bridge/src/eve_bridge/eve_mcp.py` | the stdio MCP server |
-| `bridge/src/eve_bridge/link_chat.py` | the `/api/link/sessions*` routes |
+| `bridge/src/eve_bridge/coding/work_sessions.py` | the list, start / detail / reply / continue / stop, typing, `launch` and `resume` |
+| `bridge/src/eve_bridge/coding/claude_peer.py` | Claude Code's session registry, the send into a session's socket, eve's inbox |
+| `bridge/src/eve_bridge/coding/eve_mcp.py` | the stdio MCP server |
+| `bridge/src/eve_bridge/link/link_chat.py` | the `/api/link/sessions*` routes |
 | `bridge/src/eve_bridge/daemon.py` | `_work`, eve's inbox (`_work_inbox`), the hooks' `_work_note`, IPC `mcp_tools` and `mcp_call` |
-| `bridge/src/eve_bridge/telegram.py` | `_tool_lists`, `session_tools`, `session_call`, `_gate(read=)` |
+| `bridge/src/eve_bridge/chat/telegram.py` | `_tool_lists`, `session_tools`, `session_call`, `_gate(read=)` |
 | `bridge/tests/test_work_sessions.py`, `test_claude_peer.py`, `test_eve_mcp.py` | the tests |
 | `bridge/tools/work_sessions_check.py` | W4, live: start, list, detail, reply, stop; prints counts and states only |

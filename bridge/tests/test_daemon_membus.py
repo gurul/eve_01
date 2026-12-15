@@ -10,12 +10,12 @@ from types import MethodType, SimpleNamespace
 
 import pytest
 
-from eve_bridge.caption_pager import CaptionPager
 from eve_bridge.daemon import Daemon
-from eve_bridge.diary import DiaryTaker, Record
-from eve_bridge.explore import ExploreConfig, Explorer
-from eve_bridge.memory_bus import BusConfig, MemoryBus, configured
-from eve_bridge.thought_screen import ThoughtScreen
+from eve_bridge.memory.diary import DiaryTaker, Record
+from eve_bridge.memory.memory_bus import BusConfig, MemoryBus, configured
+from eve_bridge.robot.caption_pager import CaptionPager
+from eve_bridge.robot.explore import ExploreConfig, Explorer
+from eve_bridge.robot.thought_screen import ThoughtScreen
 
 
 class _Ble:
@@ -181,9 +181,9 @@ def test_the_diary_only_calls_on_written_for_records_it_wrote(tmp_path, monkeypa
     """The write gate decides; a kept-in-memory candidate must not reach the bus."""
     import json
 
-    from eve_bridge import diary as diary_mod
-    from eve_bridge.explore import Note
-    from eve_bridge.vision import Frame
+    from eve_bridge.memory import diary as diary_mod
+    from eve_bridge.robot.explore import Note
+    from eve_bridge.robot.vision import Frame
     written: list[str] = []
 
     class _Client:
@@ -216,7 +216,7 @@ def test_the_diary_only_calls_on_written_for_records_it_wrote(tmp_path, monkeypa
 
 def test_nothing_said_in_a_conversation_is_published() -> None:
     """The conversation topic is gone (owner, 2026-09-23): what was said stays in the memory folder."""
-    from eve_bridge.memory_bus import TOPICS
+    from eve_bridge.memory.memory_bus import TOPICS
 
     assert "/eve/memory/conversation" not in TOPICS
     assert not hasattr(Daemon, "_publish_conversation")
@@ -264,14 +264,14 @@ class _FakeMirror(_FakeSink):
 def _install_fakes(monkeypatch) -> None:
     import sys
     import types
-    rb = types.ModuleType("eve_bridge.rosbridge")
+    rb = types.ModuleType("eve_bridge.memory.rosbridge")
     rb.RosbridgeServer = _FakeServer
-    cm = types.ModuleType("eve_bridge.claude_mem")
+    cm = types.ModuleType("eve_bridge.memory.claude_mem")
     cm.ClaudeMemSink = _FakeSink
     cm.ClaudeMemMirror = _FakeMirror
     cm.recall = lambda query, limit=5, url=None, timeout=5.0, project="eve": [{"id": 1, "title": query, "time": "now"}]
-    monkeypatch.setitem(sys.modules, "eve_bridge.rosbridge", rb)
-    monkeypatch.setitem(sys.modules, "eve_bridge.claude_mem", cm)
+    monkeypatch.setitem(sys.modules, "eve_bridge.memory.rosbridge", rb)
+    monkeypatch.setitem(sys.modules, "eve_bridge.memory.claude_mem", cm)
     _FakeServer.instances.clear()
     _FakeSink.instances.clear()
 
@@ -317,7 +317,7 @@ def test_a_sink_that_cannot_start_is_logged_and_the_daemon_goes_on(monkeypatch, 
         async def start(self) -> None:
             raise OSError(48, "address in use")
     import sys
-    sys.modules["eve_bridge.rosbridge"].RosbridgeServer = _Busy
+    sys.modules["eve_bridge.memory.rosbridge"].RosbridgeServer = _Busy
 
     async def go():
         d = _daemon(bus_cfg=BusConfig(rosbridge=True, claude_mem=True))
@@ -331,8 +331,8 @@ def test_a_sink_that_cannot_start_is_logged_and_the_daemon_goes_on(monkeypatch, 
 
 def test_missing_modules_are_a_warning_not_a_crash(monkeypatch, caplog) -> None:
     import sys
-    monkeypatch.setitem(sys.modules, "eve_bridge.rosbridge", None)   # import raises ImportError
-    monkeypatch.setitem(sys.modules, "eve_bridge.claude_mem", None)
+    monkeypatch.setitem(sys.modules, "eve_bridge.memory.rosbridge", None)   # import raises ImportError
+    monkeypatch.setitem(sys.modules, "eve_bridge.memory.claude_mem", None)
 
     async def go():
         d = _daemon(bus_cfg=BusConfig(rosbridge=True, claude_mem=True))

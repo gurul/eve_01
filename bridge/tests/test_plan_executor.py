@@ -11,8 +11,8 @@ import pytest
 from test_fast_lane import Clock, Effectors, Senses, calendar, cand, message_compose, notes_search, snap
 from test_jev_step import asker_saying
 
-from eve_bridge import plan_contract as pc
-from eve_bridge.plan_executor import run_plan
+from eve_bridge.computer import plan_contract as pc
+from eve_bridge.computer.plan_executor import run_plan
 
 
 def plan(*steps: dict[str, Any], request: str = "", **kw: Any) -> pc.Plan:
@@ -320,7 +320,7 @@ def test_right_after_clicking_a_field_the_focused_field_is_the_proposal() -> Non
 
 
 def test_the_longest_label_wins_and_a_repeated_label_names_nothing() -> None:
-    from eve_bridge.plan_executor import _named_field
+    from eve_bridge.computer.plan_executor import _named_field
 
     pool = [cand("1", "text field", "Name"), cand("2", "text field", "Name for the booking")]
     step = pc.parse_step({"kind": "type", "target": "the Name for the booking field", "text": "x"}, 1, "x")
@@ -360,7 +360,7 @@ class GatedEffectors(Effectors):
         self.approve = ""
 
     def click_candidate(self, c) -> str:
-        from eve_bridge.ax_candidates import is_sensitive
+        from eve_bridge.computer.ax_candidates import is_sensitive
 
         if is_sensitive(c.label) and self.approve != " ".join(c.label.split()).casefold():
             return f"refused: {c.label!r} is a sensitive control without approval"

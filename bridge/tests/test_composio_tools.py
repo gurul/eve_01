@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge.composio_tools import (
+from eve_bridge.services.composio_tools import (
     COMPOSIO_DEFAULT,
     PRIMARY_ALIAS,
     TOOLKITS,
@@ -115,7 +115,7 @@ def test_it_ships_off_and_needs_the_switch_and_the_key(tmp_path: Path, caplog: A
     assert COMPOSIO_DEFAULT is False
     assert configured({}, owners).enabled is False
     assert configured({"COMPOSIO_API_KEY": "ak_x"}, owners).enabled is False  # key without the switch
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.composio_tools"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.services.composio_tools"):
         assert configured({"EVE_COMPOSIO": "1"}, owners).enabled is False  # switch without the key
         assert configured({"EVE_COMPOSIO": "yes", "COMPOSIO_API_KEY": "ak_x"}, frozenset()).enabled is False
     assert "COMPOSIO_API_KEY" in caplog.text and "owner" in caplog.text
@@ -193,7 +193,7 @@ def test_read_only_slugs_run_and_consequential_slugs_ask_first() -> None:
 
 
 def test_gmail_is_read_only_and_the_calendar_may_write() -> None:
-    from eve_bridge.composio_tools import Decision, decide, toolkit_policy
+    from eve_bridge.services.composio_tools import Decision, decide, toolkit_policy
 
     def multi(*slugs: str) -> dict:
         # Gmail and the calendar run through Composio only for the owner's other account, named (2026-10-05)
@@ -287,7 +287,7 @@ def test_execute_never_raises(tmp_path: Path, caplog: Any) -> None:
     # The SDK raised: the type and a short message, and the log names the type but never the arguments.
     boom = ComposioBridge(cfg, client_factory=lambda: FakeClient(execute=TimeoutError("upstream took " + "x" * 400)))
     boom.start()
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.composio_tools"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.services.composio_tools"):
         out = boom.execute("COMPOSIO_MULTI_EXECUTE_TOOL", {"tools": [{"tool_slug": "GMAIL_SEND_EMAIL",
                                                                        "arguments": {"body": "SECRET BODY"}}]})
     assert out["ok"] is False and out["reason"].startswith("TimeoutError: upstream took x")
@@ -324,7 +324,7 @@ def test_execute_never_raises(tmp_path: Path, caplog: Any) -> None:
     ("GMAIL_FETCH_AND_DELETE_DRAFT", False),    # a real write verb anywhere still blocks
 ])
 def test_label_is_a_write_only_as_the_verb(slug: str, read: bool) -> None:
-    from eve_bridge.composio_tools import is_read_only
+    from eve_bridge.services.composio_tools import is_read_only
 
     assert is_read_only(slug) is read
 
@@ -413,7 +413,7 @@ def test_only_the_owners_other_google_accounts_join_the_session_and_each_call_mu
     """2026-10-04: Drive and GitHub went direct and stay out whatever is connected. 2026-10-05 (owner: "keep composio
     for the second gmail"): Gmail and the calendar join the session only for the work account; the personal one
     (and an unnamed one, which cannot be told from it) stays out, and the session must name every account."""
-    from eve_bridge import composio_tools
+    from eve_bridge.services import composio_tools
 
     def bridge_for(items: list) -> composio_tools.ComposioBridge:
         b = composio_tools.ComposioBridge(composio_tools.ComposioConfig(enabled=True, user_id="u"))
@@ -439,7 +439,7 @@ def test_only_the_owners_other_google_accounts_join_the_session_and_each_call_mu
 
 
 def test_a_call_to_the_owners_own_google_account_through_composio_is_refused() -> None:
-    from eve_bridge.composio_tools import decide
+    from eve_bridge.services.composio_tools import decide
 
     def item(account: str | None) -> dict:
         t = {"tool_slug": "GMAIL_FETCH_EMAILS", "arguments": {}}

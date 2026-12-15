@@ -16,7 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import records, toolchain
+from eve_bridge.core import toolchain
+from eve_bridge.memory import records
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 
@@ -97,7 +98,7 @@ def test_dev_tools_present_and_git_usable_start_no_process(tmp_path: Path) -> No
         "starts = []\n"
         "sys.addaudithook(lambda e, a: starts.append(e) if e in ('subprocess.Popen', 'os.posix_spawn', 'os.exec',"
         " 'os.spawn', 'os.system') else None)\n"
-        "from eve_bridge import toolchain\n"
+        "from eve_bridge.core import toolchain\n"
         "answers = [toolchain.dev_tools_present(), toolchain.git_usable(), toolchain.developer_dirs()]\n"
         "before = list(starts)\n"
         "subprocess.run(['/usr/bin/true'])\n"
@@ -267,7 +268,7 @@ def test_records_git_raises_oserror_before_any_process(tmp_path: Path, unusable:
 def test_records_degrade_with_one_log_line_each(tmp_path: Path, unusable: list[list[str]],
                                                 caplog: pytest.LogCaptureFixture) -> None:
     repo = tmp_path / "records"
-    caplog.set_level(logging.WARNING, logger="eve_bridge.records")
+    caplog.set_level(logging.WARNING, logger="eve_bridge.memory.records")
     assert records.ensure_repo(repo) is False
     assert records.commit(repo, "a dream") is None
     assert records.squash_history(repo) is False

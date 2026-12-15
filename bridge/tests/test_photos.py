@@ -7,8 +7,8 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
-from eve_bridge import photos
-from eve_bridge.photos import (
+from eve_bridge.robot import photos
+from eve_bridge.robot.photos import (
     PhotoConfig,
     configured,
     photo_line,
@@ -38,7 +38,7 @@ def test_photo_line_is_an_indented_image_that_is_not_a_note() -> None:
     line = photo_line("photos/2026-09-06/141207-42.jpg")
     assert line == "  ![](photos/2026-09-06/141207-42.jpg)"
     # Both readers key on a leading "- HH:MM"; this line has neither.
-    from eve_bridge.notes_widget import LINE_RE
+    from eve_bridge.robot.notes_widget import LINE_RE
     assert LINE_RE.match(line.strip()) is None
     assert not line.lstrip().startswith("- ")
 

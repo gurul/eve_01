@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Mapping, Optional
 
-from .think_aloud import LISTEN_ACTIONS
+from ..learning.think_aloud import LISTEN_ACTIONS
 
 LESSON_ACTIONS = ("open", "start", "ideas", "hint", "check", "step", "status", "recap", "end", *LISTEN_ACTIONS)
 LESSON_MODES = ("learn", "help")

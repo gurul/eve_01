@@ -1,6 +1,6 @@
 # Gates: more expressions for eve's eyes
 
-OWNS: bridge/src/eve_bridge/eye_model.py (CRITERIA), bridge/tools/jev_eyes_eval.py, bridge/tests/fixtures/emotion_blind_v2.json, bridge/tests/test_live_expressions.py, bridge/tests/test_eye_model*.py, ios/EveLink/Shared/FaceExpression.swift, ios/EveLink/App/StackChanFace.swift, ios/EveLink/Tests/**, docs/voice-mode.md, docs/more-expressions-gates.md, docs/expressions-design.md
+OWNS: bridge/src/eve_bridge/robot/eye_model.py (CRITERIA), bridge/tools/jev_eyes_eval.py, bridge/tests/fixtures/emotion_blind_v2.json, bridge/tests/test_live_expressions.py, bridge/tests/test_eye_model*.py, ios/EveLink/Shared/FaceExpression.swift, ios/EveLink/App/StackChanFace.swift, ios/EveLink/Tests/**, docs/voice-mode.md, docs/more-expressions-gates.md, docs/expressions-design.md
 
 Scope: the owner, 2026-10-12, while the phone-eyes build (feat/phone-eyes) routes the eleven eye labels into the voice-mode face: "also build more expressions". Today's set is eye_model.CRITERIA (calm, happy, curious, affection, surprised, sad, worried, skeptical, frustrated, excited, wink). Baseline, measured 2026-09-24 (eye_model.py docstring, tools/jev_eyes_eval.py on the 84 hand-written cases in tests/fixtures/emotion, folded onto their six labels): Jev 62.5% on the 48 scenario tests, 72.2% on the 36 confirmation cases, ~200 ms p50. New labels change Jev's one choice question, so they must be recognised AND must not blur the old ones. Built on top of feat/phone-eyes once it lands.
 

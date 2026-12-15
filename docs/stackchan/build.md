@@ -252,7 +252,7 @@ eve-bridge move --stop
 
 Rhythms: `sway`, `dance`, `nod`, `shake`, `bounce`, `wiggle`, `fig8`.
 Gestures: `doubletake`, `shrug`, `tilt`, `perk`, `droop`, `lean_peek`, `home`.
-The host-side table is `bridge/src/eve_bridge/motion.py`. The plan that
+The host-side table is `bridge/src/eve_bridge/robot/motion.py`. The plan that
 carries the velocity-gate evidence is `docs/plans/eve-motion-control.md`, which
 stays local: `docs/plans/` is not tracked.
 

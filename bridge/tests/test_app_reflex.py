@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from eve_bridge import app_reflex
-from eve_bridge.app_reflex import ReflexFirstAgent
+from eve_bridge.computer import app_reflex
+from eve_bridge.computer.app_reflex import ReflexFirstAgent
 
 APPS = ("Spotify", "Notes", "Safari", "Warp")
 
@@ -147,7 +147,7 @@ def test_switches() -> None:
 
 
 def test_agent_event_has_one_definition() -> None:
-    from eve_bridge import agent_contract, computer_agent
+    from eve_bridge.computer import agent_contract, computer_agent
 
     assert computer_agent.AgentEvent is agent_contract.AgentEvent
 
@@ -163,7 +163,7 @@ def test_open_it_after_a_shared_link_carries_the_link() -> None:
     recent = [f"here {MAP}", "Use Google search to open it up"]
     goal = app_reflex.with_referenced_links("Use Google search to open it up", recent)
     assert goal.startswith("Use Google search to open it up") and MAP in goal
-    from eve_bridge.browser_lane import is_web_goal
+    from eve_bridge.computer.browser_lane import is_web_goal
     assert is_web_goal(goal)
 
 
@@ -186,7 +186,7 @@ def test_the_body_logs_the_goals_shape_never_its_words(caplog: Any) -> None:
     import logging
 
     agent, inner, _, _ = rig(enabled=False)
-    with caplog.at_level(logging.INFO, logger="eve_bridge.app_reflex"):
+    with caplog.at_level(logging.INFO, logger="eve_bridge.computer.app_reflex"):
         asyncio.run(agent.run(f"please open this secretive place {MAP}"))
     line = next(r.getMessage() for r in caplog.records if "gets a goal of" in r.getMessage())
     assert "6 words, 1 link(s) (maps.app.goo.gl)" in line and "secretive" not in line
@@ -194,7 +194,7 @@ def test_the_body_logs_the_goals_shape_never_its_words(caplog: Any) -> None:
 
 def _routed_rig() -> tuple[ReflexFirstAgent, Inner, Inner, list[str]]:
     """The daemon's shape: Codex inside, the Chrome lane beside it, the Chrome lane's own rule choosing."""
-    from eve_bridge import browser_lane
+    from eve_bridge.computer import browser_lane
 
     opened: list[str] = []
 
@@ -216,7 +216,7 @@ def test_the_door_note_never_steers_the_route() -> None:
     """Production 2026-09-26: Telegram's file hint says "open it in a browser", and read with the goal it sent
     every Telegram task to the Chrome lane and made "open Spotify" too long to be a launch. The note now goes
     beside the goal: the reflex and the router read the owner's words, the body gets both."""
-    from eve_bridge.telegram import TASK_FILE_HINT
+    from eve_bridge.chat.telegram import TASK_FILE_HINT
 
     agent, codex, chrome, opened = _routed_rig()
     assert asyncio.run(agent.run("Open up Spotify.", note=TASK_FILE_HINT)) == "Opened Spotify."

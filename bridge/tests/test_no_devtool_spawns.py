@@ -15,7 +15,7 @@ import ast
 from pathlib import Path
 from typing import Optional
 
-from eve_bridge import toolchain
+from eve_bridge.core import toolchain
 
 PKG = Path(__file__).resolve().parents[1] / "src" / "eve_bridge"
 SHIM_NAMES = toolchain.SHIMS | toolchain.XCODE_SHIMS
@@ -35,13 +35,13 @@ _ARGV_PARENTS = (ast.Call, ast.keyword, ast.Assign, ast.AnnAssign, ast.Return)
 KNOWN_SITES: dict[tuple[str, str], tuple[int, str]] = {
     ("daemon.py", "git"): (1, "code_origin: full eve's start-up line naming its checkout; lite never imports "
                               "daemon.py"),
-    ("obsbot_usb.py", "clang"): (1, "build: the OBSBOT camera's helper; EVE_OBSBOT is forced off in lite, and its "
+    ("apps/obsbot_usb.py", "clang"): (1, "build: the OBSBOT camera's helper; EVE_OBSBOT is forced off in lite, and its "
                                     "firewall refuses clang"),
-    ("records.py", "git"): (3, "_git runs every git the records need, after toolchain.git_usable (False in lite, and "
+    ("memory/records.py", "git"): (3, "_git runs every git the records need, after toolchain.git_usable (False in lite, and "
                                "for the shim without the tools); ensure_repo and squash_history only look it up"),
-    ("self_context.py", "git"): (1, "the running commit: answered '' in lite before any process starts"),
-    ("toolchain.py", "git"): (1, "git_usable looks git up on the PATH (toolchain.which): it starts nothing"),
-    ("update.py", "git"): (3, "eve-bridge update, a checkout's git pull, which lite refuses"),
+    ("chat/self_context.py", "git"): (1, "the running commit: answered '' in lite before any process starts"),
+    ("core/toolchain.py", "git"): (1, "git_usable looks git up on the PATH (toolchain.which): it starts nothing"),
+    ("core/update.py", "git"): (3, "eve-bridge update, a checkout's git pull, which lite refuses"),
 }
 
 
@@ -131,9 +131,9 @@ def test_every_developer_tool_site_is_known() -> None:
 def test_the_obsbot_helpers_clang_is_found() -> None:
     """The positive control: obsbot_usb.build looks clang up (line 60 at d419b37), so a scan that found nothing
     would fail here, not pass."""
-    source = (PKG / "obsbot_usb.py").read_text(encoding="utf-8")
+    source = (PKG / "apps" / "obsbot_usb.py").read_text(encoding="utf-8")
     line = next(i for i, text in enumerate(source.splitlines(), 1) if 'shutil.which("clang")' in text)
-    assert line in sites().get(("obsbot_usb.py", "clang"), {}).get("build", [])
+    assert line in sites().get(("apps/obsbot_usb.py", "clang"), {}).get("build", [])
 
 
 def test_the_scan_sees_each_shape_a_start_takes() -> None:

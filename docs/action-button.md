@@ -311,7 +311,7 @@ weather) still answer first, with no model call, in every grade.
 **Jev grades `auto`.** For an `auto` app turn that reaches the model, eve
 asks Jev whether the message needs thinking through (planning several steps,
 money or dates under constraints, trade-offs, code, careful writing, costly
-advice) or a short reply right away (`bridge/src/eve_bridge/grade_router.py`).
+advice) or a short reply right away (`bridge/src/eve_bridge/routing/grade_router.py`).
 
 - Graded `think`, the turn runs on the think model and effort, exactly as the
   `think` grade does. Graded `instant`, the turn is the `auto` turn as it was.
@@ -371,7 +371,7 @@ when the chief is off (`EVE_CHIEF`).
   token bound to that app. An app that does not exist is a 404.
 
 **Generative UI.** `ios/EveLink/Web/scripts/gen-prompt.mjs` writes
-`bridge/src/eve_bridge/openui_prompt.txt` from OpenUI's chat library, the
+`bridge/src/eve_bridge/link/openui_prompt.txt` from OpenUI's chat library, the
 same library the app renders with, trimmed to the components a phone chat uses.
 An app turn adds three things to the brain's instructions, in this order:
 
@@ -443,7 +443,7 @@ While notes are on:
 - "Start taking notes" said at the desk, or texted, still records the desk's
   microphone, as before. So does a call from the Mini App.
 
-**The wire** (`bridge/src/eve_bridge/phone_call.py`, `PhoneNotes`):
+**The wire** (`bridge/src/eve_bridge/voice/phone_call.py`, `PhoneNotes`):
 
 | Direction | Message | Meaning |
 |---|---|---|

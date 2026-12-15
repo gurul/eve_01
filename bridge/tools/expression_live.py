@@ -6,7 +6,7 @@ import json
 import time
 from pathlib import Path
 
-from eve_bridge.ipc import make_transport
+from eve_bridge.core.ipc import make_transport
 
 
 def request(evt="expressions", **kwargs):

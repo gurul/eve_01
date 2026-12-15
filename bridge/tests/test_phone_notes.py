@@ -19,10 +19,10 @@ from test_phone_call import OWNER, TOKEN, Voice, is_, signed, until
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
 
-from eve_bridge import phone_call
-from eve_bridge.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_init_data
-from eve_bridge.notes import NotesConfig, RoomNotes
-from eve_bridge.recall import RecallConfig
+from eve_bridge.link.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_init_data
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.voice import phone_call
+from eve_bridge.voice.notes import NotesConfig, RoomNotes
 
 LINK = "link-token"
 LOUD = struct.pack("<2400h", *([6000, -6000] * 1200))        # 100 ms at 24 kHz, well above SILENCE_RMS
@@ -280,7 +280,7 @@ def test_notes_outlast_the_calls_hour_and_the_command_stops_them(tmp_path, monke
 
 
 def test_pushed_audio_feeds_only_a_listening_session():
-    from eve_bridge.notes import PushedAudio
+    from eve_bridge.voice.notes import PushedAudio
 
     mic = PushedAudio()
 
@@ -422,7 +422,7 @@ def test_a_ping_during_notes_gets_a_pong_and_an_ordinary_call_stays_as_it_was(tm
 
 
 def test_notes_not_written_are_never_called_saved_and_the_text_carries_the_words(tmp_path, monkeypatch):
-    from eve_bridge import notes as notes_mod
+    from eve_bridge.voice import notes as notes_mod
 
     monkeypatch.setattr(notes_mod, "write_notes", lambda *a, **k: None)    # a full disk
     brain = NotesBrain()

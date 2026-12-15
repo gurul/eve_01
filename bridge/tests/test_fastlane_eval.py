@@ -12,8 +12,8 @@ from pathlib import Path
 import fastlane_eval as fe  # tools/ is on the pytest path (pyproject.toml)
 import pytest
 
-from eve_bridge import ax_candidates as ax
-from eve_bridge.decider import Decider
+from eve_bridge.computer import ax_candidates as ax
+from eve_bridge.models.decider import Decider
 
 # ---- fakes -------------------------------------------------------------------------
 
@@ -60,7 +60,7 @@ def settings_raw() -> dict:
 
 
 def dump(r: dict) -> dict:
-    """What `python -m eve_bridge.ax_candidates --json` prints."""
+    """What `python -m eve_bridge.computer.ax_candidates --json` prints."""
     snap = ax.snapshot_from_raw(r, seq=1, screen=(1440, 900))
     return {"raw": r, "snapshot": snap.to_dict(), "screen": [1440, 900], "candidates": []}
 

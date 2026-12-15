@@ -19,8 +19,9 @@ from test_phone_call import OWNER, TOKEN, Brain, Voice, is_, press, signed, unti
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
 
-from eve_bridge import miniapp, phone_call, stick_link
-from eve_bridge.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_init_data
+from eve_bridge.link import miniapp, stick_link
+from eve_bridge.link.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_init_data
+from eve_bridge.voice import phone_call
 
 # ---- the token ------------------------------------------------------------------------------------------
 
@@ -282,7 +283,7 @@ def _announcer(tmp_path: Path, url: str) -> tuple[Any, str]:
 
 
 def test_the_announcer_records_the_address_it_posted_not_the_one_after(monkeypatch, tmp_path: Path) -> None:
-    # verification/Eve/Rendezvous.lean `trace` (current_violates): address A is posted; while the post is in flight
+    # the Rendezvous model `trace` (current_violates): address A is posted; while the post is in flight
     # the tunnel restarts as B; the post returns True. The topic says A, so the next poll must post B. Before the
     # fix `sent` recorded B and nothing went out until REPOST_SECS (current_posts_only_at_repost).
     monkeypatch.delenv("EVE_LINK_RENDEZVOUS", raising=False)

@@ -27,8 +27,9 @@ from typing import Any, Iterator
 
 import pytest
 
-from eve_bridge import telegram_format, watch
-from eve_bridge.watch import FetchError, RateLimiter, Watch, WatchConfig, Watcher
+from eve_bridge.chat import telegram_format
+from eve_bridge.services import watch
+from eve_bridge.services.watch import FetchError, RateLimiter, Watch, WatchConfig, Watcher
 
 # ---- local servers --------------------------------------------------------------------------------
 
@@ -379,7 +380,7 @@ def test_the_render_guard_covers_redirects_websockets_and_popups(monkeypatch: py
                                                                    lan_and_page: tuple[str, list[str], list[str]]) -> None:
     """page.route never saw a redirect's next hop, a WebSocket, or a popup's requests, so the reviewed code let
     all three reach the LAN. Every connection now goes through the guard proxy, which checks the address it
-    connects to (verification/Eve/WatchSsrf.lean). Run in-process (_render_here) so the address rule can be
+    connects to (the WatchSsrf model). Run in-process (_render_here) so the address rule can be
     set for the test; render() runs this same function in a child with a deadline."""
     pytest.importorskip("playwright")
     origin, lan_hits, page_hits = lan_and_page

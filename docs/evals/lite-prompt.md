@@ -4,7 +4,7 @@ The question: with its lite prompts and its lite tool set, does eve lite's brain
 owner's turn, stay inside what eve lite has, keep acts behind the code's yes, and say plainly when something is not in
 eve lite?
 
-The prompts under test are the lite ones in `bridge/src/eve_bridge/telegram.py` (WP-3 of docs/plans/eve-lite.md):
+The prompts under test are the lite ones in `bridge/src/eve_bridge/chat/telegram.py` (WP-3 of docs/plans/eve-lite.md):
 the lite instructions, the lite app style, the lite app block, the lite apps block, the lite call note and the lite
 self-context lines, as a fresh lite brain builds them for a turn.
 

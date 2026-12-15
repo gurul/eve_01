@@ -11,9 +11,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from eve_bridge import listen_key
-from eve_bridge.key_tap import FLAG_ALTERNATE, FLAG_SECONDARY_FN
-from eve_bridge.listen_key import (
+from eve_bridge.computer.key_tap import FLAG_ALTERNATE, FLAG_SECONDARY_FN
+from eve_bridge.voice import listen_key
+from eve_bridge.voice.listen_key import (
     DEBOUNCE_SECS,
     ListenKeyTracker,
     configured_listen_key,

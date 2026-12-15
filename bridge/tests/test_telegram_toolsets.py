@@ -32,7 +32,9 @@ from test_telegram import (
     update,
 )
 
-from eve_bridge import apps_mcp, share, telegram, toolset_router
+from eve_bridge.chat import share, telegram
+from eve_bridge.routing import toolset_router
+from eve_bridge.services import apps_mcp
 
 HAND_OFF = "get my resume over to ana before her interview"     # share, with no share word
 
@@ -316,7 +318,7 @@ def test_the_call_warm_up_opens_no_toolset_left_over_from_the_last_turn(tmp_path
 def test_one_log_line_per_turn_names_the_toolsets_how_and_jevs_ms_never_the_words(
         caplog: pytest.LogCaptureFixture, tmp_path: Path) -> None:
     router = FakeRouter({toolset_router.SHARE, "calendar"})
-    with caplog.at_level(logging.INFO, logger="eve_bridge.telegram"):
+    with caplog.at_level(logging.INFO, logger="eve_bridge.chat.telegram"):
         rig = routed(FakeApi([update("whens my thing w the advisor, and " + HAND_OFF, update_id=1)]),
                      FakeCreate(say("ok")), router, share=a_share(tmp_path), direct=scenario_apps())
         run_until(rig, requests=1)

@@ -21,7 +21,7 @@ Local copies of these pages live in [../reference/telegram/](../reference/telegr
 
 ## What eve uses today
 
-`BotApi` in `bridge/src/eve_bridge/telegram.py` calls these methods and
+`BotApi` in `bridge/src/eve_bridge/chat/telegram.py` calls these methods and
 nothing else:
 
 | Method | What for |

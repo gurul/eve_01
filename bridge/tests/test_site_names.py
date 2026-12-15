@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from eve_bridge import browser_intent as bi
-from eve_bridge import task_router as tr
+from eve_bridge.routing import browser_intent as bi
+from eve_bridge.routing import task_router as tr
 
 
 @pytest.mark.parametrize("said, joined", [

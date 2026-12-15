@@ -7,7 +7,7 @@ to its tool calls. The ledger records every turn's timings under one trace id,
 so "what costs the most seconds" is a query, and every later speed change has a
 before and an after.
 
-Code: `bridge/src/eve_bridge/turn_ledger.py`. Tests:
+Code: `bridge/src/eve_bridge/core/turn_ledger.py`. Tests:
 `bridge/tests/test_turn_ledger.py`.
 
 ## What is written

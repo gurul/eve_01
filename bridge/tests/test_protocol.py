@@ -1,13 +1,13 @@
 import pytest
 
-from eve_bridge.ble import _utf8_safe_chunks
-from eve_bridge.protocol import (
+from eve_bridge.core.state import State
+from eve_bridge.robot.ble import _utf8_safe_chunks
+from eve_bridge.robot.protocol import (
     LineAssembler,
     build_heartbeat,
     encode,
     sanitize_for_stick,
 )
-from eve_bridge.state import State
 
 
 def test_heartbeat_empty_state():
@@ -105,7 +105,8 @@ class _FakeBleClient:
 def test_ble_send_never_cuts_a_double_byte_character(codec):
     """Review D8: send() split CJK-codec bytes by the UTF-8 rule, whose second bytes are any of 0x40-0xFE."""
     import asyncio
-    from eve_bridge.ble import EveBLE
+
+    from eve_bridge.robot.ble import EveBLE
 
     async def noop(obj):
         pass
@@ -202,7 +203,7 @@ def test_heartbeat_sanitizes_entries():
 
 def test_cjk_codecs_mapping():
     """Spot-check the codec map: zh-CN → gbk, zh-TW → big5, ja → shift_jis."""
-    from eve_bridge.protocol import CJK_CODECS
+    from eve_bridge.robot.protocol import CJK_CODECS
     assert CJK_CODECS["zh-CN"] == "gbk"
     assert CJK_CODECS["zh-TW"] == "big5"
     assert CJK_CODECS["ja"] == "shift_jis"
@@ -250,14 +251,14 @@ def test_sanitize_for_stick_none_codec_strips_cjk():
 
 def test_encode_default_codec_unchanged():
     """encode() with no codec arg produces the same UTF-8 JSON as before."""
-    from eve_bridge.protocol import encode
+    from eve_bridge.robot.protocol import encode
     out = encode({"a": 1, "msg": "hello"})
     assert out == b'{"a":1,"msg":"hello"}\n'
 
 
 def test_encode_gbk_codec_emits_gbk_bytes():
     """encode() with codec='gbk' encodes string values as GBK bytes inline."""
-    from eve_bridge.protocol import encode
+    from eve_bridge.robot.protocol import encode
     out = encode({"msg": "你好"}, codec="gbk")
     # 你 GBK = C4 E3, 好 GBK = BA C3
     assert b'"msg":"\xC4\xE3\xBA\xC3"' in out
@@ -266,7 +267,7 @@ def test_encode_gbk_codec_emits_gbk_bytes():
 
 def test_encode_gbk_keeps_ascii_structure():
     """Keys and structural JSON stay ASCII; only string *values* switch codec."""
-    from eve_bridge.protocol import encode
+    from eve_bridge.robot.protocol import encode
     out = encode({"total": 5, "msg": "好", "entries": ["A", "好"]}, codec="gbk")
     # Keys are plain ASCII even under gbk encoding.
     assert b'"total":5' in out
@@ -276,7 +277,7 @@ def test_encode_gbk_keeps_ascii_structure():
 
 def test_encode_codec_escapes_json_metachars():
     """Backslash, double-quote, control chars still get JSON-escaped under GBK."""
-    from eve_bridge.protocol import encode
+    from eve_bridge.robot.protocol import encode
     out = encode({"msg": 'has "quote" and \\back'}, codec="gbk")
     assert b'\\"quote\\"' in out
     assert b"\\\\back" in out
@@ -284,7 +285,7 @@ def test_encode_codec_escapes_json_metachars():
 
 def test_encode_gbk_drops_unencodable():
     """Emoji can't go through GBK — replaced with '?' via errors='replace'."""
-    from eve_bridge.protocol import encode
+    from eve_bridge.robot.protocol import encode
     out = encode({"msg": "你🎮好"}, codec="gbk")
     # Emoji becomes '?' (the GBK codec's replacement byte).
     assert b"?" in out
@@ -293,7 +294,7 @@ def test_encode_gbk_drops_unencodable():
 
 def test_build_heartbeat_threads_codec_into_sanitize():
     """When build_heartbeat is called with a codec, entries keep their CJK."""
-    from eve_bridge.protocol import build_heartbeat
+    from eve_bridge.robot.protocol import build_heartbeat
     s = State()
     s.add_entry("@ 你好世界")
     snap = build_heartbeat(s, codec="gbk")
@@ -303,7 +304,7 @@ def test_build_heartbeat_threads_codec_into_sanitize():
 
 def test_build_heartbeat_no_codec_strips_cjk():
     """Sanity check: same heartbeat without codec ends up '?'-padded."""
-    from eve_bridge.protocol import build_heartbeat
+    from eve_bridge.robot.protocol import build_heartbeat
     s = State()
     s.add_entry("@ 你好世界")
     snap = build_heartbeat(s, codec=None)

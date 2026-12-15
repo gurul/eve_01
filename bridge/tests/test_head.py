@@ -7,7 +7,7 @@ import asyncio
 
 import pytest
 
-from eve_bridge.head import (
+from eve_bridge.robot.head import (
     PITCH_LEVEL,
     YAW_MAX,
     Head,

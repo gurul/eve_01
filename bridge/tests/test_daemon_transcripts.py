@@ -20,13 +20,14 @@ from test_daemon_membus import _daemon as _bus_daemon
 from test_daemon_membus import _install_fakes
 
 from eve_bridge import daemon as daemon_mod
-from eve_bridge import mem0_memory, records, self_context, telegram, transcripts
-from eve_bridge import memory as memory_mod
-from eve_bridge import recall as recall_mod
+from eve_bridge.chat import self_context, telegram
 from eve_bridge.daemon import Daemon
-from eve_bridge.memory import Memory
-from eve_bridge.recall import RecallConfig
-from eve_bridge.transcripts import TranscriptConfig, Transcripts
+from eve_bridge.memory import mem0_memory, records, transcripts
+from eve_bridge.memory import memory as memory_mod
+from eve_bridge.memory import recall as recall_mod
+from eve_bridge.memory.memory import Memory
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts
 
 MEMORY_ENV = ("EVE_MEMORY", "EVE_RECORDS")
 

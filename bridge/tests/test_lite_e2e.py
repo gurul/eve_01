@@ -61,21 +61,12 @@ from test_link_chat import FakeInlet, store_at
 from test_lite_daemon import ask, http, mac_sign_in, until
 from test_lite_rtc_loopback import ToneVoice, dominant_hz
 
-from eve_bridge import (
-    envfile,
-    lan_net,
-    link_chat,
-    lite,
-    lite_rtc,
-    lite_web,
-    onboarding,
-    openrouter,
-    phone_call,
-    profile,
-    spend_sync,
-    telegram,
-    web_auth,
-)
+from eve_bridge.chat import telegram
+from eve_bridge.core import envfile, profile, spend_sync
+from eve_bridge.link import link_chat
+from eve_bridge.lite import lan_net, lite, lite_rtc, lite_web, onboarding, web_auth
+from eve_bridge.models import openrouter
+from eve_bridge.voice import phone_call
 
 pw = pytest.importorskip("playwright.async_api")
 

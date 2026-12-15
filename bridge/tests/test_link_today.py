@@ -15,8 +15,9 @@ from typing import Any, Optional
 
 from test_link_chat import FakeInlet, FakePanel, chief_at, http, serve, store_at
 
-from eve_bridge import apps_mcp, link_chat, watch
-from eve_bridge.link_today import Today, events_part, music_part, signin_part, tv_part
+from eve_bridge.link import link_chat
+from eve_bridge.link.link_today import Today, events_part, music_part, signin_part, tv_part
+from eve_bridge.services import apps_mcp, watch
 
 NOW = datetime(2026, 10, 8, 14, 0).astimezone()        # 2 pm local
 

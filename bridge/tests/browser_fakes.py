@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from eve_bridge import browser_lane as bl
+from eve_bridge.computer import browser_lane as bl
 
 
 class FakeLocator:

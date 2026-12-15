@@ -19,7 +19,8 @@ from typing import Any
 import owner_golden
 import pytest
 
-from eve_bridge import _service_launchd, telegram
+from eve_bridge.chat import telegram
+from eve_bridge.core import _service_launchd
 
 TURNS = {"telegram_turn", "app_turn", "telegram_turn_composio_tools", "app_turn_composio_tools"}
 

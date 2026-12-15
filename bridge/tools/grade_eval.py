@@ -24,7 +24,7 @@ from typing import Any, Optional
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from eve_bridge import grade_router as gr  # noqa: E402
+from eve_bridge.routing import grade_router as gr  # noqa: E402
 
 DATA = ROOT / "tests" / "fixtures"
 TUNING, TUNING_ANSWERS = "grade_tuning.json", "grade_tuning_answers.json"
@@ -32,8 +32,8 @@ HOLDOUT, HOLDOUT_SHA, RESULT = "grade_holdout.json", "grade_holdout.sha256", "gr
 
 
 def predict():
-    from eve_bridge import jev
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
+    from eve_bridge.models import jev
 
     load_env_file()
     url, key, model = jev.route_config(os.environ)

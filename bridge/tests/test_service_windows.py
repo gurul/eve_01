@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import _service_windows as win
+from eve_bridge.core import _service_windows as win
 
 
 @pytest.fixture

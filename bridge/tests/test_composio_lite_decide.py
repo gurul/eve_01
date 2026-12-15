@@ -14,8 +14,9 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import composio_tools, tool_gate
-from eve_bridge.composio_tools import (
+from eve_bridge.core import tool_gate
+from eve_bridge.services import composio_tools
+from eve_bridge.services.composio_tools import (
     MANAGE_CONNECTIONS,
     MULTI_EXECUTE,
     WORKBENCH,

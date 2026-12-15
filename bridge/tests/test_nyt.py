@@ -20,7 +20,8 @@ from typing import Any, Callable
 import httpx
 import pytest
 
-from eve_bridge import nyt, tool_gate
+from eve_bridge.apps import nyt
+from eve_bridge.core import tool_gate
 
 TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
 NOW = datetime(2026, 10, 16, 12, 0, tzinfo=timezone.utc)
@@ -778,7 +779,9 @@ def test_the_taint_gate_reads_them_as_outside_text_that_never_asks() -> None:
 
 
 def test_their_results_are_kept_like_web_searchs_and_marked_as_outside_words() -> None:
-    from eve_bridge import telegram, transcripts, voice_agent
+    from eve_bridge.chat import telegram
+    from eve_bridge.memory import transcripts
+    from eve_bridge.voice import voice_agent
 
     for name in nyt.TOOL_NAMES:
         assert name in telegram.TRANSCRIBED_TOOLS and name in voice_agent.ANSWER_TOOLS
@@ -830,7 +833,7 @@ def test_the_chat_brain_off_offers_none(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 def test_the_tool_choice_lines_ride_only_with_their_tools() -> None:
-    from eve_bridge import telegram
+    from eve_bridge.chat import telegram
 
     full = telegram.intent_block(set(nyt.TOOL_NAMES) | {"web_search"})
     assert "is nyt_headlines" in full and "is nyt_archive" in full and "are nyt_bestsellers" in full
@@ -842,8 +845,8 @@ def test_the_tool_choice_lines_ride_only_with_their_tools() -> None:
 def test_out_loud_they_are_offered_never_in_a_lesson_and_answered(monkeypatch: pytest.MonkeyPatch) -> None:
     from test_voice_agent import FakeAgent, FakeConnection, _eventually, _session, _tool_call
 
-    from eve_bridge import voice_agent
-    from eve_bridge.voice_agent import VoiceConfig
+    from eve_bridge.voice import voice_agent
+    from eve_bridge.voice.voice_agent import VoiceConfig
 
     names: Callable[[dict[str, Any]], list[Any]] = lambda cfg: [  # noqa: E731
         t.get("name") for t in cfg["delegation"]["responses"]["tools"]]

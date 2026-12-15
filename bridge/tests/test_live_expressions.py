@@ -4,8 +4,8 @@ from contextlib import suppress
 
 import pytest
 
-from eve_bridge.eye_model import LABELS, ConversationContext
-from eve_bridge.live_expressions import LiveExpressions
+from eve_bridge.robot.eye_model import LABELS, ConversationContext
+from eve_bridge.robot.live_expressions import LiveExpressions
 
 
 class Model:
@@ -191,7 +191,7 @@ def _jev_opener(probabilities):
 
 
 def test_jev_eye_model_asks_one_choice_over_the_eleven_labels_and_answers_in_label_order():
-    from eve_bridge.eye_model import CRITERIA, JevEyeModel
+    from eve_bridge.robot.eye_model import CRITERIA, JevEyeModel
 
     opener, seen = _jev_opener({"surprised": 0.9, "curious": 0.1})       # Jev may omit the zero labels
     model = JevEyeModel({"OPENROUTER_API_KEY": "k", "EVE_JEV_ROUTE": "openrouter"}, opener=opener)
@@ -206,8 +206,8 @@ def test_jev_eye_model_asks_one_choice_over_the_eleven_labels_and_answers_in_lab
 
 
 def test_jev_eye_model_refuses_an_answer_without_probabilities_and_needs_a_key():
-    from eve_bridge.eye_model import JevEyeModel
-    from eve_bridge.jev import JevError
+    from eve_bridge.models.jev import JevError
+    from eve_bridge.robot.eye_model import JevEyeModel
 
     opener, _ = _jev_opener({})
     model = JevEyeModel({"OPENROUTER_API_KEY": "k", "EVE_JEV_ROUTE": "openrouter"}, opener=opener)
@@ -220,7 +220,7 @@ def test_jev_eye_model_refuses_an_answer_without_probabilities_and_needs_a_key()
 @pytest.mark.parametrize("value,expect", [("", "jev"), ("jev", "jev"), ("laya", "laya"), (" Laya ", "laya"),
                                           ("mlx", "jev")])
 def test_the_expression_backend_is_jev_unless_laya_is_spelled_out(value, expect, tmp_path, monkeypatch):
-    from eve_bridge.live_expressions import backend_from_env
+    from eve_bridge.robot.live_expressions import backend_from_env
 
     assert backend_from_env({"EVE_EXPRESSION_BACKEND": value}) == expect
     monkeypatch.setenv("EVE_EXPRESSION_BACKEND", value)

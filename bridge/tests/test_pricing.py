@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from eve_bridge.pricing import estimate_cost, family_of
+from eve_bridge.core.pricing import estimate_cost, family_of
 
 
 def test_family_of_known_models():
@@ -116,7 +116,7 @@ def test_estimate_cost_realistic_record():
 # ---- OpenAI Responses and Jev (the bill per task) ----
 
 def test_openai_responses_usage_is_priced_at_the_grounded_rates():
-    from eve_bridge.pricing import estimate_openai_cost, openai_rates, responses_tokens
+    from eve_bridge.core.pricing import estimate_openai_cost, openai_rates, responses_tokens
 
     usage = {"input_tokens": 1_000_000, "input_tokens_details": {"cached_tokens": 200_000}, "output_tokens": 100_000}
     # astra: 800k uncached at $10 + 200k cached at $1 + 100k out at $50 = 8 + 0.2 + 5
@@ -134,7 +134,7 @@ def test_openai_responses_usage_is_priced_at_the_grounded_rates():
 
 
 def test_jev_input_is_priced_and_unknown_models_are_none():
-    from eve_bridge.pricing import estimate_jev_cost, estimate_openai_cost
+    from eve_bridge.core.pricing import estimate_jev_cost, estimate_openai_cost
 
     assert abs(estimate_jev_cost(1_000_000) - 0.042) < 1e-12
     assert estimate_jev_cost(0) == 0.0 and estimate_jev_cost(-5) == 0.0

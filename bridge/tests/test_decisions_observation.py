@@ -9,9 +9,9 @@ from test_ax_candidates import node, raw
 from test_decision_lane import Client, Senses
 from test_fast_lane import Effectors, calendar, cand
 
-from eve_bridge import decision_lane as lane
-from eve_bridge import decisions
-from eve_bridge.ax_candidates import MAX_VALUE_CHARS, snapshot_from_dict, snapshot_from_raw
+from eve_bridge.computer import decision_lane as lane
+from eve_bridge.computer.ax_candidates import MAX_VALUE_CHARS, snapshot_from_dict, snapshot_from_raw
+from eve_bridge.models import decisions
 
 
 def readout(value, *, secure=False, framed=True):

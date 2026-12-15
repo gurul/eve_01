@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 from test_codex_computer import Process, browser_result
 
-from eve_bridge.codex_chat import (
+from eve_bridge.coding.codex_chat import (
     CodexChat,
     CodexUnavailable,
     accessible_folders,
@@ -238,7 +238,7 @@ def test_the_turn_result_goes_to_done_when_the_caller_tells_it_from_progress(tmp
 def test_a_step_emitted_just_before_the_turn_ends_arrives_before_the_result():
     """Review finding: a step's delivery was a background job that _finish_turn cancelled (the step was lost)
     or left running (it arrived after the result)."""
-    from eve_bridge.agent_contract import AgentEvent
+    from eve_bridge.computer.agent_contract import AgentEvent
 
     async def go():
         order = []

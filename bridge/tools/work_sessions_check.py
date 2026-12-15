@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import obsbot_live_check as live  # noqa: E402 — the token path, the port finder and the HTTP call
 
-from eve_bridge import work_sessions  # noqa: E402
+from eve_bridge.coding import work_sessions  # noqa: E402
 
 SESSIONS = "/api/link/sessions"
 TASK = "Reply with the single word ready. Do not use any tools."

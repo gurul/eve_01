@@ -22,9 +22,11 @@ from PIL import Image
 from test_link_chat import FakeInlet, events, http, messages, serve, store_at, turn
 from test_telegram import OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say
 
-from eve_bridge import chat_log, link_chat, link_uploads, telegram, transcripts
-from eve_bridge.link_uploads import UploadStore
-from eve_bridge.telegram import BotApiError, MutedBotApi
+from eve_bridge.chat import chat_log, telegram
+from eve_bridge.chat.telegram import BotApiError, MutedBotApi
+from eve_bridge.link import link_chat, link_uploads
+from eve_bridge.link.link_uploads import UploadStore
+from eve_bridge.memory import transcripts
 
 
 def jpeg(w: int = 64, h: int = 48) -> bytes:

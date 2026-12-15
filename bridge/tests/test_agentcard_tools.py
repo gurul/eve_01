@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge.agentcard_tools import AgentCardTools
+from eve_bridge.services.agentcard_tools import AgentCardTools
 
 OWNER, OTHER_OWNER = 101, 202
 HASH = "0123456789abcdef"

@@ -200,7 +200,7 @@ iTerm2 での実機キャプチャ —— 肉球、バッテリーバー、暗�
 
 トークン数は当日の `~/.claude/projects/*.jsonl` 内の `usage.output_tokens` の合計です。
 コストは同じレコードから `input + output + キャッシュ読み書き × モデルごとのレート`
-で見積もります。レート表は [`pricing.py`](src/eve_bridge/pricing.py) に
+で見積もります。レート表は [`pricing.py`](src/eve_bridge/core/pricing.py) に
 ハードコードされており、編集すれば上書き / 新モデル追加ができます。
 請求の真実情報ではないので、目安として扱ってください。
 

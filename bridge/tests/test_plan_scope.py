@@ -15,7 +15,7 @@ from __future__ import annotations
 from test_fast_lane import Effectors, Senses, calendar
 from test_plan_success_guard import Desk, Page, browser_plan, go, outcome, raw
 
-from eve_bridge import plan_contract as pc
+from eve_bridge.computer import plan_contract as pc
 
 # ---- Mac / app plans: as before --------------------------------------------------------------------------
 

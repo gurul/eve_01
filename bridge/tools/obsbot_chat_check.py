@@ -22,8 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import obsbot_live_check as live  # noqa: E402
 
-from eve_bridge import obsbot_panel  # noqa: E402
-from eve_bridge.obsbot_usb import UsbCamera  # noqa: E402
+from eve_bridge.apps import obsbot_panel  # noqa: E402
+from eve_bridge.apps.obsbot_usb import UsbCamera  # noqa: E402
 
 LOG = Path("~/Library/Logs/eve-bridge.log").expanduser()
 FREE_FORM = "could you swing the webcam roughly 30 degrees to the right of where it's aimed now"

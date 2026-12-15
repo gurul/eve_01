@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from eve_bridge.intent import (
+from eve_bridge.routing.intent import (
     LABELS,
     LEAVE,
     LESSON,

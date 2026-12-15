@@ -16,10 +16,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from PIL import Image, ImageChops  # noqa: E402
 
-from eve_bridge import decisions  # noqa: E402
-from eve_bridge.ax_candidates import ax_walk, snapshot_from_raw  # noqa: E402
-from eve_bridge.decision_lane import route  # noqa: E402
-from eve_bridge.envfile import load_env_file  # noqa: E402
+from eve_bridge.computer.ax_candidates import ax_walk, snapshot_from_raw  # noqa: E402
+from eve_bridge.computer.decision_lane import route  # noqa: E402
+from eve_bridge.core.envfile import load_env_file  # noqa: E402
+from eve_bridge.models import decisions  # noqa: E402
 
 CASES = [
     ("click seven", "7", False),

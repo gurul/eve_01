@@ -494,7 +494,7 @@ def test_launcher_explains_busy_port_without_traceback(tmp_path, capsys):
     import errno
 
     from eve_bridge.learning.server import main
-    with patch("eve_bridge.envfile.load_env_file"), patch(
+    with patch("eve_bridge.core.envfile.load_env_file"), patch(
         "eve_bridge.learning.server.start", side_effect=OSError(errno.EADDRINUSE, "Address already in use")
     ):
         assert main(["--data-dir", str(tmp_path), "--no-open"]) == 2
@@ -508,7 +508,7 @@ def test_launcher_does_not_hide_other_startup_failures(tmp_path):
     import errno
 
     from eve_bridge.learning.server import main
-    with patch("eve_bridge.envfile.load_env_file"), patch(
+    with patch("eve_bridge.core.envfile.load_env_file"), patch(
         "eve_bridge.learning.server.start", side_effect=OSError(errno.EACCES, "Permission denied")
     ):
         with pytest.raises(OSError):
@@ -560,6 +560,7 @@ class _SlowTutor:
 
     def __init__(self):
         import threading
+
         from eve_bridge.learning.tutor import DemoTutor
         self.inner, self.entered, self.release = DemoTutor(), threading.Event(), threading.Event()
 

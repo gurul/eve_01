@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from eve_bridge.codex_computer import CodexComputerAgent, app_persistence, browser_origin
+from eve_bridge.computer.codex_computer import CodexComputerAgent, app_persistence, browser_origin
 
 
 def request():
@@ -26,7 +26,7 @@ def answer(text, msg=None, site_access='ask', routine_permissions='ask', chat=Fa
         async def send(response):
             responses.append(response)
         if chat:
-            from eve_bridge.codex_chat import CodexChat
+            from eve_bridge.coding.codex_chat import CodexChat
             agent = CodexChat(ask_user=ask, site_access=site_access, routine_permissions=routine_permissions)
         else:
             agent = CodexComputerAgent(on_event=events.append, ask_user=ask, site_access=site_access,
@@ -229,8 +229,8 @@ def test_owner_defaults_and_opt_out(monkeypatch):
 
 
 def test_both_agents_receive_owner_action_confirmation_policy():
-    from eve_bridge.codex_chat import CHAT_INSTRUCTIONS
-    from eve_bridge.codex_computer import INSTRUCTIONS, OWNER_ACTION_INSTRUCTIONS
+    from eve_bridge.coding.codex_chat import CHAT_INSTRUCTIONS
+    from eve_bridge.computer.codex_computer import INSTRUCTIONS, OWNER_ACTION_INSTRUCTIONS
     assert OWNER_ACTION_INSTRUCTIONS in CHAT_INSTRUCTIONS
     assert OWNER_ACTION_INSTRUCTIONS in INSTRUCTIONS
     assert 'Ask before committing a purchase, deleting anything' in OWNER_ACTION_INSTRUCTIONS

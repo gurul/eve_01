@@ -1,4 +1,4 @@
-from eve_bridge.state import (
+from eve_bridge.core.state import (
     NON_WAITING_NOTIFICATION_KINDS,
     State,
     notification_waits,

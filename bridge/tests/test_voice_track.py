@@ -10,8 +10,8 @@ from typing import Any
 import numpy as np
 import pytest
 
-from eve_bridge import lite_rtc
-from eve_bridge.lite_rtc import VOICE_FRAME_BYTES, VOICE_FRAME_SAMPLES, VoiceTrack
+from eve_bridge.lite import lite_rtc
+from eve_bridge.lite.lite_rtc import VOICE_FRAME_BYTES, VOICE_FRAME_SAMPLES, VoiceTrack
 
 av = pytest.importorskip("av")
 

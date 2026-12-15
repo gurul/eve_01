@@ -10,9 +10,9 @@ import asyncio
 from typing import Any
 
 import pytest
-
 from browser_fakes import FakePage, button, lane_on, link
-from eve_bridge import browser_lane as bl
+
+from eve_bridge.computer import browser_lane as bl
 
 CF_TEXT = "Checking your browser before accessing example.com. This process is automatic."
 

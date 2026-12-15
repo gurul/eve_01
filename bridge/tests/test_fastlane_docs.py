@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from eve_bridge.fast_lane import (
+from eve_bridge.computer.fast_lane import (
     DEFAULT_DECIDE,
     DEFAULT_STYLE,
     FAST_LANE_DEFAULT,
@@ -50,8 +50,8 @@ def test_documented_defaults_match_the_shipped_constants() -> None:
 
 
 def test_voice_doc_describes_the_router_the_script_form_and_the_prompt_teaches_it() -> None:
-    from eve_bridge import computer_agent as ca
-    from eve_bridge import lane_router as lr
+    from eve_bridge.computer import computer_agent as ca
+    from eve_bridge.routing import lane_router as lr
 
     text = VOICE.read_text(encoding="utf-8")
     section = text[text.index("### Lane first: the router before the planner"):text.index("### The gates in code")]

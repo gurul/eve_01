@@ -20,8 +20,8 @@ from typing import Any, Callable
 import httpx
 import pytest
 
-from eve_bridge import science_search as ss
-from eve_bridge import tool_gate
+from eve_bridge.core import tool_gate
+from eve_bridge.services import science_search as ss
 
 TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
 NOW = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
@@ -341,7 +341,9 @@ def test_the_taint_gate_reads_it_as_outside_text_that_never_asks() -> None:
 
 
 def test_its_results_are_kept_like_web_searchs_and_marked_as_outside_words() -> None:
-    from eve_bridge import telegram, transcripts, voice_agent
+    from eve_bridge.chat import telegram
+    from eve_bridge.memory import transcripts
+    from eve_bridge.voice import voice_agent
 
     assert "science_search" in telegram.TRANSCRIBED_TOOLS and "science_search" in voice_agent.ANSWER_TOOLS
     assert transcripts._outside_words({"kind": "tool", "tool": "science_search", "text": "a title"})
@@ -381,7 +383,7 @@ def test_the_chat_brain_off_neither_offers_nor_answers(monkeypatch: pytest.Monke
 
 
 def test_the_tool_choice_line_rides_only_with_both_searches() -> None:
-    from eve_bridge import telegram
+    from eve_bridge.chat import telegram
 
     both = telegram.intent_block({"web_search", "science_search"})
     assert "is science_search" in both and "stay with web_search" in both
@@ -392,8 +394,8 @@ def test_the_tool_choice_line_rides_only_with_both_searches() -> None:
 def test_out_loud_it_is_offered_never_in_a_lesson_and_answered(monkeypatch: pytest.MonkeyPatch) -> None:
     from test_voice_agent import FakeAgent, FakeConnection, _eventually, _session, _tool_call
 
-    from eve_bridge import voice_agent
-    from eve_bridge.voice_agent import VoiceConfig
+    from eve_bridge.voice import voice_agent
+    from eve_bridge.voice.voice_agent import VoiceConfig
 
     names: Callable[[dict[str, Any]], list[Any]] = lambda cfg: [  # noqa: E731
         t.get("name") for t in cfg["delegation"]["responses"]["tools"]]

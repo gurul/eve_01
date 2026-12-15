@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from eve_bridge import codex_warm
-from eve_bridge.codex_warm import WarmCodex
+from eve_bridge.computer import codex_warm
+from eve_bridge.computer.codex_warm import WarmCodex
 
 
 class Fake:

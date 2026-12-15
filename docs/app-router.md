@@ -1,6 +1,6 @@
 # App router
 
-`bridge/src/eve_bridge/app_router.py` decides, before the chat model runs, whether a request is for one of
+`bridge/src/eve_bridge/routing/app_router.py` decides, before the chat model runs, whether a request is for one of
 the devices eve drives: the TV, the lights, the music or the camera. When it is, the turn is told so, and the
 first call that would start the Mac agent for it is refused once. The eval is `bridge/tools/app_route_eval.py`.
 
@@ -132,7 +132,7 @@ probability. Edges are never multiplied.
 No claim when: Jev erred or timed out, an answer is missing or of the wrong type, the Choice picked the
 computer or something else, any of the three edges is short, or the claimed device has no tool on this turn.
 
-The gates are in `bridge/src/eve_bridge/app_gates.json`, read once at import. Until the first fit they hold
+The gates are in `bridge/src/eve_bridge/routing/app_gates.json`, read once at import. Until the first fit they hold
 the starting values (`noul` 0.7, `choice` 0.5, `lead` 0.0, `can` 0.5 for every device).
 
 ### The floor

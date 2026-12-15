@@ -21,7 +21,7 @@ in eve's memory folder ([stackchan/memory.md](stackchan/memory.md)).
   + /claude/observation ◄── mirrored from claude-mem's live stream
 ```
 
-The bus itself (`bridge/src/eve_bridge/memory_bus.py`) is pure Python and
+The bus itself (`bridge/src/eve_bridge/memory/memory_bus.py`) is pure Python and
 always on. The two sinks are opt-in and off by default. The daemon never waits
 on either: a sink that cannot start is one warning line at boot, and a sink that
 dies later logs once and goes quiet.

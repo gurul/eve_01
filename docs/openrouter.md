@@ -94,7 +94,7 @@ Think, Think hard and app-building models retain their existing roles.
 
 ## The helper
 
-`bridge/src/eve_bridge/openrouter.py` builds every model client:
+`bridge/src/eve_bridge/models/openrouter.py` builds every model client:
 
 | Function | What it returns |
 |---|---|

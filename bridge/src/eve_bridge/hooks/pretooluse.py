@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import sys
 
-from ._client import post, read_hook_input
+from ..hooks._client import post, read_hook_input
 
 # Hard upper bound for how long this hook blocks. Must be < the `timeout` we
 # set in settings.json (330 s) and > the daemon's permission wait

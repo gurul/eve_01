@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import json
 
-from eve_bridge import stick_link
+from eve_bridge.link import stick_link
 
 TOKEN = "t" * 43
 
@@ -57,7 +57,8 @@ def test_no_address_or_a_failed_read_is_empty() -> None:
 
 
 def test_link_pair_prints_the_pairing_link(monkeypatch, capsys, tmp_path) -> None:
-    from eve_bridge import cli, notify
+    from eve_bridge import cli
+    from eve_bridge.core import notify
 
     monkeypatch.setattr(notify, "token_path", lambda: tmp_path / "stick-link.json")
     stick_link.LinkToken(tmp_path / "stick-link.json").ensure()
@@ -69,7 +70,8 @@ def test_link_pair_prints_the_pairing_link(monkeypatch, capsys, tmp_path) -> Non
 
 
 def test_link_pair_says_so_when_no_address_is_posted(monkeypatch, capsys, tmp_path) -> None:
-    from eve_bridge import cli, notify
+    from eve_bridge import cli
+    from eve_bridge.core import notify
 
     monkeypatch.setattr(notify, "token_path", lambda: tmp_path / "stick-link.json")
     monkeypatch.setattr(stick_link, "latest_address", lambda token, base, **k: "")

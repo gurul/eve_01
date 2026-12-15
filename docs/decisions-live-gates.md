@@ -1,6 +1,6 @@
 # Gates: Decisions live computer-use demonstration
 
-OWNS: bridge/tools/decisions_live_demo.py, docs/decisions-live-gates.md, docs/decisions-live-results.json, docs/decisions-live-demo*/**, docs/decisions-live-initial.json, docs/decisions-live-stale.json, docs/decisions-computer-use.md, README.md, bridge/src/eve_bridge/decision_lane.py, bridge/tests/test_decision_lane.py
+OWNS: bridge/tools/decisions_live_demo.py, docs/decisions-live-gates.md, docs/decisions-live-results.json, docs/decisions-live-demo*/**, docs/decisions-live-initial.json, docs/decisions-live-stale.json, docs/decisions-computer-use.md, README.md, bridge/src/eve_bridge/computer/decision_lane.py, bridge/tests/test_decision_lane.py
 
 Scope: visibly run the real Decisions loop on a series of harmless desktop cases, retain observed outcomes and screenshots, and report actual successes, refusals and failures.
 
@@ -13,7 +13,7 @@ Scope: visibly run the real Decisions loop on a series of harmless desktop cases
   EVIDENCE: exit=0; shell=/bin/zsh; cwd=<repo>; path=8367adf2780f/24 entries; output=LIVE_REPORT_CHECKED
 
 - [x] G3: Any implementation changes retain the tested code admission and handoff behavior; the demo harness passes lint.
-  CHECK: bridge/.venv/bin/python -m pytest -q bridge/tests/test_decision_lane.py bridge/tests/test_decisions.py bridge/tests/test_desk_lane.py && bridge/.venv/bin/ruff check bridge/tools/decisions_live_demo.py bridge/src/eve_bridge/decision_lane.py bridge/tests/test_decision_lane.py
+  CHECK: bridge/.venv/bin/python -m pytest -q bridge/tests/test_decision_lane.py bridge/tests/test_decisions.py bridge/tests/test_desk_lane.py && bridge/.venv/bin/ruff check bridge/tools/decisions_live_demo.py bridge/src/eve_bridge/computer/decision_lane.py bridge/tests/test_decision_lane.py
   EXPECT: All checks passed
   EVIDENCE: exit=0; shell=/bin/zsh; cwd=<repo>; path=8367adf2780f/24 entries; output=65 passed in 0.23s | All checks passed!
 

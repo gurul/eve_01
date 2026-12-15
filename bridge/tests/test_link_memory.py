@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Optional
 
-from eve_bridge import link_memory
+from eve_bridge.link import link_memory
 
 
 class FakeMemory:
@@ -140,7 +140,7 @@ class HidingMemory(FakeMemory):
 def test_hide_unhide_and_the_hidden_list(caplog: Any) -> None:
     m = HidingMemory()
     p = panel(m)
-    caplog.set_level("INFO", logger="eve_bridge.link_memory")
+    caplog.set_level("INFO", logger="eve_bridge.link.link_memory")
     assert run(p.panel({"action": "hide", "text": "  likes\n tea  "})) == {
         "ok": True, "line": "eve won't bring that up again."}
     assert run(p.panel({"action": "hidden"})) == {"ok": True, "hidden": ["likes tea"], "line": ""}

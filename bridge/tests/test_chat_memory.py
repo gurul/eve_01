@@ -31,10 +31,10 @@ from test_telegram import (
     update,
 )
 
-from eve_bridge import telegram
+from eve_bridge.chat import telegram
 
 try:                                     # absent before the fix: the rigs then run as the old code did
-    from eve_bridge import chat_log as chat_log_mod
+    from eve_bridge.chat import chat_log as chat_log_mod
 except ImportError:                      # pragma: no cover — only on the old code
     chat_log_mod = None                  # type: ignore[assignment]
 
@@ -475,7 +475,7 @@ def test_a_forget_by_another_process_is_not_undone_by_the_next_write(tmp_path: P
 
 def test_the_cli_forget_reaches_the_chat_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from eve_bridge import cli
-    from eve_bridge import memory as memory_mod
+    from eve_bridge.memory import memory as memory_mod
 
     monkeypatch.setenv("EVE_MEMORY", "1")
     monkeypatch.setenv("EVE_MEMORY_DIR", str(tmp_path / "memory"))

@@ -20,9 +20,9 @@ import httpx
 import pytest
 from initdata import sign_init_data
 
-from eve_bridge import apps_maker
-from eve_bridge.app_check import CheckReport
-from eve_bridge.apps_maker import (
+from eve_bridge.link import apps_maker
+from eve_bridge.link.app_check import CheckReport
+from eve_bridge.link.apps_maker import (
     MAKER_PROMPT,
     MAX_VERSIONS,
     SKELETON,
@@ -39,7 +39,7 @@ from eve_bridge.apps_maker import (
     slugify,
     static_issues,
 )
-from eve_bridge.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, cost_usd
+from eve_bridge.link.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, cost_usd
 
 TOKEN = "123456:TEST-token"
 OWNER = 4242
@@ -140,7 +140,7 @@ def test_the_prompt_never_names_a_storage_or_date_api_it_must_not_pick() -> None
 
 def test_the_reference_skeleton_itself_passes_the_phone_check() -> None:
     pytest.importorskip("playwright.async_api")
-    from eve_bridge.app_check import check_app
+    from eve_bridge.link.app_check import check_app
 
     r = asyncio.run(check_app(SKELETON))
     assert r.skipped == "" and r.ok, r.issues
@@ -149,7 +149,7 @@ def test_the_reference_skeleton_itself_passes_the_phone_check() -> None:
 
 def test_the_skeleton_never_saves_over_data_it_cannot_read() -> None:
     pytest.importorskip("playwright.async_api")
-    from eve_bridge.app_check import check_app
+    from eve_bridge.link.app_check import check_app
 
     newer = {"v": 9, "cups": [{"at": 1}]}
     r = asyncio.run(check_app(SKELETON, seed=newer))
@@ -161,7 +161,7 @@ def test_eve_js_sends_one_save_at_a_time_and_the_newest_value_wins() -> None:
     pytest.importorskip("playwright.async_api")
     from playwright.async_api import async_playwright
 
-    from eve_bridge.apps_maker import EVE_JS
+    from eve_bridge.link.apps_maker import EVE_JS
 
     harness = """window.sent = []; window.inFlight = 0; window.most = 0;
     window.fetch = (path, init) => { inFlight++; most = Math.max(most, inFlight);
@@ -1014,7 +1014,7 @@ def test_back_on_an_apps_first_view_goes_home_and_elsewhere_runs_the_apps_own_ha
     pytest.importorskip("playwright.async_api")
     from playwright.async_api import async_playwright
 
-    from eve_bridge.apps_maker import EVE_JS
+    from eve_bridge.link.apps_maker import EVE_JS
 
     # Telegram's BackButton as its script builds it: one native button, handlers kept by Telegram.
     stub = """window.Telegram = { WebApp: { isVersionAtLeast: () => true, BackButton: (() => {
@@ -1074,7 +1074,7 @@ class JourneyCheck(FakeCheck):
 
 
 def test_the_prompt_asks_for_journeys_and_the_skeletons_parse() -> None:
-    from eve_bridge import jev_verify
+    from eve_bridge.link import jev_verify
 
     for must in ("```journeys", '"do": "tap"', "literal", "fresh app with no saved data", "aria-label"):
         assert must in MAKER_PROMPT, must
@@ -1134,8 +1134,8 @@ def test_the_skeleton_walks_its_own_journeys_with_a_literal_verifier() -> None:
     pytest.importorskip("playwright.async_api")
     from test_jev_verify import LiteralJev
 
-    from eve_bridge import jev_verify
-    from eve_bridge.app_check import check_app
+    from eve_bridge.link import jev_verify
+    from eve_bridge.link.app_check import check_app
 
     found, _ = jev_verify.parse_journeys(json.loads(apps_maker.SKELETON_JOURNEYS))
     r = asyncio.run(check_app(SKELETON, journeys=found, verifier=jev_verify.Verifier(LiteralJev())))
@@ -1144,7 +1144,7 @@ def test_the_skeleton_walks_its_own_journeys_with_a_literal_verifier() -> None:
 
 
 def test_an_old_versions_journeys_go_with_it_when_it_is_pruned(tmp_path: Path) -> None:
-    from eve_bridge import jev_verify
+    from eve_bridge.link import jev_verify
 
     store = AppStore(tmp_path / "apps")
     found, _ = jev_verify.parse_journeys(JOURNEY)
@@ -1168,7 +1168,7 @@ class WalkedCheck(FakeCheck):
         self.passed, self.total, self.why = passed, total, why
 
     async def __call__(self, html: str, *, seed: Any = None, journeys: Any = None) -> CheckReport:
-        from eve_bridge.jev_verify import JourneyResult, JourneyRun
+        from eve_bridge.link.jev_verify import JourneyResult, JourneyRun
 
         results = [JourneyResult(f"j{i}", "passed" if i < self.passed else "step", steps=2)
                    for i in range(self.total)] if not self.why else []
@@ -1262,7 +1262,7 @@ def test_inside_an_app_a_pencil_and_telegrams_settings_item_lead_to_its_change_c
     pytest.importorskip("playwright.async_api")
     from playwright.async_api import async_playwright
 
-    from eve_bridge.apps_maker import EVE_JS
+    from eve_bridge.link.apps_maker import EVE_JS
 
     stub = """window.Telegram = { WebApp: { isVersionAtLeast: (v) => parseFloat(v) <= 7.0,
       BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
@@ -1309,7 +1309,7 @@ def test_without_telegrams_settings_item_the_pencil_still_leads_there() -> None:
     pytest.importorskip("playwright.async_api")
     from playwright.async_api import async_playwright
 
-    from eve_bridge.apps_maker import EVE_JS
+    from eve_bridge.link.apps_maker import EVE_JS
 
     old = "window.Telegram = { WebApp: { isVersionAtLeast: (v) => parseFloat(v) <= 6.9 } };"
     page_html = f"<html><head><script>{old}</script><script>{EVE_JS}</script></head><body>app</body></html>"
@@ -1431,7 +1431,7 @@ def test_a_change_that_stops_on_an_api_error_records_why_and_what_it_already_cos
 
 
 def test_the_owner_reads_journey_problems_in_plain_words_and_long_lines_end_in_an_ellipsis() -> None:
-    from eve_bridge.jev_verify import JourneyResult, JourneyRun
+    from eve_bridge.link.jev_verify import JourneyResult, JourneyRun
 
     failed = JourneyResult("Split a dinner", "step", steps=6, step=3, step_words='tap "Add expense"',
                            reason='tap "Add expense": could not find "Add expense" to tap (the controls on screen: '
@@ -1447,7 +1447,7 @@ def test_the_owner_reads_journey_problems_in_plain_words_and_long_lines_end_in_a
 
 
 def test_a_chat_build_caption_names_a_journey_problem_in_plain_words(tmp_path: Path) -> None:
-    from eve_bridge.jev_verify import JourneyResult, JourneyRun
+    from eve_bridge.link.jev_verify import JourneyResult, JourneyRun
 
     class Failing(FakeCheck):
         async def __call__(self, html: str, *, seed: Any = None, journeys: Any = None) -> CheckReport:
@@ -1495,7 +1495,7 @@ def test_the_pencil_steps_aside_for_an_apps_own_control_in_its_corner() -> None:
     pytest.importorskip("playwright.async_api")
     from playwright.async_api import async_playwright
 
-    from eve_bridge.apps_maker import EVE_JS
+    from eve_bridge.link.apps_maker import EVE_JS
 
     stub = "window.Telegram = { WebApp: { isVersionAtLeast: () => false } };"
     body = """<header style="display:flex;padding:12px 16px 0"><h1 style="flex:1;margin:0">Budget</h1>

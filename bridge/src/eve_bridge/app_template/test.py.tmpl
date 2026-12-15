@@ -1,12 +1,12 @@
-"""$Name (eve_bridge/$name.py, docs/$name.md): written by `eve-bridge app new $name`; it passes as generated."""
+"""$Name (eve_bridge/apps/$name.py, docs/$name.md): written by `eve-bridge app new $name`; it passes as generated."""
 
 from __future__ import annotations
 
 import asyncio
 import re
 
-import eve_bridge.$name as app_mod
-from eve_bridge import app_registry
+import eve_bridge.apps.$name as app_mod
+from eve_bridge.apps import app_registry
 
 ON = {"$SWITCH": "1"}
 

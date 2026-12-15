@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import grade_router as gr
+from eve_bridge.routing import grade_router as gr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
@@ -44,7 +44,7 @@ def test_the_fitted_gate_ships_inside_the_package() -> None:
     assert gr.GATE_FILE.parent == pkg and gr.GATE_FILE.exists()
     data = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
     globs = data["tool"]["setuptools"]["package-data"]["eve_bridge"]
-    assert any(fnmatch(gr.GATE_FILE.name, g) for g in globs)
+    assert any(fnmatch(f"routing/{gr.GATE_FILE.name}", g) for g in globs)
     assert gr.load_gate() == 0.65
 
 

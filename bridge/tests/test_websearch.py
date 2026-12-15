@@ -11,7 +11,7 @@ import urllib.error
 
 import pytest
 
-from eve_bridge import websearch as ws
+from eve_bridge.services import websearch as ws
 
 
 class Reply:
@@ -159,7 +159,7 @@ ROUTER_KEYS = {"OPENROUTER_API_KEY": "r", "TYPESAFE_API_KEY": "ts-test", "TINYFI
 @pytest.mark.parametrize("shipped", [False, True])
 def test_configured_lists_the_routed_providers_and_the_tool_says_what_they_reach(
         monkeypatch: pytest.MonkeyPatch, shipped: bool) -> None:
-    from eve_bridge import search_router
+    from eve_bridge.routing import search_router
 
     monkeypatch.setattr(search_router, "SHIPPED", shipped)             # "on" routes either way
     cfg = ws.configured(ROUTER_KEYS)
@@ -180,7 +180,10 @@ def test_configured_lists_the_routed_providers_and_the_tool_says_what_they_reach
 
 def _routed(monkeypatch: pytest.MonkeyPatch, provider: str) -> list[str]:
     """Every provider faked at its module seam, Jev faked to pick ``provider``; returns what ran."""
-    from eve_bridge import firecrawl, search_router, spend, watch, web_reader
+    from eve_bridge.computer import web_reader
+    from eve_bridge.core import spend
+    from eve_bridge.routing import search_router
+    from eve_bridge.services import firecrawl, watch
 
     ran: list[str] = []
     firecrawl._CALLS.clear()                                             # today's Firecrawl cap, fresh

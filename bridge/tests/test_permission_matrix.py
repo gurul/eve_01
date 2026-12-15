@@ -24,8 +24,8 @@ from pathlib import Path
 from types import MethodType, SimpleNamespace
 from typing import Any, Optional
 
+from eve_bridge.coding.matchers import MatcherConfig
 from eve_bridge.daemon import Daemon
-from eve_bridge.matchers import MatcherConfig
 
 GOLDEN = Path(__file__).parent / "fixtures" / "permission_matrix.json.gz"
 

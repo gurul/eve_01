@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from eve_bridge.hud import BAR_EMPTY, BAR_FULL, BAR_WIDTH, _bar, _format_tokens, format_line
+from eve_bridge.coding.hud import BAR_EMPTY, BAR_FULL, BAR_WIDTH, _bar, _format_tokens, format_line
 
 
 def test_format_none_state():

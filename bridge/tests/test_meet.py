@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import meet
+from eve_bridge.voice import meet
 
 # ---- G3: links -----------------------------------------------------------------------------------
 

@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge import voice_gate as vg  # noqa: E402
+from eve_bridge.voice import voice_gate as vg  # noqa: E402
 
 BAR_OWNER_SILENCED = 0.05
 BAR_OTHER_FORWARDED = 0.20

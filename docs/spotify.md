@@ -21,7 +21,7 @@ playlist, shuffle, repeat or seeking. The chat brain's instructions say that its
 actions are exactly the listed ones, and tell it to answer a request for anything
 else in one line ([app router](app-router.md#the-limits-are-in-the-prompt-too)).
 
-The code is `bridge/src/eve_bridge/spotify.py`.
+The code is `bridge/src/eve_bridge/apps/spotify.py`.
 
 ## Setup: log in once
 

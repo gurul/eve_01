@@ -18,10 +18,11 @@ import pytest
 from pyee.asyncio import AsyncIOEventEmitter
 from test_link_chat import FakeInlet, events, store_at, two_lines
 
-from eve_bridge import link_chat, lite_rtc
-from eve_bridge.link_chat import HiddenJobs, LinkChat
-from eve_bridge.link_uploads import UploadStore
-from eve_bridge.lite_rtc import ChannelWriter, LinkChannel
+from eve_bridge.link import link_chat
+from eve_bridge.link.link_chat import HiddenJobs, LinkChat
+from eve_bridge.link.link_uploads import UploadStore
+from eve_bridge.lite import lite_rtc
+from eve_bridge.lite.lite_rtc import ChannelWriter, LinkChannel
 
 SECRET = "peer-secret-CANARY-NOT-A-KEY-7f3c"
 TURN, MESSAGES = link_chat.TURN_PATH, link_chat.MESSAGES_PATH

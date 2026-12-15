@@ -54,7 +54,7 @@ A tap anywhere opens Eve Link on the **Work** view (`evelink://work`).
 The widget makes one read: `GET /api/link/today` on the daemon. It uses the
 same tunnel and the same link token (`Authorization: Bearer`) as the rest of
 the app. Any `Origin` header is refused, as on every other `/api/link` path.
-The daemon side is `bridge/src/eve_bridge/link_today.py`, and it only
+The daemon side is `bridge/src/eve_bridge/link/link_today.py`, and it only
 reads.
 
 | Source | What the daemon reads | Off when |
@@ -139,7 +139,7 @@ entitlement. Reinstall after that build.
 
 ## Files
 
-- `bridge/src/eve_bridge/link_today.py`: the daemon's read. It is wired
+- `bridge/src/eve_bridge/link/link_today.py`: the daemon's read. It is wired
   into `link_chat.LinkChat.serve` as `TODAY_PATH`.
 - `ios/EveLink/Shared/Today.swift`: decoding, the cache, the fallback, and
   which rows fit. It uses Foundation only.

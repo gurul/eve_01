@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import asyncio
 
-from eve_bridge import voice_agent as va
-from eve_bridge.head import POSE_MOVES, Head
-from eve_bridge.typed_ask import JEV_HEAD_GATES, POSES, HeadAnswer, make_jev_head_asker
+from eve_bridge.models.typed_ask import JEV_HEAD_GATES, POSES, HeadAnswer, make_jev_head_asker
+from eve_bridge.robot.head import POSE_MOVES, Head
+from eve_bridge.voice import voice_agent as va
 
 
 class Session(va.VoiceSession):

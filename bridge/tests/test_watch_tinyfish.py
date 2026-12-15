@@ -16,8 +16,9 @@ from typing import Any
 import pytest
 from test_watch import JSON_LD_EVENT, args, make_watcher
 
-from eve_bridge import spend, tinyfish, watch
-from eve_bridge.watch import FetchError
+from eve_bridge.core import spend
+from eve_bridge.services import tinyfish, watch
+from eve_bridge.services.watch import FetchError
 
 URL = "https://shop.example/p"
 

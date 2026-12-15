@@ -25,7 +25,7 @@ that is tested live every day.
 | Crate | What it is |
 |---|---|
 | `crates/eve-hooks` | the eight hook binaries, `eve-hook-<name>`: `pretooluse`, `posttooluse`, `permission-request`, `session-start`, `session-end`, `user-prompt-submit`, `stop`, `notification`. Each one is the Python hook of the same name in `bridge/src/eve_bridge/hooks/`. |
-| `crates/eve-ipc` | the socket client the hooks use: the same newline-delimited JSON messages as `bridge/src/eve_bridge/ipc.py`, the same `EVE_BRIDGE_SOCK` override. |
+| `crates/eve-ipc` | the socket client the hooks use: the same newline-delimited JSON messages as `bridge/src/eve_bridge/core/ipc.py`, the same `EVE_BRIDGE_SOCK` override. |
 
 Each crate's `PARITY.md` lists where it matches the Python code and the few
 places where it cannot, with the test that covers each one.

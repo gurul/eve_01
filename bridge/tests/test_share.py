@@ -15,7 +15,7 @@ from typing import Any, Optional
 import httpx
 import pytest
 
-from eve_bridge import share as S
+from eve_bridge.chat import share as S
 
 ON = S.ShareConfig(enabled=True, imessage=True)
 ANA = {"name": "Ana Lee", "phones": [{"label": "_$!<Mobile>!$_", "value": "+1 (555) 010-0199"}],

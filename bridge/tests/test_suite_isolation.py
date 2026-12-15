@@ -5,7 +5,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from eve_bridge import cli, composio_tools, envfile
+from eve_bridge import cli
+from eve_bridge.core import envfile
+from eve_bridge.services import composio_tools
 
 
 def test_the_owners_env_file_is_never_loaded(monkeypatch, tmp_path: Path) -> None:

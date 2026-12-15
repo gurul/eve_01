@@ -11,7 +11,7 @@ The Mini App had a Claude chat tab as well. It was removed on 2026-09-24 so the
 Mini App is only your apps.
 
 Code:
-- `bridge/src/eve_bridge/miniapp.py`: the server, sign-in check, spend
+- `bridge/src/eve_bridge/link/miniapp.py`: the server, sign-in check, spend
   ledger, tunnel and pinned button.
 - `apps_maker.py`: what Claude is told, the build and repair loop, and storing
   and serving apps.
@@ -111,7 +111,7 @@ pool and dropped the same way, and the owner got the generic line. The dropped c
 other call is still using it. The streamed call retries only while nothing has been read out yet; a drop
 after the first sentence still fails the turn rather than repeat it.
 
-Code: `bridge/src/eve_bridge/phone_call.py` (the WebSocket, the call, the ears and the voice),
+Code: `bridge/src/eve_bridge/voice/phone_call.py` (the WebSocket, the call, the ears and the voice),
 `TelegramInlet.listen` / `hear`, `split_for_call` and `SentenceStream` in `telegram.py`,
 `make_stream_creator` in `computer_agent.py`, and the call screen in `miniapp_page.html`. Tests:
 `bridge/tests/test_phone_call.py`, `bridge/tests/test_phone_call_turns.py` and the call tests in `test_telegram.py`. Spend shows as "phone calls".
@@ -145,7 +145,7 @@ home page:
   always sent last. With a keyboard, the arrow keys turn the hue and set how
   deep the colour is. The wheel is [iro.js](https://github.com/jaames/iro.js)
   5.5.2 (MPL-2.0). It is copied into the package
-  (`bridge/src/eve_bridge/miniapp_iro.min.js`, with its licence beside
+  (`bridge/src/eve_bridge/link/miniapp_iro.min.js`, with its licence beside
   it) and eve serves it at `/iro.js`, never from a CDN, because the home page
   holds your signed Telegram data. A test pins the file's SHA-256. When eve
   does not serve it, the rainbow swatch does not appear and the other swatches

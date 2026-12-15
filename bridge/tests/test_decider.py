@@ -9,8 +9,8 @@ import threading
 
 import pytest
 
-from eve_bridge import decider as dm
-from eve_bridge.decider import (
+from eve_bridge.models import decider as dm
+from eve_bridge.models.decider import (
     RESERVED,
     STYLES,
     Choice,

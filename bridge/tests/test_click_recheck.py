@@ -12,9 +12,9 @@ import asyncio
 from typing import Any, Callable
 
 import pytest
-
 from browser_fakes import FakePage, button, lane_on, link
-from eve_bridge import browser_lane as bl
+
+from eve_bridge.computer import browser_lane as bl
 
 
 def news_page() -> FakePage:

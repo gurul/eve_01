@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import spend
+from eve_bridge.core import spend
 
 M = 1_000_000
 
@@ -62,7 +62,8 @@ class FakeSdk:
 # ---- thinking, the browser & Mac tasks ---------------------------------------------------------------------
 
 def test_think_records_each_round(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge import think, websearch
+    from eve_bridge.models import think
+    from eve_bridge.services import websearch
 
     async def create(req: dict[str, Any]) -> dict[str, Any]:
         return {"output": [{"type": "message", "content": [{"type": "output_text", "text": "Forty two."}]}],
@@ -75,7 +76,7 @@ def test_think_records_each_round(_spend_ledger_in_tmp: Path) -> None:
 
 
 def test_every_computer_agent_model_call_is_metered(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge.computer_agent import AgentConfig, ComputerAgent
+    from eve_bridge.computer.computer_agent import AgentConfig, ComputerAgent
 
     async def create(req: dict[str, Any]) -> dict[str, Any]:
         return {"id": "r", "usage": {"input_tokens": M, "output_tokens": 0}}
@@ -97,7 +98,7 @@ class Resp(io.BytesIO):
 
 
 def test_a_web_search_records_openrouters_own_cost(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge import websearch
+    from eve_bridge.services import websearch
 
     body = {"choices": [{"message": {"content": "Sunny."}}],
             "usage": {"prompt_tokens": 900, "completion_tokens": 40, "cost": 0.0056}}
@@ -114,7 +115,7 @@ def test_a_web_search_records_openrouters_own_cost(_spend_ledger_in_tmp: Path) -
 ])
 def test_a_jev_decision_is_metered_on_its_routes_bill(_spend_ledger_in_tmp: Path, url: str, usage: dict,
                                                       provider: str, usd: float, src: str) -> None:
-    from eve_bridge import jev
+    from eve_bridge.models import jev
 
     payload = {"answers": {"q": {"choice": "a"}}, "usage": usage}
     predict = jev.make_predict(url, "k", "typesafe/jev-1.13", opener=lambda req, timeout: Resp(json.dumps(payload).encode()))
@@ -126,7 +127,7 @@ def test_a_jev_decision_is_metered_on_its_routes_bill(_spend_ledger_in_tmp: Path
 # ---- the synchronous clients: intent, camera, exploring, memory, room notes -------------------------------
 
 def test_the_voice_intent_classifier_is_metered(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge.intent import OpenAIIntentClient
+    from eve_bridge.routing.intent import OpenAIIntentClient
 
     c = OpenAIIntentClient("gpt-5.4-nano", api_key="sk-test")
     c._client = FakeSdk(Reply())
@@ -135,7 +136,7 @@ def test_the_voice_intent_classifier_is_metered(_spend_ledger_in_tmp: Path) -> N
 
 
 def test_the_camera_describe_and_locate_are_metered(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge.scene import OpenAISceneClient
+    from eve_bridge.robot.scene import OpenAISceneClient
 
     c = OpenAISceneClient("gpt-5.4-nano", api_key="sk-test")
     c._client = FakeSdk(Reply("not json"))
@@ -147,8 +148,8 @@ def test_the_camera_describe_and_locate_are_metered(_spend_ledger_in_tmp: Path) 
 
 
 def test_exploring_notes_and_the_diary_are_metered(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge.diary import OpenAIDiaryClient
-    from eve_bridge.explore import OpenAINoteClient
+    from eve_bridge.memory.diary import OpenAIDiaryClient
+    from eve_bridge.robot.explore import OpenAINoteClient
 
     note = OpenAINoteClient("gpt-5-mini", api_key="sk-test")
     note._client = FakeSdk(Reply("a room"))
@@ -163,7 +164,7 @@ def test_exploring_notes_and_the_diary_are_metered(_spend_ledger_in_tmp: Path) -
 
 
 def test_the_dream_is_metered_as_memory(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge import records
+    from eve_bridge.memory import records
 
     c = records.OpenAIReconcileClient("gpt-5.4-nano", api_key="sk-test")
     c._client = FakeSdk(Reply("{}"))
@@ -182,7 +183,7 @@ def wav(seconds: float) -> bytes:
 
 
 def test_room_notes_transcription_by_tokens_or_by_the_clip_and_the_summary(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge.notes import OpenAINotesClient
+    from eve_bridge.voice.notes import OpenAINotesClient
 
     c = OpenAINotesClient(api_key="sk-test")
     c._client = FakeSdk(Reply("hello", usage={"type": "tokens", "input_tokens": M, "output_tokens": 0}))
@@ -200,7 +201,7 @@ def test_room_notes_transcription_by_tokens_or_by_the_clip_and_the_summary(_spen
 # ---- mem0 --------------------------------------------------------------------------------------------------
 
 def test_mem0s_extraction_and_embeddings_are_metered(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge import mem0_memory
+    from eve_bridge.memory import mem0_memory
 
     completions = types.SimpleNamespace(create=lambda **kw: {"usage": {"prompt_tokens": M, "completion_tokens": 0}})
     embeddings = types.SimpleNamespace(create=lambda **kw: types.SimpleNamespace(
@@ -220,7 +221,7 @@ def test_mem0s_extraction_and_embeddings_are_metered(_spend_ledger_in_tmp: Path)
 
 
 def test_a_mem0_without_the_expected_clients_is_left_alone(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge import mem0_memory
+    from eve_bridge.memory import mem0_memory
 
     odd = types.SimpleNamespace()
     assert mem0_memory.meter(odd, mem0_memory.Mem0Config()) is odd
@@ -231,9 +232,9 @@ def test_a_mem0_without_the_expected_clients_is_left_alone(_spend_ledger_in_tmp:
 def test_a_lesson_turn_and_its_reference_search_are_metered(_spend_ledger_in_tmp: Path, monkeypatch) -> None:
     import urllib.request
 
-    from eve_bridge import watch
     from eve_bridge.learning import search as lsearch
     from eve_bridge.learning.tutor import LiveTutor
+    from eve_bridge.services import watch
 
     monkeypatch.setattr(watch, "http_request", lambda url, **kw: (200, json.dumps(
         {"query": "q", "results": [], "total_results": 0, "page": 0})))
@@ -260,7 +261,7 @@ def test_a_lesson_turn_and_its_reference_search_are_metered(_spend_ledger_in_tmp
 
 
 def test_codex_is_counted_without_a_price(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge import codex_computer
+    from eve_bridge.computer import codex_computer
 
     agent = codex_computer.CodexComputerAgent(on_event=lambda e: None, ask_user=None, binary="/nonexistent/codex")
     asyncio.run(agent.run("open notes"))                           # cannot start: still one task counted

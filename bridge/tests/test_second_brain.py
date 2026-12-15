@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import second_brain as sb
-from eve_bridge.second_brain import (
+from eve_bridge.memory import second_brain as sb
+from eve_bridge.memory.second_brain import (
     PARA,
     SECOND_BRAIN_DEFAULT,
     SECOND_BRAIN_TOOL_NAMES,

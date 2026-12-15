@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from eve_bridge.motion import (
+from eve_bridge.robot.motion import (
     KEEP,
     KEYS,
     MAX_KEYS,

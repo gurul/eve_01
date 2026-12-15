@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 from test_obsbot import FakeUsb
 
-from eve_bridge import obsbot, obsbot_panel
-from eve_bridge.obsbot import Obsbot
-from eve_bridge.obsbot_panel import Command, ObsbotPanel, match
+from eve_bridge.apps import obsbot, obsbot_panel
+from eve_bridge.apps.obsbot import Obsbot
+from eve_bridge.apps.obsbot_panel import Command, ObsbotPanel, match
 
 
 @pytest.fixture(autouse=True)

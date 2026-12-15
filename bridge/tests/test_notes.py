@@ -16,7 +16,8 @@ from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
-from eve_bridge.notes import (
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.voice.notes import (
     SAMPLE_RATE,
     NotesConfig,
     NotesState,
@@ -29,7 +30,6 @@ from eve_bridge.notes import (
     to_wav,
     wants_stop,
 )
-from eve_bridge.recall import RecallConfig
 
 WHEN = datetime(2026, 9, 11, 14, 30)
 
@@ -354,7 +354,7 @@ def test_the_summary_asks_for_a_schema_and_not_a_bare_json_object() -> None:
     real = sys.modules.get("openai")
     sys.modules["openai"] = stub
     try:
-        from eve_bridge.notes import SUMMARY_SCHEMA, OpenAINotesClient
+        from eve_bridge.voice.notes import SUMMARY_SCHEMA, OpenAINotesClient
 
         OpenAINotesClient(api_key="k").summarize("we talked about the servos")
     finally:
@@ -390,7 +390,7 @@ def test_the_summary_asks_for_a_schema_and_not_a_bare_json_object() -> None:
 def test_the_overlap_is_not_transcribed_twice() -> None:
     """The exact line a live recording produced: a segment whose whole content was
     the last word of the one before it (2026-09-11)."""
-    from eve_bridge.notes import stitch
+    from eve_bridge.voice.notes import stitch
 
     assert stitch("Do we need the transcript kept as well as the summary?", "Summary?") == ""
     assert stitch("...ship it on Friday.", "Friday. Guru will flash the board") \
@@ -401,7 +401,7 @@ def test_the_overlap_is_not_transcribed_twice() -> None:
 
 
 def test_a_segment_that_only_continues_is_left_alone() -> None:
-    from eve_bridge.notes import stitch
+    from eve_bridge.voice.notes import stitch
 
     assert stitch("the first thing", "a different thing entirely") == "a different thing entirely"
     assert stitch("", "the very first segment") == "the very first segment"
@@ -415,7 +415,7 @@ def test_a_segment_that_only_continues_is_left_alone() -> None:
 def test_meeting_notes_live_beside_the_transcripts_and_never_overwrite(tmp_path: Path) -> None:
     """Meeting notes are under transcripts/meetings/<date>/ so memory_search finds them; two meetings that
     start in the same minute under the same title are two files (they used to be one, the second winning)."""
-    from eve_bridge.notes import notes_dir, write_notes
+    from eve_bridge.voice.notes import notes_dir, write_notes
 
     cfg = _cfg(tmp_path)
     assert notes_dir(cfg) == cfg.transcripts_dir / "meetings"

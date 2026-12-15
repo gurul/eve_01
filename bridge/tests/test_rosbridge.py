@@ -13,8 +13,8 @@ import time
 import pytest
 from websockets.asyncio.client import connect
 
-from eve_bridge.memory_bus import MemoryBus
-from eve_bridge.rosbridge import RosbridgeServer
+from eve_bridge.memory.memory_bus import MemoryBus
+from eve_bridge.memory.rosbridge import RosbridgeServer
 
 
 def _free_port() -> int:

@@ -5,8 +5,8 @@ import sys
 
 import pytest
 
-from eve_bridge.identity import vision_feature_print
-from eve_bridge.vision import Frame, Rect, vision_detect
+from eve_bridge.robot.identity import vision_feature_print
+from eve_bridge.robot.vision import Frame, Rect, vision_detect
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="requires macOS Vision")
 

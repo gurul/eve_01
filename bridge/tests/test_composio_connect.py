@@ -23,14 +23,16 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from eve_bridge import apps_mcp, composio_connect, composio_tools, profile
-from eve_bridge.composio_connect import (
+from eve_bridge.core import profile
+from eve_bridge.lite import composio_connect
+from eve_bridge.lite.composio_connect import (
     MANAGE_CONNECTIONS,
     META_TOOLS,
     SEARCH_TOOLS,
     ConnectBridge,
     ConnectTokenSource,
 )
+from eve_bridge.services import apps_mcp, composio_tools
 
 FIXTURES = Path(__file__).parent / "fixtures" / "composio_connect"
 MCP_URL = "https://connect.composio.dev/mcp"
@@ -1192,7 +1194,7 @@ def test_no_token_reaches_a_log_a_result_or_a_repr(tmp_path: Path, fake: Composi
     # controls: the tokens were really there to leak, and this log capture sees this module's lines
     assert any(CANARY in r.headers.get("authorization", "") for r in fake.requests)
     assert CANARY in (tmp_path / "composio-connect.json").read_text()
-    logging.getLogger("eve_bridge.composio_connect").debug("control %s", A2)
+    logging.getLogger("eve_bridge.lite.composio_connect").debug("control %s", A2)
     assert CANARY in caplog.text
 
 

@@ -68,7 +68,7 @@ Hold to talk works like **Call eve** in the Telegram Mini App
    `chirp.cpp`) rounds off the loudest peaks below the level where that gain
    clipped, so loud words no longer cut off. Flash the firmware to apply it.
 
-The daemon side is `bridge/src/eve_bridge/desk_call.py`. It runs
+The daemon side is `bridge/src/eve_bridge/voice/desk_call.py`. It runs
 `phone_call.Call` unchanged, with a stand-in for the phone's WebSocket that
 routes the button, the Mac microphone and the Mac speaker. A call starts
 on the first press. It ends 30 s after eve finishes, and the next press
@@ -166,7 +166,7 @@ restarts. On the wire, the board sends `{"cmd":"music","clicks":n}`,
 `{"cmd":"music","hold":"short"|"long"}` and `{"cmd":"music","dial":d}`. The
 daemon sends `{"cmd":"music_mode","on":…}`, `{"cmd":"ring_level",…}` and
 `{"cmd":"music_flash","ok":…}` to the Voice PE only. The code is
-`bridge/src/eve_bridge/music_mode.py`.
+`bridge/src/eve_bridge/robot/music_mode.py`.
 
 ### Language
 
@@ -185,7 +185,7 @@ phone call, 2026-10-08). With English set, a call drops words whose letters are 
 times 23", "convert 5 km to miles", "how many days until Christmas" and
 "what's my battery" get no model turn and no web search. Code answers them
 at once, with the clock, Open-Meteo (free, no key), a unit table or the
-Mac's `pmset` (`bridge/src/eve_bridge/quick_answers.py`). The check
+Mac's `pmset` (`bridge/src/eve_bridge/routing/quick_answers.py`). The check
 applies to everything the Telegram brain hears: texts, the chat window, Mini
 App calls and hold to talk. Only a message that is **only** that question
 counts. "What time is my meeting" or "weather in my photos" still goes to the
@@ -231,7 +231,7 @@ EVE_VOICE=0            # no "hey eve": you talk by holding the Voice PE's button
 
 The daemon keeps its one robot link (`EVE_SERIAL_PORT`) for the
 StackChan, and that glob skips the controller's serial. A second link
-(`bridge/src/eve_bridge/controller.py`) opens the controller:
+(`bridge/src/eve_bridge/robot/controller.py`) opens the controller:
 
 - **To the controller**, it copies the heartbeat, the time and the
   conversation state. So the ring lights up in sync with the StackChan, and

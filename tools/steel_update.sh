@@ -32,7 +32,7 @@ say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
 tell() {   # one line to the owner's phone through eve's own notifications (notify.py); never fails the run
   "$PY" - "$1" <<'EOF' >/dev/null 2>&1 || true
 import sys
-from eve_bridge import notify
+from eve_bridge.core import notify
 token = notify.read_token()
 if token:
     notify.post_once(token, sys.argv[1], notify.configured().base)

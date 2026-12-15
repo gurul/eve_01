@@ -14,11 +14,11 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import records
-from eve_bridge.mem0_memory import Mem0Config, OwnerMemory
-from eve_bridge.memory import Memory
-from eve_bridge.recall import RecallConfig
-from eve_bridge.records import (
+from eve_bridge.memory import records
+from eve_bridge.memory.mem0_memory import Mem0Config, OwnerMemory
+from eve_bridge.memory.memory import Memory
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.memory.records import (
     Fact,
     Record,
     consolidate,
@@ -32,7 +32,7 @@ from eve_bridge.records import (
     render_record,
     search,
 )
-from eve_bridge.transcripts import TranscriptConfig, Transcripts
+from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts
 
 DAY = "2026-09-20"
 DAY_TEXT = ("2026-09-20 12:01 texted Owner: rent goes up to 1180 from next month\n"

@@ -148,7 +148,7 @@ daemon ─{"cmd":"agent","state":…}─▶ robot: wake · listening · thinking
 Since 2026-11-06, eve speaks English only. Its voice is OpenRouter's `deepgram/aura-2` (the default again since
 2026-11-07: the owner preferred it). Kokoro, made on the Mac, is opt-in with `EVE_CALL_TTS=kokoro`. It covers the
 voice on Voice PE presses, Eve Link calls, the Action Button and the app's push-to-talk. Kokoro-82M (Apache-2.0) runs through
-kokoro-onnx (`bridge/src/eve_bridge/kokoro_voice.py`). It is offline and free.
+kokoro-onnx (`bridge/src/eve_bridge/voice/kokoro_voice.py`). It is offline and free.
 
 - **English only.** The phonemizer is always American English. The voice must be one of Kokoro's English speakers
   (names that start `af_`, `am_`, `bf_` or `bm_`). Any other name falls back to `af_heart`. Speech to text is also

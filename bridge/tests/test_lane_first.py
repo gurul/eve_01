@@ -8,9 +8,7 @@ from __future__ import annotations
 
 from test_fast_lane import Clock, Decider, Effectors, Senses, calendar, cand, snap
 
-from eve_bridge import lane_router as lr
-from eve_bridge.decider import Choice
-from eve_bridge.fast_lane import (
+from eve_bridge.computer.fast_lane import (
     DEFAULT_DECIDE,
     MAX_SCRIPT_STEPS,
     SYSTEM_SETTINGS_BUNDLE,
@@ -19,6 +17,8 @@ from eve_bridge.fast_lane import (
     run_script,
     uncovered_tokens,
 )
+from eve_bridge.models.decider import Choice
+from eve_bridge.routing import lane_router as lr
 
 
 class NeverAsked:
@@ -92,7 +92,7 @@ def test_model_mode_still_asks_the_model_on_a_tie() -> None:
 
 
 def test_keyword_verdict_says_why_it_abstained() -> None:
-    from eve_bridge.fast_lane import MenuItem
+    from eve_bridge.computer.fast_lane import MenuItem
 
     items = [MenuItem("1", "click", "Week", cand("1", "radio button", "Week")),
              MenuItem("2", "click", "Week numbers", cand("2", "checkbox", "Week numbers"))]

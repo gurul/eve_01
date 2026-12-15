@@ -25,8 +25,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
-from eve_bridge import lite_tls
-from eve_bridge.lite_tls import LocalTls
+from eve_bridge.lite import lite_tls
+from eve_bridge.lite.lite_tls import LocalTls
 
 HOST = "Kitchen-Mac"
 LAN = "192.168.1.20"
@@ -263,7 +263,7 @@ def test_the_ca_is_renewed_before_it_ends_and_never_for_a_clock_that_jumped_back
 
 
 def test_logs_carry_no_name_and_no_address(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.DEBUG, logger="eve_bridge.lite_tls"):
+    with caplog.at_level(logging.DEBUG, logger="eve_bridge.lite.lite_tls"):
         t = LocalTls(tmp_path / "web-tls")
         t.refresh([LAN], HOST)
         t.refresh(["10.0.0.7"], "Attic-Mac")

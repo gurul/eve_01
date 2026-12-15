@@ -172,13 +172,13 @@ import platform
 import subprocess
 import sys
 
-from eve_bridge import profile
+from eve_bridge.core import profile
 
 profile.apply(os.environ)
 profile.install_firewall()
-import eve_bridge.lite  # noqa: E402,F401
+import eve_bridge.lite.lite  # noqa: E402,F401
 
-banned = sorted(m for m in ("bleak", "eve_bridge.ble", "eve_bridge.daemon", "sounddevice", "Quartz") if m in sys.modules)
+banned = sorted(m for m in ("bleak", "eve_bridge.robot.ble", "eve_bridge.daemon", "sounddevice", "Quartz") if m in sys.modules)
 blocked = sorted(profile.firewall_counts())
 page = importlib.resources.files("eve_bridge").joinpath("web_lite", "index.html").is_file()
 python = platform.python_version()
@@ -229,7 +229,8 @@ argparse.ArgumentParser.parse_known_args = parse_only(argparse.ArgumentParser.pa
 argparse.ArgumentParser.parse_known_intermixed_args = parse_only(argparse.ArgumentParser.parse_known_intermixed_args)
 signal.alarm(60)
 
-from eve_bridge import cli, profile  # noqa: E402
+from eve_bridge.core import profile
+from eve_bridge import cli  # noqa: E402
 
 profile.install_firewall()
 failed = []

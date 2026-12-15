@@ -1,6 +1,6 @@
 # Gates: pins and a lighter tracker in Movement
 
-OWNS: bridge/tools/intent_eval.py, bridge/tests/fixtures/intent_pin_blind.json, bridge/src/eve_bridge/places.py, bridge/src/eve_bridge/movement.py, bridge/src/eve_bridge/phone_location.py, bridge/src/eve_bridge/tool_gate.py, bridge/tests/**, ios/EveLink/App/**, ios/EveLink/Shared/**, ios/EveLink/Tests/**, ios/EveLink/tools/fake_link.py, docs/**, README.md, GATES.md
+OWNS: bridge/tools/intent_eval.py, bridge/tests/fixtures/intent_pin_blind.json, bridge/src/eve_bridge/apps/places.py, bridge/src/eve_bridge/apps/movement.py, bridge/src/eve_bridge/apps/phone_location.py, bridge/src/eve_bridge/core/tool_gate.py, bridge/tests/**, ios/EveLink/App/**, ios/EveLink/Shared/**, ios/EveLink/Tests/**, ios/EveLink/tools/fake_link.py, docs/**, README.md, GATES.md
 
 Scope: the owner, 2026-12-07: "can u make it so that location is tracked when app is opened or when i ask a location to be saved", then "maybe I'm at a cool place, and I don't really know the location. I don't want to go through Google Maps and save it to Notes ... this entire system of pinning locations and also a lightweight form of tracking, so it's not very battery-intensive and it still kind of does the job when it needs to." So: (1) pins. The owner saves where they are with one press in Movement or by asking eve; the phone takes one sharp fix for it; the Mac keeps the pin with a name, an address and a map link; Movement draws the pins; eve lists, finds and forgets them. (2) Light tracking, the default, records the path only while Eve Link is open. With the app closed it takes only the moves and visits iOS reports, and runs no location session. Precise keeps the continuous path. The ledger this replaces (Updates) is at 51fcf2c.
 
@@ -20,7 +20,7 @@ Scope: the owner, 2026-12-07: "can u make it so that location is tracked when ap
   EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=0f6284dab85b/18 entries; output=9777 passed, 40 skipped, 2 xfailed in 203.79s (0:03:23) | BRIDGE_TESTS_OK
 
 - [x] G4: Lint is clean on every Python file this change touches. (The whole tree has 11 errors in files this change does not touch, on origin/main too: learning/store.py, obsbot.py and 9 test files. ios/EveLink/tools/fake_link.py has one more, on a line this change does not touch.)
-  CHECK: cd bridge && uv run ruff check src/eve_bridge/places.py src/eve_bridge/movement.py src/eve_bridge/phone_location.py src/eve_bridge/tool_gate.py tests/test_places.py tests/test_movement.py tests/test_app_registry.py tests/test_tool_gate_coverage.py tools/intent_eval.py && echo LINT_OK
+  CHECK: cd bridge && uv run ruff check src/eve_bridge/apps/places.py src/eve_bridge/apps/movement.py src/eve_bridge/apps/phone_location.py src/eve_bridge/core/tool_gate.py tests/test_places.py tests/test_movement.py tests/test_app_registry.py tests/test_tool_gate_coverage.py tools/intent_eval.py && echo LINT_OK
   EXPECT: LINT_OK
   EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=0f6284dab85b/18 entries; output=All checks passed! | LINT_OK
 

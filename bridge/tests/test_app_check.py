@@ -14,7 +14,7 @@ import pytest
 
 pytest.importorskip("playwright.async_api")
 
-from eve_bridge.app_check import CheckReport, _value_for, check_app, data_shape  # noqa: E402
+from eve_bridge.link.app_check import CheckReport, _value_for, check_app, data_shape  # noqa: E402
 
 HEAD = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -166,7 +166,7 @@ def test_the_main_button_is_pressed_like_a_person_would() -> None:
 
 
 def test_an_app_that_freezes_is_reported_not_hung(monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import app_check
+    from eve_bridge.link import app_check
     monkeypatch.setattr(app_check, "CHECK_TIMEOUT_S", 8.0)
     t0 = time.perf_counter()
     r = run(FREEZES)
@@ -380,14 +380,14 @@ def test_the_photo_puts_telegrams_bottom_bar_under_the_page_not_over_it() -> Non
 
 
 def test_the_stand_in_is_telegrams_normal_mode_with_nothing_inset_at_the_top() -> None:
-    from eve_bridge.app_check import STUBS_JS
+    from eve_bridge.link.app_check import STUBS_JS
     assert "const safe = { top: 0," in STUBS_JS and "isFullscreen: false" in STUBS_JS
 
 
 # ---- review fixes: a crash is a finding, nothing leaves by WebSocket, storage throws as when served ----------
 
 def test_a_page_the_app_crashes_is_a_finding_and_keeps_what_was_found(monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import app_check
+    from eve_bridge.link import app_check
 
     async def crashing_use(page, sess, report, today, theme):
         sess.note("Console error while tapping \"Add\": boom")        # found before the tab died
@@ -460,7 +460,7 @@ CORNER_FREE = CORNER.replace("header { display: flex;", "header { padding-right:
 
 
 def test_a_control_under_eves_change_pencil_is_a_finding_and_a_free_corner_is_not() -> None:
-    from eve_bridge import app_check
+    from eve_bridge.link import app_check
 
     r = run(CORNER)
     corner = [i for i in r.issues if "Change pencil" in i]
@@ -470,8 +470,8 @@ def test_a_control_under_eves_change_pencil_is_a_finding_and_a_free_corner_is_no
 
 
 def test_the_pencils_place_in_the_check_is_where_eve_js_draws_it() -> None:
-    from eve_bridge import app_check
-    from eve_bridge.apps_maker import EVE_JS
+    from eve_bridge.link import app_check
+    from eve_bridge.link.apps_maker import EVE_JS
 
     p = app_check.PENCIL
     assert f"width: {p['size']}px !important; height: {p['size']}px !important" in EVE_JS

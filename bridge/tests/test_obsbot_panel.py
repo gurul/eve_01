@@ -12,8 +12,9 @@ from typing import Any
 
 from test_link_chat import FakeInlet, http, serve, store_at
 
-from eve_bridge import link_chat, obsbot, obsbot_panel, pika
-from eve_bridge.obsbot_panel import ObsbotPanel
+from eve_bridge.apps import obsbot, obsbot_panel, pika
+from eve_bridge.apps.obsbot_panel import ObsbotPanel
+from eve_bridge.link import link_chat
 
 
 class FakeUsbTurns:

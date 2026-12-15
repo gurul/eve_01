@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import lights as L
+from eve_bridge.apps import lights as L
 
 
 class FakeDriver:

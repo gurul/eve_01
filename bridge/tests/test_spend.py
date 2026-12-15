@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import pricing, spend, spend_sync
+from eve_bridge.core import pricing, spend, spend_sync
 
 DAY = date(2026, 9, 24)
 
@@ -352,7 +352,7 @@ def test_a_job_tag_survives_asyncio_to_thread_and_is_gone_after(_spend_ledger_in
 
 
 def test_a_job_tag_survives_the_search_routers_worker_thread(_spend_ledger_in_tmp: Path) -> None:
-    from eve_bridge import search_router
+    from eve_bridge.routing import search_router
 
     def work(abandoned: Any) -> dict[str, Any]:
         spend.record("openrouter", "m", spend.CHIEF, 0.01, now=noon(DAY))

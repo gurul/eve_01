@@ -18,7 +18,7 @@ Bare `/meet` says whether eve is in a call. `/meet leave` takes it out. Both
 are answered by code with no model call, and `/meet` reaches eve even while
 the chat is relaying to Claude Code or Codex.
 
-Code: `bridge/src/eve_bridge/meet.py` and the page script
+Code: `bridge/src/eve_bridge/voice/meet.py` and the page script
 `meet_page.js`. Tests: `bridge/tests/test_meet.py`, `test_meet_page.py` (the
 page script in real headless Chromium against fixture pages shaped like Meet's,
 including its real caption markup), and the Meet tests in `test_telegram.py` and

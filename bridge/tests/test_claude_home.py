@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge.claude_home import (
+from eve_bridge.coding.claude_home import (
     MULTI_ENV,
     claude_config_dir,
     claude_config_dirs,

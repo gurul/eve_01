@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge.caption_pager import (
+from eve_bridge.robot.caption_pager import (
     CaptionPager,
     Clear,
     PagerConfig,
@@ -330,7 +330,7 @@ def test_overflow_truncates_with_ellipsis(caplog: pytest.LogCaptureFixture) -> N
     text = " ".join(f"word{i}" for i in range(72))          # ~ 500 chars
     assert 480 <= len(text) <= 520
     pager = CaptionPager()
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.caption_pager"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.robot.caption_pager"):
         pager.begin_reply(0.0)
         for k in range(100, len(text), 100):
             pager.update(k / 100, text[:k], False)

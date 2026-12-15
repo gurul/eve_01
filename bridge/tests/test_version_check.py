@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from eve_bridge import version_check as vc
+from eve_bridge.core import version_check as vc
 
 # ---- _is_newer ----
 

@@ -10,8 +10,9 @@ import urllib.error
 
 import pytest
 
-from eve_bridge import monid, spend
-from eve_bridge import websearch as ws
+from eve_bridge.core import spend
+from eve_bridge.services import monid
+from eve_bridge.services import websearch as ws
 
 QUERY = "who is the current president of the united states"
 
@@ -186,7 +187,7 @@ def test_the_daily_run_cap(cli: FakeCli, monkeypatch: pytest.MonkeyPatch, caplog
     monkeypatch.setenv("EVE_MONID_PER_DAY", "2")
     assert ws.search(QUERY, CFG, key="r", opener=_both_fail())["ok"]
     assert ws.search(QUERY, CFG, key="r", opener=_both_fail())["ok"]
-    with caplog.at_level(logging.INFO, logger="eve_bridge.monid"):
+    with caplog.at_level(logging.INFO, logger="eve_bridge.services.monid"):
         out = ws.search(QUERY, CFG, key="r", opener=_both_fail())
     assert out == {"ok": False, "reason": "the search service is unreachable"} and len(cli.runs()) == 2
     capped = [r for r in caplog.records if "used up" in r.getMessage()]

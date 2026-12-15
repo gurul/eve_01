@@ -22,11 +22,13 @@ import browser_model_eval as be  # noqa: E402
 import fastlane_eval as fe  # noqa: E402
 import jev_step_eval as je  # noqa: E402
 
-from eve_bridge import decision_lane, decisions, lane_router, typed_ask  # noqa: E402
-from eve_bridge.decider import RESERVED  # noqa: E402
-from eve_bridge.decision_lane import Gates, evidence  # noqa: E402
-from eve_bridge.envfile import load_env_file  # noqa: E402
-from eve_bridge.fast_lane import jev_context  # noqa: E402
+from eve_bridge.computer import decision_lane  # noqa: E402
+from eve_bridge.computer.decision_lane import Gates, evidence  # noqa: E402
+from eve_bridge.computer.fast_lane import jev_context  # noqa: E402
+from eve_bridge.core.envfile import load_env_file  # noqa: E402
+from eve_bridge.models import decisions, typed_ask
+from eve_bridge.models.decider import RESERVED  # noqa: E402
+from eve_bridge.routing import lane_router
 
 ARMS = ("Keyword", "Jev", "Decisions (AX only)", "Keyword → Jev", "Keyword → Decisions")
 ADMISSION_ARMS = ("Guarded keyword", "Guarded keyword → Decisions (AX only)")

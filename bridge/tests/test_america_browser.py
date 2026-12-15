@@ -13,9 +13,9 @@ from unittest.mock import Mock
 import pytest
 from test_america import ANSWER, ARGS, HEADERS, SOURCE, sse
 
-from eve_bridge import america
-from eve_bridge import america_browser as ab
-from eve_bridge.typed_ask import StepAnswer
+from eve_bridge.models.typed_ask import StepAnswer
+from eve_bridge.services import america
+from eve_bridge.services import america_browser as ab
 
 TEXT = f"Jurisdiction: {ARGS['jurisdiction']}\nQuestion: {ARGS['question']}"
 

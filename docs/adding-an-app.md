@@ -7,19 +7,19 @@ building one, from the scaffold to turning it on by default.
 ## What an app is
 
 An app is **a module plus one line in the registry**
-(`bridge/src/eve_bridge/app_registry.py`). The line says what the module offers, and
+(`bridge/src/eve_bridge/apps/app_registry.py`). The line says what the module offers, and
 every wiring site reads it, so the app reaches:
 
 - **the chat** (Eve Link, Telegram): its tools and its instruction block
-  (`bridge/src/eve_bridge/telegram.py`);
+  (`bridge/src/eve_bridge/chat/telegram.py`);
 - **the voice**: the same tools and block, minus any you leave out loud
-  (`bridge/src/eve_bridge/voice_agent.py`);
+  (`bridge/src/eve_bridge/voice/voice_agent.py`);
 - **a code path** (optional): a plain command like "lights off" done by code, with no
   model turn;
 - **the tool gate**: which of its tools act, which are reads that bring in no outside
-  text, and who approves each call (`bridge/src/eve_bridge/tool_gate.py`);
+  text, and who approves each call (`bridge/src/eve_bridge/core/tool_gate.py`);
 - **the phone**: a row under Apps and a sheet, through `GET /api/link/controls` and
-  `POST /api/link/controls/<slot>` (`bridge/src/eve_bridge/link_chat.py`);
+  `POST /api/link/controls/<slot>` (`bridge/src/eve_bridge/link/link_chat.py`);
 - **the CLI** (optional): `eve-bridge <word> ...` (`bridge/src/eve_bridge/cli.py`);
 - **the intent eval**: its label and tool prefix (`bridge/tools/intent_eval.py`).
 
@@ -126,9 +126,9 @@ or `app_registry.check` fails:
 Then run the app's test, the whole suite and lint again.
 
 The owner's apps are worked examples of each part:
-`bridge/src/eve_bridge/lights.py` (a code path that matches the lights' own names, a
-listing for the phone), `bridge/src/eve_bridge/obsbot_panel.py` (a code path, a
-video stream, a native sheet) and `bridge/src/eve_bridge/pika.py` (no model tools
+`bridge/src/eve_bridge/apps/lights.py` (a code path that matches the lights' own names, a
+listing for the phone), `bridge/src/eve_bridge/apps/obsbot_panel.py` (a code path, a
+video stream, a native sheet) and `bridge/src/eve_bridge/apps/pika.py` (no model tools
 at all, only a phone sheet: `tools=False`).
 
 ## The registry line

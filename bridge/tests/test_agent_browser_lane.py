@@ -11,8 +11,8 @@ from typing import Any
 from test_agent_plan_once import PlanWorker, _plan_response
 from test_computer_agent import FakeClient, _agent
 
-from eve_bridge import plan_contract as pc
-from eve_bridge.computer_agent import AgentConfig
+from eve_bridge.computer import plan_contract as pc
+from eve_bridge.computer.computer_agent import AgentConfig
 
 WEB_PLAN = {"needs_eyes": False, "why": "", "final_say": "Here is the top headline.", "success": None, "steps": [
     {"kind": "open_url", "target": "https://news.google.com", "label_hint": "", "text": "", "key": "",
@@ -302,7 +302,7 @@ def test_re_planning_has_a_budget_and_then_hands_on_everything_that_was_done(tmp
     lane = PageLane([AT_CHECKPOINT] * 3, [["tab: Notifications"]])
     a, _ = _agent(client, PlanWorker([]), tmp_path, config=_cfg(tmp_path), browser=lane)
     answer, note = asyncio.run(a.run_in_browser("turn on the weekly email digest under Notifications and save"))
-    from eve_bridge.computer_agent import MAX_BROWSER_REPLANS
+    from eve_bridge.computer.computer_agent import MAX_BROWSER_REPLANS
 
     assert answer == "" and client.calls == 1 + MAX_BROWSER_REPLANS and len(lane.runs) == 1 + MAX_BROWSER_REPLANS
     assert note.count("click Notifications tab") == 1 + MAX_BROWSER_REPLANS and "checkpoint" in note

@@ -15,15 +15,15 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Mapping, Optional
 
-from eve_bridge import profile
+from eve_bridge.core import profile
 
 PKG = Path(__file__).resolve().parents[1] / "src" / "eve_bridge"
 CANARY = "CANARY-NOT-A-KEY-7f3c"
 
 # The lite composition (M1): what lite.py builds, and lite's own modules (WP-4 to WP-9), each counted once it exists.
-COMPOSITION = ("telegram", "link_chat", "phone_call", "watch", "memory", "chat_log", "recall", "think", "spend_sync",
-               "ipc", "envfile", "records", "dream", "profile", "toolchain")
-LITE_MODULES = ("lite", "lite_web", "lite_rtc", "lite_tls", "lan_net", "web_auth", "onboarding", "composio_connect",
+COMPOSITION = ("chat.telegram", "link.link_chat", "voice.phone_call", "services.watch", "memory.memory", "chat.chat_log", "memory.recall", "models.think", "core.spend_sync",
+               "core.ipc", "core.envfile", "memory.records", "memory.dream", "core.profile", "core.toolchain")
+LITE_MODULES = ("lite.lite", "lite.lite_web", "lite.lite_rtc", "lite.lite_tls", "lite.lan_net", "lite.web_auth", "lite.onboarding", "lite.composio_connect",
                 "composio_login", "composio_platform_lite")
 SWITCH = re.compile(r"^EVE_[A-Z0-9_*]+$")
 ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]*[A-Z0-9]$")
@@ -133,7 +133,7 @@ def unclassified(sources: Mapping[str, ast.AST]) -> dict[str, list[str]]:
 def lite_sources() -> dict[str, ast.AST]:
     """The modules of the set as parsed source, profile.py left out: its names are the registry itself, not reads."""
     modules = all_modules()
-    return {m: _tree(modules[m]) for m in lite_module_set(modules) if m != "eve_bridge.profile"}
+    return {m: _tree(modules[m]) for m in lite_module_set(modules) if m != "eve_bridge.core.profile"}
 
 
 # ---- the switches ---------------------------------------------------------------------------------------------------
@@ -148,13 +148,13 @@ def test_the_module_set_comes_from_the_imports() -> None:
     """Controls: the composition, what it imports at module level, and what a function imports later are in;
     the code that runs in other processes (Claude Code's hooks, the Work tab's MCP server, the installer) is out."""
     found = lite_module_set()
-    assert {"eve_bridge.telegram", "eve_bridge.records", "eve_bridge.profile", "eve_bridge.toolchain",
-            "eve_bridge.websearch", "eve_bridge.app_registry", "eve_bridge.cli"} <= found
-    assert {"eve_bridge.desk_lane", "eve_bridge.mem0_memory", "eve_bridge.web_reader"} <= found   # imported lazily
-    assert not {"eve_bridge.hooks.pretooluse", "eve_bridge.eve_mcp", "eve_bridge.installer"} & found
+    assert {"eve_bridge.chat.telegram", "eve_bridge.memory.records", "eve_bridge.core.profile", "eve_bridge.core.toolchain",
+            "eve_bridge.services.websearch", "eve_bridge.apps.app_registry", "eve_bridge.cli"} <= found
+    assert {"eve_bridge.computer.desk_lane", "eve_bridge.memory.mem0_memory", "eve_bridge.computer.web_reader"} <= found   # imported lazily
+    assert not {"eve_bridge.hooks.pretooluse", "eve_bridge.coding.eve_mcp", "eve_bridge.core.installer"} & found
     modules = all_modules()
-    telegram_top = imports_of("eve_bridge.telegram", modules["eve_bridge.telegram"], modules, top_only=True)
-    assert "eve_bridge.desk_lane" not in telegram_top and "eve_bridge.websearch" in telegram_top
+    telegram_top = imports_of("eve_bridge.chat.telegram", modules["eve_bridge.chat.telegram"], modules, top_only=True)
+    assert "eve_bridge.computer.desk_lane" not in telegram_top and "eve_bridge.services.websearch" in telegram_top
     for lite_module in LITE_MODULES:                                  # each lite module once it exists
         if f"eve_bridge.{lite_module}" in modules:
             assert f"eve_bridge.{lite_module}" in found
@@ -170,8 +170,8 @@ def test_the_scanner_catches_an_unclassified_switch() -> None:
     assert unclassified({"eve_bridge.fake": fake}) == {"EVE_CANARY_NOT_CLASSIFIED": ["eve_bridge.fake"],
                                                        "EVE_*_CANARY": ["eve_bridge.fake"]}
     modules = all_modules()
-    assert "EVE_TELEGRAM" in switches_in(_tree(modules["eve_bridge.telegram"]))
-    assert "EVE_DESK_LANE" in switches_in(_tree(modules["eve_bridge.desk_lane"]))
+    assert "EVE_TELEGRAM" in switches_in(_tree(modules["eve_bridge.chat.telegram"]))
+    assert "EVE_DESK_LANE" in switches_in(_tree(modules["eve_bridge.computer.desk_lane"]))
 
 
 def test_each_reason_says_what_it_is_and_holds() -> None:

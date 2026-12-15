@@ -16,8 +16,9 @@ from typing import Any
 import httpx
 import pytest
 
-from eve_bridge import apps_mcp, toolset_router
-from eve_bridge.apps_mcp import AppsBridge, AppsConfig
+from eve_bridge.routing import toolset_router
+from eve_bridge.services import apps_mcp
+from eve_bridge.services.apps_mcp import AppsBridge, AppsConfig
 
 # The server's own tool list, as it answered on 2026-11-11 (names and hints; every one marked read-only).
 WISPR_TOOLS = [{"name": n, "annotations": {"readOnlyHint": True}} for n in (

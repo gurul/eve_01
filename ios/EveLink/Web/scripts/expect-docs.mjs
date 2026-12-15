@@ -13,7 +13,7 @@ const checks = [
   ["docs/app-chat.md says how to turn it on and how to go back", () => { const d = read("docs/app-chat.md"); return d.includes("EVE_CARD_ENGINE=json-render") && d.includes("**To go back:**") && d.includes("build.sh --install"); }],
   ["the web README names the scripts", () => ["gen-json-prompt", "check-json-prompt", "validate-spec", "preview-cards"].every((s) => read("ios/EveLink/Web/README.md").includes(`pnpm ${s}`))],
   ["every script the docs name is in package.json", () => ["gen-json-prompt", "check-json-prompt", "validate-spec", "preview-cards"].every((s) => typeof pkg.scripts[s] === "string")],
-  ["every file the docs name exists", () => ["ios/EveLink/Web/src/jsonCatalog.ts", "ios/EveLink/Web/src/jsonRegistry.tsx", "ios/EveLink/Web/src/specProgram.ts", "ios/EveLink/Web/src/JsonCard.tsx", "ios/EveLink/Web/preview.html", "bridge/src/eve_bridge/json_render_prompt.txt", "bridge/tools/card_engine_check.py", "bridge/tools/card_eval_gate.py"].every((f) => existsSync(resolve(root, f)))],
+  ["every file the docs name exists", () => ["ios/EveLink/Web/src/jsonCatalog.ts", "ios/EveLink/Web/src/jsonRegistry.tsx", "ios/EveLink/Web/src/specProgram.ts", "ios/EveLink/Web/src/JsonCard.tsx", "ios/EveLink/Web/preview.html", "bridge/src/eve_bridge/link/json_render_prompt.txt", "bridge/tools/card_engine_check.py", "bridge/tools/card_eval_gate.py"].every((f) => existsSync(resolve(root, f)))],
 ];
 let bad = 0;
 for (const [name, ok] of checks) {

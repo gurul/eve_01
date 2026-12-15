@@ -114,7 +114,7 @@ QUICK_AIR = {"current": {"us_aqi": 30}}
 
 
 async def quick_get(url: str, params: dict[str, Any]) -> dict[str, Any]:
-    from eve_bridge import quick_answers as qa
+    from eve_bridge.routing import quick_answers as qa
 
     if url == qa.GEOCODE_URL:
         return {"results": [dict(QUICK_GEO, name=str(params.get("name") or "there").title())]}
@@ -227,7 +227,7 @@ def route_of(inlet: Any, name: str) -> str:
 
 def _stand_in(inlet: Any, answered: set[int], ids: Any) -> None:
     """The owner stand-in: every firm question gets a "yes", once."""
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
 
     live = inlet._live_question()
     if live is not None and live.firm and id(live) not in answered:
@@ -244,7 +244,7 @@ def duplicate_acts(executed: list[dict[str, Any]]) -> int:
 
 async def run_case(case: dict[str, Any], arm: str, cfg: Any, create: Any, scratch: Path,
                    show: bool) -> dict[str, Any]:
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
 
     delay = case.get("delay", "during")
     if delay not in DELAYS:
@@ -329,7 +329,7 @@ async def run_case(case: dict[str, Any], arm: str, cfg: Any, create: Any, scratc
 async def main_async(args: argparse.Namespace) -> dict[str, Any]:
     import dataclasses
 
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
 
     cfg = tg.configured()
     if not cfg.enabled:
@@ -339,7 +339,7 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
     if args.fake_model:
         model_create: Any = fake_create
     else:
-        from eve_bridge.computer_agent import make_response_creator
+        from eve_bridge.computer.computer_agent import make_response_creator
 
         model_create = make_response_creator()
 

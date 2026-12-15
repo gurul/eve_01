@@ -13,9 +13,9 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import chief_card as cc
-from eve_bridge import chief_receipt as cr
-from eve_bridge.chief_card import Card, Check, Evidence, PhaseResult
+from eve_bridge.chief import chief_card as cc
+from eve_bridge.chief import chief_receipt as cr
+from eve_bridge.chief.chief_card import Card, Check, Evidence, PhaseResult
 
 READ = ("https://shop.example/desk-a", "https://review.example/desks", "https://shop.example/desk-b")
 

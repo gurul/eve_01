@@ -19,7 +19,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from eve_bridge import envfile, watch
+from eve_bridge.core import envfile
+from eve_bridge.services import watch
 
 QUOTE = "AAPL"
 STRUCTURED_PAGE = "https://www.ikea.com/us/en/p/billy-bookcase-white-00263850/"

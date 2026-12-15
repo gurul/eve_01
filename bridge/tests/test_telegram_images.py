@@ -9,8 +9,8 @@ import pytest
 from PIL import Image
 from test_telegram import CFG, NOW, OWNER, TOKEN, FakeApi, FakeCreate, Rig, say, update
 
-from eve_bridge import telegram
-from eve_bridge import telegram_images as media
+from eve_bridge.chat import telegram
+from eve_bridge.chat import telegram_images as media
 
 
 def png():

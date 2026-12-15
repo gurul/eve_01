@@ -1,6 +1,6 @@
 # Gates: small talk answered fast by Haiku
 
-OWNS: bridge/src/eve_bridge/small_talk.py, the chat brain's turn entry in bridge/src/eve_bridge/telegram.py, bridge/tests/test_small_talk.py, bridge/tests/fixtures/small_talk_blind.json, bridge/tests/fixtures/small_talk_dev.json, bridge/tools/small_talk_eval.py, docs/small-talk.md, docs/small-talk-gates.md, README.md
+OWNS: bridge/src/eve_bridge/routing/small_talk.py, the chat brain's turn entry in bridge/src/eve_bridge/chat/telegram.py, bridge/tests/test_small_talk.py, bridge/tests/fixtures/small_talk_blind.json, bridge/tests/fixtures/small_talk_dev.json, bridge/tools/small_talk_eval.py, docs/small-talk.md, docs/small-talk-gates.md, README.md
 
 Scope: the owner, 2026-10-12: "can simple interactions be handled with haiku for really fast speed, like hi shouldn't take this long to respond to". Measured the same day from the daemon log: since the Codex subscription went on (2026-10-11 13:38) one-call chat turns take 4.2-11.8 s (before, on OpenRouter luna: 2.3-2.6 s), and every turn carries 37-58k characters of instructions. Haiku 5.5 through OpenRouter answered "hi" under a one-line prompt in 1.33-1.50 s (3 runs). So: a code gate picks only short, attachment-free messages while nothing is waiting on the owner; Haiku answers in eve's voice with the last few messages, or hands off to the full brain.
 

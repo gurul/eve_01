@@ -123,7 +123,7 @@ title starts with its app ("Slack: direct message from …", "Linear EX-12: …"
 ### The Composio sources
 
 They read through the owner's Composio connection (`EVE_COMPOSIO=1`,
-[apps](apps.md)), in `bridge/src/eve_bridge/updates_composio.py`:
+[apps](apps.md)), in `bridge/src/eve_bridge/link/updates_composio.py`:
 
 - **Read only, in code.** Each source runs only slugs on an allow-list of
   exact read slugs (`READ_SLUGS`: `SLACK_SEARCH_MESSAGES`,
@@ -412,10 +412,10 @@ minutes count, and the check prints which way it passed.
 
 | File | What it is |
 |---|---|
-| `bridge/src/eve_bridge/updates.py` | Gathering, the prompt, the checks, the store, the refresh and the loop |
-| `bridge/src/eve_bridge/updates_composio.py` | The Composio sources: the allow-list, the account choice and each app's reader |
-| `bridge/src/eve_bridge/composio_tools.py` | `ComposioBridge.connected_accounts` and `read_tool`, the reads the Composio sources make |
-| `bridge/src/eve_bridge/link_chat.py` | The three routes (`LinkChat._updates`) |
+| `bridge/src/eve_bridge/link/updates.py` | Gathering, the prompt, the checks, the store, the refresh and the loop |
+| `bridge/src/eve_bridge/link/updates_composio.py` | The Composio sources: the allow-list, the account choice and each app's reader |
+| `bridge/src/eve_bridge/services/composio_tools.py` | `ComposioBridge.connected_accounts` and `read_tool`, the reads the Composio sources make |
+| `bridge/src/eve_bridge/link/link_chat.py` | The three routes (`LinkChat._updates`) |
 | `bridge/src/eve_bridge/daemon.py` | Starts the loop in `run()` when the app's door is up |
 | `bridge/tests/test_updates.py` | The producer, checks, store, dismissals and loop |
 | `bridge/tests/test_link_chat.py` | The routes: token, Origin, method, bad ids |

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from eve_bridge.envfile import load_env_file, parse_env_file
+from eve_bridge.core.envfile import load_env_file, parse_env_file
 
 
 def test_parse_basic_lines() -> None:

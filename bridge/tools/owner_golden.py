@@ -60,23 +60,14 @@ from pathlib import Path
 from typing import Any, Iterator, Mapping, Optional
 from unittest import mock
 
-from eve_bridge import (
-    _service_launchd,
-    cli,
-    composio_tools,
-    link_chat,
-    mem0_memory,
-    memory,
-    menu_tools,
-    science_search,
-    second_brain,
-    self_context,
-    telegram,
-    tool_gate,
-    watch,
-    websearch,
-)
+from eve_bridge import cli
 from eve_bridge import daemon as daemon_mod
+from eve_bridge.chat import self_context, telegram
+from eve_bridge.core import _service_launchd, tool_gate
+from eve_bridge.link import link_chat
+from eve_bridge.memory import mem0_memory, memory, second_brain
+from eve_bridge.routing import menu_tools
+from eve_bridge.services import composio_tools, science_search, watch, websearch
 
 BRIDGE = Path(__file__).resolve().parents[1]
 GOLDEN = BRIDGE / "tests" / "golden" / "owner_main.json"

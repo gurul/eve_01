@@ -1,4 +1,4 @@
-// The phone's end of the call: the daemon's /api/stick WebSocket (bridge/src/eve_bridge/stick_link.py and
+// The phone's end of the call: the daemon's /api/stick WebSocket (bridge/src/eve_bridge/link/stick_link.py and
 // phone_call.py), through the Mini App's tunnel.
 //
 // The wire is the Mini App's "Call eve": 24 kHz mono 16-bit PCM in binary frames both ways; JSON text frames

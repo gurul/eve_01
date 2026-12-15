@@ -32,8 +32,9 @@ def build(arm: str):
     os.environ["MEM0_TELEMETRY"] = "False"
     from mem0.utils.factory import EmbedderFactory
 
-    from eve_bridge import mem0_memory, openrouter
-    from eve_bridge.mem0_memory import Mem0Config, mem0_config
+    from eve_bridge.memory import mem0_memory
+    from eve_bridge.memory.mem0_memory import Mem0Config, mem0_config
+    from eve_bridge.models import openrouter
 
     home = Path("/nonexistent-eval-home")        # mem0_config only names paths; nothing is opened
     cfg = Mem0Config(enabled=True, home=home, embedder=arm,

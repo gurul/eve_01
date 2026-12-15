@@ -15,11 +15,12 @@ from types import MethodType, SimpleNamespace
 
 import pytest
 
-from eve_bridge import focus_terminal, key_tap
-from eve_bridge.caption_pager import CaptionPager
+from eve_bridge.coding import focus_terminal
+from eve_bridge.computer import key_tap
 from eve_bridge.daemon import Daemon
-from eve_bridge.explore import ExploreConfig, Explorer
-from eve_bridge.thought_screen import ThoughtScreen
+from eve_bridge.robot.caption_pager import CaptionPager
+from eve_bridge.robot.explore import ExploreConfig, Explorer
+from eve_bridge.robot.thought_screen import ThoughtScreen
 
 
 class _Ble:

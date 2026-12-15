@@ -6,7 +6,7 @@
       xcrun simctl launch booted com.github.eve-bridge.EveLink -eveScreen chat
 
 It answers the chat's requests with a made-up conversation: prose, every example card from the daemon's own
-reference (bridge/src/eve_bridge/json_render_prompt.txt), a picture, a file, sources, a reaction, a card in the older
+reference (bridge/src/eve_bridge/link/json_render_prompt.txt), a picture, a file, sources, a reaction, a card in the older
 format, an older page for infinite scroll, topics, and a turn that streams a reply with a card a few characters at a
 time. Nothing here is real, nothing is stored, and it listens on this Mac only. Any token is accepted.
 

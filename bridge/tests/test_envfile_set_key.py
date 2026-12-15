@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import envfile
-from eve_bridge.envfile import env_path, load_env_file, parse_env_file, remove_key, set_key
+from eve_bridge.core import envfile
+from eve_bridge.core.envfile import env_path, load_env_file, parse_env_file, remove_key, set_key
 
 CANARY = "CANARY-NOT-A-KEY-7f3c"
 
@@ -238,7 +238,7 @@ def test_concurrent_writers_lose_no_line(tmp_path: Path) -> None:
 def test_only_the_name_reaches_the_log(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)
     f = tmp_path / "env"
-    logging.getLogger("eve_bridge.envfile").debug("control %s", CANARY)
+    logging.getLogger("eve_bridge.core.envfile").debug("control %s", CANARY)
     assert any(CANARY in r.getMessage() for r in caplog.records)          # the capture sees a planted canary
     caplog.clear()
     set_key(f, "OPENROUTER_API_KEY", CANARY)

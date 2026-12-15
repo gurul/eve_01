@@ -25,7 +25,8 @@ from test_lite_web_local import (
     until,
 )
 
-from eve_bridge import lan_net, lite_web, telegram, web_auth
+from eve_bridge.chat import telegram
+from eve_bridge.lite import lan_net, lite_web, web_auth
 
 WINDOW_GONE = lite_web.NO_WINDOW
 

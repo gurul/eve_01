@@ -45,7 +45,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 os.environ.setdefault("EVE_SPEND_DIR", tempfile.mkdtemp(prefix="mercury-ab-spend-"))
 
-from eve_bridge import openrouter, small_talk, websearch  # noqa: E402
+from eve_bridge.models import openrouter  # noqa: E402
+from eve_bridge.routing import small_talk  # noqa: E402
+from eve_bridge.services import websearch  # noqa: E402
 
 MERCURY = "inception/mercury-3"
 JUDGE = "openai/gpt-6.1-sol"

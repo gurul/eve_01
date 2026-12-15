@@ -16,7 +16,7 @@ from typing import Any
 import ifaddr
 import pytest
 
-from eve_bridge import lan_net
+from eve_bridge.lite import lan_net
 
 
 def ip(text: str) -> Any:
@@ -108,7 +108,7 @@ def test_unreadable_interfaces_mean_no_lan_and_no_crash(monkeypatch: pytest.Monk
         raise OSError("getifaddrs failed")
 
     monkeypatch.setattr(ifaddr, "get_adapters", broken)
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.lan_net"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.lite.lan_net"):
         assert lan_net.private_addresses() == []
         assert not lan_net.peer_allowed("2001:db8:12:34::99")
         assert lan_net.peer_allowed("192.168.1.5")
@@ -276,7 +276,7 @@ def test_probe_sends_one_empty_datagram_to_the_discard_port(home: None, monkeypa
 def test_probe_reads_a_refusal_as_blocked(home: None, monkeypatch: pytest.MonkeyPatch,
                                           caplog: pytest.LogCaptureFixture, fail: dict) -> None:
     udp(monkeypatch, **fail)
-    with caplog.at_level(logging.INFO, logger="eve_bridge.lan_net"):
+    with caplog.at_level(logging.INFO, logger="eve_bridge.lite.lan_net"):
         assert lan_net.probe("192.168.1.30") == "blocked"
     assert "192.168" not in caplog.text                            # errno names, never the address
 

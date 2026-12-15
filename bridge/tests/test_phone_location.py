@@ -18,9 +18,9 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import phone_location as pl
-from eve_bridge import quick_answers as qa
-from eve_bridge import tool_gate
+from eve_bridge.apps import phone_location as pl
+from eve_bridge.core import tool_gate
+from eve_bridge.routing import quick_answers as qa
 
 NOW = datetime(2026, 10, 12, 18, 0, tzinfo=timezone.utc)
 CENTER = {"lat": 37.7749, "lon": -122.4194, "accuracy_m": 12.5, "at": "2026-10-12T17:55:00Z",
@@ -226,7 +226,8 @@ def test_the_chat_brain_off_neither_offers_nor_answers(monkeypatch: pytest.Monke
 
 
 def test_its_result_is_not_written_to_the_transcript() -> None:
-    from eve_bridge import telegram, voice_agent
+    from eve_bridge.chat import telegram
+    from eve_bridge.voice import voice_agent
 
     assert "phone_location" not in telegram.TRANSCRIBED_TOOLS
     assert "phone_location" not in voice_agent.ANSWER_TOOLS
@@ -235,8 +236,8 @@ def test_its_result_is_not_written_to_the_transcript() -> None:
 def test_out_loud_it_is_offered_with_a_fix_never_in_a_lesson_and_answered() -> None:
     from test_voice_agent import FakeAgent, FakeConnection, _eventually, _session, _tool_call
 
-    from eve_bridge import voice_agent
-    from eve_bridge.voice_agent import VoiceConfig
+    from eve_bridge.voice import voice_agent
+    from eve_bridge.voice.voice_agent import VoiceConfig
 
     names = lambda cfg: [t.get("name") for t in cfg["delegation"]["responses"]["tools"]]  # noqa: E731
     assert "phone_location" not in names(voice_agent.session_config(VoiceConfig()))

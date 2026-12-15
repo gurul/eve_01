@@ -17,9 +17,10 @@ import pytest
 from test_lite_link_channel import FakeChannel, until
 from test_phone_call import Brain, Voice
 
-from eve_bridge import lite_rtc, phone_call
-from eve_bridge.lite_rtc import BLOCK_BYTES, InboundAudio, RtcCallSocket, VoiceTrack
-from eve_bridge.phone_call import OP_BIN, OP_TEXT, Closed, PhoneCalls
+from eve_bridge.lite import lite_rtc
+from eve_bridge.lite.lite_rtc import BLOCK_BYTES, InboundAudio, RtcCallSocket, VoiceTrack
+from eve_bridge.voice import phone_call
+from eve_bridge.voice.phone_call import OP_BIN, OP_TEXT, Closed, PhoneCalls
 
 av = pytest.importorskip("av")
 

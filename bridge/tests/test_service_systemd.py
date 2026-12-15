@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import sys
 
-from eve_bridge import _service_systemd
+from eve_bridge.core import _service_systemd
 
 
 def _parse_unit(text: str) -> dict[str, dict[str, str]]:

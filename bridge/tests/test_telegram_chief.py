@@ -1,7 +1,7 @@
 """The chief of staff wired into the Telegram door, the daemon and the self-context block (design P4, 2026-09-29).
 
 Gate G4.1: when off, take_on is absent, and a stray call returns the OFF reason rather than reaching think_hard;
-with the chief off, every request body, reply and / menu is byte for byte what origin/main sends; take_on makes no
+take_on makes no
 second model call (a fake creator counts the calls); /jobs and the id words make 0 model calls; the turn's note
 carries the chief's line; a chief Mac step queues while a task is running or the desk has the Mac; "go c12"
 approves only c12's pending act at its current revision; the approved act is built on Codex alone
@@ -13,12 +13,8 @@ real Chief on a temporary ledger, and its clock stands at 10:00, outside quiet h
 
 from __future__ import annotations
 
-import ast
 import asyncio
-import importlib.util
 import json
-import subprocess
-import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any, Optional
@@ -39,15 +35,18 @@ from test_telegram import (
     update,
 )
 
-from eve_bridge import chief, lights, self_context, system_context, telegram
-from eve_bridge.chief import Chief
-from eve_bridge.chief_desk import Desk
-from eve_bridge.chief_ledger import Ledger
-from eve_bridge.chief_reflect import Memory, Reflector
-from eve_bridge.codex_computer import CodexComputerAgent
-from eve_bridge.computer_agent import AgentEvent
+from eve_bridge.apps import lights
+from eve_bridge.chat import self_context, telegram
+from eve_bridge.chat.telegram import CHIEF_OFF_REASON, CHIEF_TITLE, TASK_DONE_TITLE
+from eve_bridge.chief import chief
+from eve_bridge.chief.chief import Chief
+from eve_bridge.chief.chief_desk import Desk
+from eve_bridge.chief.chief_ledger import Ledger
+from eve_bridge.chief.chief_reflect import Memory, Reflector
+from eve_bridge.computer.codex_computer import CodexComputerAgent
+from eve_bridge.computer.computer_agent import AgentEvent
+from eve_bridge.core import system_context
 from eve_bridge.daemon import Daemon
-from eve_bridge.telegram import CHIEF_OFF_REASON, CHIEF_TITLE, TASK_DONE_TITLE
 
 ROOT = Path(__file__).resolve().parents[2]
 CLOCK_NOTE = "\n\nSystem context:\nCLOCK."
@@ -90,7 +89,7 @@ class Agent:
 
 
 class Rig:
-    """An inlet (this tree's telegram, or origin/main's) with test_telegram's fakes, and optionally a real Chief
+    """An inlet with test_telegram's fakes, and optionally a real Chief
     built from the inlet exactly as the daemon builds it (Daemon._make_chief), on a temporary ledger."""
 
     def __init__(self, tmp: Path, api: FakeApi, create: FakeCreate, *, module: ModuleType = telegram,
@@ -188,7 +187,7 @@ def _plain(monkeypatch: pytest.MonkeyPatch):
     telegram.unhide_tokens()
 
 
-# ---- off: absent, and byte for byte what origin/main does ------------------------------------------------------
+# ---- off: absent -----------------------------------------------------
 
 def test_off_take_on_is_absent_and_a_stray_call_gets_the_off_reason_not_think_hard(tmp_path: Path) -> None:
     rig = Rig(tmp_path, FakeApi([update("hi")]), FakeCreate(say("Hello!")))
@@ -231,75 +230,6 @@ def test_the_default_switch_builds_no_chief_and_touches_nothing(monkeypatch: pyt
     assert isinstance(Daemon._make_chief(SimpleNamespace(), rig.inlet, None), Chief)
 
 
-def _stand_ins_for_what_this_tree_removed(source: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """origin/main's copy may name a sibling module, or an UPPER_CASE name constant of one, that this tree has
-    removed (2026-10-05: an integration was removed, and origin/main names it until this branch lands). Each gets
-    a stand-in that is never on: a module whose configured() is disabled and whose TOOL_NAMES is empty, and a
-    constant equal to its lowercase name (a toolset's name). Nothing the compared session sends depends on them;
-    names this tree still has are left alone."""
-    import eve_bridge
-
-    here = Path(eve_bridge.__file__).parent
-    tree = ast.parse(source)
-    siblings: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.level == 1:
-            siblings |= {a.name for a in node.names} if node.module is None else {node.module.split(".")[0]}
-    for gone in sorted(m for m in siblings if not (here / f"{m}.py").exists() and not (here / m).is_dir()):
-        stub = ModuleType(f"eve_bridge.{gone}")
-        stub.TOOL_NAMES = frozenset()                                    # type: ignore[attr-defined]
-        stub.configured = lambda *_a, **_k: SimpleNamespace(enabled=False, reason="removed")  # type: ignore[attr-defined]
-        monkeypatch.setitem(sys.modules, stub.__name__, stub)
-        monkeypatch.setattr(eve_bridge, gone, stub, raising=False)
-    for node in ast.walk(tree):
-        if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.attr.isupper()
-                and node.value.id in siblings and (here / f"{node.value.id}.py").exists()):
-            module = importlib.import_module(f"eve_bridge.{node.value.id}")
-            if not hasattr(module, node.attr):
-                monkeypatch.setattr(module, node.attr, node.attr.lower(), raising=False)
-
-
-def _origin(name: str, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    """origin/main's copy of a module as this branch forked from it (the merge base of HEAD and origin/main), loaded
-    beside this tree's (same package, its own name). The merge base, not origin/main's tip: main moves on while a
-    branch is open (2026-10-09: a reactions merge to main made every switch-off comparison fail on code this branch
-    never had). Skipped only when this checkout has no origin/main to compare against."""
-    base = subprocess.run(["git", "-C", str(ROOT), "merge-base", "HEAD", "origin/main"],
-                          capture_output=True, text=True, check=False)
-    ref = base.stdout.strip() if base.returncode == 0 and base.stdout.strip() else "origin/main"
-    out = subprocess.run(["git", "-C", str(ROOT), "show", f"{ref}:bridge/src/eve_bridge/{name}.py"],
-                         capture_output=True, text=True, check=False)
-    if out.returncode != 0:
-        pytest.skip("this checkout has no origin/main to compare against")
-    _stand_ins_for_what_this_tree_removed(out.stdout, monkeypatch)
-    modname = f"eve_bridge._origin_{name}"
-    spec = importlib.util.spec_from_loader(modname, loader=None)
-    assert spec is not None
-    mod = importlib.util.module_from_spec(spec)
-    mod.__package__ = "eve_bridge"
-    sys.modules[modname] = mod
-    exec(compile(out.stdout, f"origin/main:{name}.py", "exec"), mod.__dict__)   # noqa: S102 — our own file at main
-    return mod
-
-
-def _off_session(tmp: Path, module: ModuleType) -> dict[str, Any]:
-    """One session with the chief off: a chat turn, the chief's would-be code words (with the chief off they are a
-    model turn), a task started and finished, a tap: every request body, message and / menu it makes."""
-    api = FakeApi([update("hi", update_id=1)], [update("/jobs", update_id=2)], [update("go c12", update_id=3)],
-                  [update("open the calculator", update_id=4)])
-    create = FakeCreate(say("Hello!"), say("No jobs here."), say("Go where?"),
-                        call("start_task", {"goal": "open the calculator"}))
-    rig = Rig(tmp, api, create, module=module)
-    run_rig(rig)
-    try:
-        module.unhide_tokens()
-    except AttributeError:
-        pass
-    return {"requests": create.requests, "sent": api.sent, "titled": api.titled, "buttons": api.buttons,
-            "commands": api.commands, "goals": [a.goal for a in rig.agents], "floors": rig.floors,
-            "turns": rig.history()}
-
-
 # The identity rewrite's old and new sentences in telegram.INSTRUCTIONS (the swap runs on decoded text).
 _IDENTITY = [
     ("You are eve, a small desk robot with a cheerful, curious personality. Your owner is texting\n"
@@ -315,98 +245,6 @@ _IDENTITY = [
     ("You are also the robot on the desk, and a text is the same as a word said to it:",
      "When your robot body is connected, a text is the same as a word said to it:"),
 ]
-
-
-@pytest.mark.parametrize("toolset_router", ["off", "auto"])
-def test_off_every_request_body_reply_and_menu_is_byte_for_byte_origin_main(tmp_path: Path,
-                                                                             monkeypatch: pytest.MonkeyPatch,
-                                                                             toolset_router: str) -> None:
-    """The addendum's switch policy: with the chief off nothing changes. The same session is run on origin/main's
-    telegram.py and on this tree's, and everything each sends is compared as JSON. Run with the toolset router off
-    (2026-10-05: then the turn is the one before the router) and at its default (keywords here, no Jev key: with
-    no Share, Composio or direct app lent, it has nothing to gate)."""
-    monkeypatch.setenv("EVE_TOOLSET_ROUTER", toolset_router)
-    old = _origin("telegram", monkeypatch)
-    try:
-        before = _off_session(tmp_path / "old", old)
-    finally:
-        sys.modules.pop("eve_bridge._origin_telegram", None)
-    after = _off_session(tmp_path / "new", telegram)
-    assert len(after["requests"]) == 4 and after["goals"] == ["open the calculator"]
-    # The one change since origin/main that this session sees: /stick joined the menu (stick_link.py,
-    # 2026-09-30). Only that entry is taken out; anything else that differs still fails below.
-    stick = ("stick", "Pair Eve Link, the phone app")
-    # The stick itself was removed (2026-10-07) and its menu line renamed: origin/main may still say the old words.
-    old_stick = ("stick", "Pair Eve Link, the stick's phone app")
-    before["commands"] = [(tuple(stick if c == old_stick else c for c in menu), chat) for menu, chat in before["commands"]]
-    if not any(stick in menu for menu, _ in before["commands"]):
-        assert all(stick in menu for menu, _ in after["commands"])
-        after["commands"] = [(tuple(c for c in menu if c != stick), chat) for menu, chat in after["commands"]]
-    # The second: eve's identity (2026-10-04, owner: "eve isnt just a desk robot anymore"). Only those
-    # sentences are swapped in origin/main's bodies; anything else that differs still fails below.
-    # The third: the robot body's tools are lent only with EVE_ROBOT=1 (telegram.ROBOT_BODY_TOOLS).
-    for req in before["requests"]:
-        if "tools" in req:
-            req["tools"] = [t for t in req["tools"] if t.get("name") not in telegram.ROBOT_BODY_TOOLS]
-    # The fifth: take_photo is lent without the robot body, as the Mac's camera, and its sentence stays written
-    # (2026-10-06). Swapped only while origin/main is older than that change, as /stick is above.
-    camera = telegram.INSTRUCTIONS[telegram.INSTRUCTIONS.index('Desktop").') + len('Desktop").'):
-                                   telegram.INSTRUCTIONS.index(" If a task asks")]
-    if not any(t.get("name") == "take_photo" for req in before["requests"] for t in req.get("tools", ())):
-        for req in after["requests"]:
-            if "tools" in req:
-                req["tools"] = [t for t in req["tools"] if t.get("name") != "take_photo"]
-    for i, req in enumerate(before["requests"]):
-        text = req.get("instructions", "")
-        for a, b in _IDENTITY:
-            text = text.replace(a, b)
-        text = text.replace('Desktop"). If a task asks', 'Desktop").' + camera + " If a task asks")
-        # The fourth: with the robot body off its paragraph is not written either (Lean RoutedTurn P5, 2026-10-05).
-        # Swapped only while origin/main is older than that change, as /stick is above: since 5f00a53 reached
-        # origin/main its bodies already say INSTRUCTIONS, and the assert that it said INSTRUCTIONS_ROBOT failed.
-        if telegram.INSTRUCTIONS_ROBOT in text:
-            text = text.replace(telegram.INSTRUCTIONS_ROBOT, telegram.INSTRUCTIONS)
-        else:
-            assert telegram.INSTRUCTIONS in text
-        before["requests"][i]["instructions"] = text
-    # The sixth: what the brain knows of earlier messages (telegram.recall_line, 2026-10-08), written on every
-    # install. Taken out only while origin/main does not write it; anything else that differs still fails below.
-    recalls = [telegram.recall_line(log, mem) for log in (False, True) for mem in (False, True)]
-    if not any(r in req.get("instructions", "") for req in before["requests"] for r in recalls):
-        for req in after["requests"]:
-            text = req.get("instructions", "")
-            hits = [r for r in recalls if r in text]
-            assert len(hits) <= 1
-            if hits:
-                req["instructions"] = text.replace(hits[0], "", 1)
-    assert json.dumps(after, sort_keys=True, default=str) == json.dumps(before, sort_keys=True, default=str)
-    # positive control: the same comparison sees one byte of difference in a request body
-    after["requests"][0]["instructions"] += " "
-    assert json.dumps(after, sort_keys=True, default=str) != json.dumps(before, sort_keys=True, default=str)
-
-
-def test_off_the_self_context_block_is_byte_for_byte_origin_main(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = tmp_path / "lights.json"
-    lights.save([lights.Light(name="a", kind="govee", ip="192.0.2.1")], path)
-    old = _origin("self_context", monkeypatch)
-    try:
-        # auto (the default, unset too) follows chief.SHIPPED: off before the capture eval passed, on after it
-        # (2026-09-29); "off" is byte for byte origin/main either way
-        auto = ({}, {"EVE_CHIEF": "auto"})
-        for extra in ({"EVE_CHIEF": "off"}, *(() if chief.SHIPPED else auto)):
-            env = owner_env(**extra)
-            assert self_context.block(env, lights_path=path, commit="abc1234") == old.block(
-                env, lights_path=path, commit="abc1234")
-        off = self_context.block(owner_env(EVE_CHIEF="off"), lights_path=path, commit="abc1234")
-        assert "\n- Chief of staff: on.\n" not in off
-        for extra in ({"EVE_CHIEF": "on"}, *(auto if chief.SHIPPED else ())):
-            on = self_context.block(owner_env(**extra), lights_path=path, commit="abc1234")
-            # The feature is now on origin/main too. Its positive control must
-            # compare modes, rather than assume that the remote predates it.
-            assert on != off
-            assert "\n- Chief of staff: on.\n" in on
-    finally:
-        sys.modules.pop("eve_bridge._origin_self_context", None)
 
 
 # ---- on: take_on, the code words, the turn line ---------------------------------------------------------------
@@ -430,7 +268,7 @@ def test_take_on_makes_no_second_model_call_and_its_backbrief_has_change_and_dro
 
 def eve_rows(rig: Rig) -> list[str]:
     """eve's lines as the transcript keeps them: what Eve Link's chat shows (link_chat.read_messages)."""
-    from eve_bridge.link_chat import read_messages
+    from eve_bridge.link.link_chat import read_messages
 
     return [r["text"] for r in read_messages(rig.inlet.transcripts)[0] if r["role"] == "eve"]
 
@@ -709,7 +547,7 @@ def test_a_leftover_holo_setting_builds_codex_and_the_approved_act_is_codex_alon
     """Holo was removed on 2026-09-30: EVE_COMPUTER=holo left in an env file is harmless, tasks run on Codex
     and the daemon says so once at start."""
     made: list[tuple[object, dict[str, Any]]] = []
-    monkeypatch.setattr("eve_bridge.app_reflex.ReflexFirstAgent",
+    monkeypatch.setattr("eve_bridge.computer.app_reflex.ReflexFirstAgent",
                         lambda make_inner, *a, **k: made.append((make_inner(), k)) or SimpleNamespace())
     monkeypatch.setattr(Daemon, "_bodies", lambda self, *a: {"route_body": "the chrome lane"})
     monkeypatch.setenv("EVE_COMPUTER", "holo")

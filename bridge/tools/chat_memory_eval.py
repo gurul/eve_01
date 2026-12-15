@@ -109,7 +109,7 @@ class Agent:
 
 
 def _environment() -> None:
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
 
     keep = {k: os.environ[k] for k in DAEMON_ENV if k in os.environ}
     os.environ.clear()
@@ -128,11 +128,11 @@ def score(case: dict[str, Any], reply: str) -> bool:
 
 
 async def run_case(case: dict[str, Any], scratch: Path, show: bool) -> dict[str, Any]:
-    from eve_bridge import telegram as tg
-    from eve_bridge.computer_agent import make_response_creator
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.computer.computer_agent import make_response_creator
 
     try:
-        from eve_bridge import chat_log as chat_log_mod
+        from eve_bridge.chat import chat_log as chat_log_mod
     except ImportError:
         chat_log_mod = None
     cfg = tg.configured()
@@ -149,9 +149,9 @@ async def run_case(case: dict[str, Any], scratch: Path, show: bool) -> dict[str,
     if case.get("memory"):
         from datetime import datetime
 
-        from eve_bridge.memory import Memory
-        from eve_bridge.recall import RecallConfig
-        from eve_bridge.transcripts import TranscriptConfig, Transcripts
+        from eve_bridge.memory.memory import Memory
+        from eve_bridge.memory.recall import RecallConfig
+        from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts
 
         rcfg = RecallConfig(store=scratch / case["id"] / "memory", notes=scratch / case["id"] / "notes")
         rcfg.transcripts_dir.mkdir(parents=True, exist_ok=True)

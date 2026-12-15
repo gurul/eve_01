@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from eve_bridge import kokoro_voice, phone_call
+from eve_bridge.voice import kokoro_voice, phone_call
 
 
 class FakeEngine:

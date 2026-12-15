@@ -12,7 +12,7 @@ up.
 | **HappyLighting** | Bluetooth LE, the "Triones" protocol that QH-tek's controllers use. Their names start with `QHM-`. | The controller must be within Bluetooth range of the Mac. No key. |
 | **Sylvania Smart+ Wi-Fi** | Tuya's local protocol through [tinytuya](https://github.com/jasonacox/tinytuya), on your Wi-Fi | Each device's **local key**, obtained once (see [Sylvania](#sylvania-smart-wi-fi-tuya)). |
 
-The code is `bridge/src/eve_bridge/lights.py`.
+The code is `bridge/src/eve_bridge/apps/lights.py`.
 
 ## The Mini App's Lights card
 

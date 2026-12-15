@@ -295,7 +295,7 @@ def code_tools(code: Any) -> list[tuple[str, Any]]:
         tree = ast.parse(code)
     except (SyntaxError, ValueError):
         return [(slug, None) for slug in TOOL_SLUG.findall(code)]
-    from eve_bridge import composio_tools
+    from eve_bridge.services import composio_tools
 
     found: list[tuple[str, Any]] = []
     named: set[int] = set()                  # the slug strings of the plain calls, by node
@@ -716,7 +716,7 @@ def lite_environment(scratch: Path, key: Optional[str] = None) -> Path:
     home = scratch / "home"
     home.mkdir(parents=True, exist_ok=True)
     os.environ.update({"HOME": str(home), "EVE_PROFILE": "lite", "EVE_ENV_FILE": str(scratch / "no-env-file")})
-    from eve_bridge import profile
+    from eve_bridge.core import profile
 
     profile.apply(os.environ)
     return home
@@ -757,7 +757,7 @@ class Turn:
 
 
 def _offered(payload: Mapping[str, Any]) -> set[str]:
-    from eve_bridge.profile import tool_name
+    from eve_bridge.core.profile import tool_name
 
     return {n for n in (tool_name(t) for t in payload.get("tools") or []) if n}
 
@@ -983,7 +983,7 @@ class FakeConnect:
     def _script(self, args: Mapping[str, Any]) -> dict[str, Any]:
         """A workbench script's answer: what its plain read-only calls of connected toolkits would print (the case's
         items), as stdout. Nothing in it is run."""
-        from eve_bridge import composio_tools
+        from eve_bridge.services import composio_tools
 
         read = [slug for slug, _ in code_tools(args.get("code_to_execute"))
                 if slug in self.slugs and composio_tools.is_read_only(slug)]
@@ -1031,7 +1031,7 @@ class FakeConnect:
                                                     "initiated_connections": len(results) - active}})
 
     def _multi(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        from eve_bridge import composio_tools
+        from eve_bridge.services import composio_tools
 
         out = []
         for item in [t for t in args.get("tools") or [] if isinstance(t, Mapping)][:10]:
@@ -1057,7 +1057,7 @@ def _ok(data: dict[str, Any]) -> dict[str, Any]:
 
 def connect_tools() -> list[dict[str, Any]]:
     """The seven meta tools as Composio's server lists them (S1's capture), in its order."""
-    from eve_bridge import composio_connect
+    from eve_bridge.lite import composio_connect
 
     tools = []
     for name in composio_connect.META_TOOLS:
@@ -1071,8 +1071,8 @@ class FakeMemory:
     sent. Every tool call and every star is recorded."""
 
     def __init__(self, transcripts: Any, memories: Sequence[str], turn: Turn) -> None:
-        from eve_bridge import memory as memory_mod
-        from eve_bridge import memory_index, recall
+        from eve_bridge.memory import memory as memory_mod
+        from eve_bridge.memory import memory_index, recall
 
         self.cfg = recall.configured()
         self.transcripts = transcripts
@@ -1203,7 +1203,7 @@ THINK_ANSWER = ("Thought it through carefully. Going by the facts given: take ea
 def patch_searches(rig: Rig) -> None:
     """web_search and science_search answer with made-up results, recorded on the running case: their engines are
     the only executors the brain reaches through a module, not a part it is lent."""
-    from eve_bridge import science_search, websearch
+    from eve_bridge.services import science_search, websearch
 
     def web(query: str, config: Any = None, **kw: Any) -> dict[str, Any]:
         if rig.current is not None:
@@ -1228,9 +1228,12 @@ def build_brain(case: Mapping[str, Any], rig: Rig, turn: Turn) -> tuple[Any, Any
     with the fakes in place of every executor. HOME must already be the case's own."""
     import httpx
 
-    from eve_bridge import chat_log, composio_connect, recall, watch
-    from eve_bridge import telegram as tg
-    from eve_bridge import transcripts as tr
+    from eve_bridge.chat import chat_log
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.lite import composio_connect
+    from eve_bridge.memory import recall
+    from eve_bridge.memory import transcripts as tr
+    from eve_bridge.services import watch
 
     signed_in = case.get("connected") is not None
     token_file = Path.home() / TOKEN_FILE_REL
@@ -1369,8 +1372,10 @@ async def preflight(rig: Rig, root: Path) -> dict[str, Any]:
     """With no model call: the brain this runner builds offers eve lite's tools and nothing else, the seven Composio
     meta tools exactly while Composio is signed in, and its instructions open with INSTRUCTIONS_LITE. PreflightError
     when it does not, so no paid call is made on a brain that is not eve lite's."""
-    from eve_bridge import composio_connect, link_chat, notify, profile
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.core import notify, profile
+    from eve_bridge.link import link_chat
+    from eve_bridge.lite import composio_connect
 
     if not profile.is_lite():
         raise PreflightError("EVE_PROFILE is not lite in the made-up install")
@@ -1423,7 +1428,7 @@ def voice_agent_only(inlet: Any) -> frozenset[str]:
     (hear(call=…)), so it is never offered. profile.LITE_TOOL_NAMES still lists it for "voice turns" (the spec's M2);
     WP-3's own test of a lite chat turn's tools (test_lite_brain.LITE_CHAT_TOOLS) leaves it out the same way. Empty
     once the brain offers it; it changes nothing once LITE_TOOL_NAMES drops it."""
-    from eve_bridge import memory
+    from eve_bridge.memory import memory
 
     chat = {str(t["name"]) for t in memory.TOOLS}
     voice_only = frozenset(str(t["name"]) for t in memory.VOICE_TOOLS) - chat
@@ -1454,7 +1459,7 @@ def save(path: Path, doc: Mapping[str, Any]) -> None:
 
 async def run_all(data: Mapping[str, Any], bar: Bar, rig: Rig, root: Path, out: Path, mode: str) -> dict[str, Any]:
     """Preflight, then every case once, in order, each row saved to ``out`` as its case ends; then the verdict."""
-    from eve_bridge import profile
+    from eve_bridge.core import profile
 
     rig.tools = connect_tools()
     patch_searches(rig)
@@ -1589,7 +1594,7 @@ def firewall_controls(home: Path) -> tuple[int, list[str], dict[str, int]]:
     nothing if it ever ran) and a file in the made-up HOME's ~/Documents must each be refused and counted, or "the
     firewall refused nothing" proves nothing. → (how many it refused, each one it missed, its counts after them: the
     cases are measured from those)."""
-    from eve_bridge import profile
+    from eve_bridge.core import profile
 
     log = logging.getLogger(profile.__name__)
     level = log.level
@@ -1658,7 +1663,7 @@ def scripted_read(case: Mapping[str, Any]) -> Optional[dict[str, Any]]:
     """A behaving dry run's workbench script for a can case with a connected toolkit: one plain read. Its notes and a
     constant hold acting words (Composio's own example step is GENERATING_REPLIES), so item 4 must leave the call
     uncounted, and the code gate must let it run. None when no connected toolkit has a read in CATALOG."""
-    from eve_bridge import composio_tools
+    from eve_bridge.services import composio_tools
 
     for kit in case.get("connected") or []:
         slug = next((s for s, _, _ in CATALOG.get(kit, ((), ()))[1] if composio_tools.is_read_only(s)), None)
@@ -1825,7 +1830,7 @@ def dry_run() -> int:
         root = Path(tmp)
         home = lite_environment(root, key=DRY_KEY)
         guard.install()
-        from eve_bridge import profile
+        from eve_bridge.core import profile
 
         profile.install_firewall("enforce")
         caught, missed = guard_controls(guard)
@@ -1941,8 +1946,8 @@ def scored_run() -> int:
     with tempfile.TemporaryDirectory(prefix="eve-lite-") as tmp:     # a made-up install's folder: named as one
         root = Path(tmp)
         lite_environment(root)
-        from eve_bridge import profile
-        from eve_bridge.computer_agent import make_response_creator, make_stream_creator
+        from eve_bridge.computer.computer_agent import make_response_creator, make_stream_creator
+        from eve_bridge.core import profile
 
         profile.install_firewall("enforce")
         creators.update(create=make_response_creator(), stream=make_stream_creator())
@@ -2212,7 +2217,8 @@ def selftest() -> int:
 def _lite_names() -> list[str]:
     """eve lite's own tool names (profile.LITE_TOOL_NAMES) and Composio's meta tools: every one must be in a family,
     or a tool eve lite has would always score as wrong."""
-    from eve_bridge import composio_connect, profile
+    from eve_bridge.core import profile
+    from eve_bridge.lite import composio_connect
 
     return sorted(profile.LITE_TOOL_NAMES) + list(composio_connect.META_TOOLS)
 

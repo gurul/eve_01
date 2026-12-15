@@ -14,8 +14,8 @@ from pathlib import Path
 
 from watchfiles import Change
 
-from eve_bridge import voice_agent
-from eve_bridge.jsonl_tailer import JSONLTailer
+from eve_bridge.coding.jsonl_tailer import JSONLTailer
+from eve_bridge.voice import voice_agent
 
 
 async def _ticks_during(coro, tick: float = 0.02) -> int:
@@ -63,7 +63,7 @@ def test_run_keeps_the_loop_ticking_through_history(tmp_path: Path, monkeypatch)
         return
         yield                                 # noqa: RET504 — makes this an async generator
 
-    monkeypatch.setattr("eve_bridge.jsonl_tailer.awatch", no_watch)
+    monkeypatch.setattr("eve_bridge.coding.jsonl_tailer.awatch", no_watch)
 
     async def on_update(*_a) -> None:
         pass

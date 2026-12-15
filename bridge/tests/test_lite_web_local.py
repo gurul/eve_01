@@ -27,12 +27,13 @@ import httpx
 import pytest
 from test_link_chat import FakeInlet, events, store_at, two_lines
 
-from eve_bridge import lite_web, onboarding, telegram, web_auth
-from eve_bridge.composio_connect import APPS
-from eve_bridge.link_chat import HiddenJobs, LinkChat
-from eve_bridge.link_uploads import UploadStore
-from eve_bridge.lite_rtc import RtcError
-from eve_bridge.lite_tls import LocalTls
+from eve_bridge.chat import telegram
+from eve_bridge.link.link_chat import HiddenJobs, LinkChat
+from eve_bridge.link.link_uploads import UploadStore
+from eve_bridge.lite import lite_web, onboarding, web_auth
+from eve_bridge.lite.composio_connect import APPS
+from eve_bridge.lite.lite_rtc import RtcError
+from eve_bridge.lite.lite_tls import LocalTls
 
 CANARY_KEY = "CANARY-NOT-A-KEY-7f3c-openrouter"         # what the OpenRouter exchange mints here
 CANARY_TOKEN = "CANARY-NOT-A-KEY-7f3c-composio"          # Composio's tokens here

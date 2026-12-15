@@ -20,7 +20,10 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from eve_bridge import apps_mcp, chrome_consent, envfile, meet
+from eve_bridge.computer import chrome_consent
+from eve_bridge.core import envfile
+from eve_bridge.services import apps_mcp
+from eve_bridge.voice import meet
 
 
 def calendar(env: dict[str, str]):

@@ -20,7 +20,7 @@ places:
   three features today and OpenRouter's own figure for today. It works while
   the Claude or Codex relay is on, the same way `/apps` does.
 
-Code: `bridge/src/eve_bridge/spend.py` (the meter and the reader),
+Code: `bridge/src/eve_bridge/core/spend.py` (the meter and the reader),
 `spend_sync.py` (the providers' figures) and `pricing.py` (the rates). Tests:
 `bridge/tests/test_spend.py` and `test_spend_wiring.py`, plus the voice, chat,
 `/spend` and Mini App tests in their own files.

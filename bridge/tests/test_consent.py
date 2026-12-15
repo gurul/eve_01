@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from eve_bridge import consent
+from eve_bridge.core import consent
 
 
 @pytest.mark.parametrize("reply", ["yes", "Yes.", "y", "yeah", "yep", "ok", "okay", "OK!", "sure", "go", "allow",

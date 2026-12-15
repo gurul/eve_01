@@ -44,21 +44,12 @@ import httpx
 import pytest
 from test_profile_classified import all_modules, closure
 
-from eve_bridge import (
-    composio_connect,
-    ipc,
-    link_chat,
-    lite,
-    lite_rtc,
-    lite_web,
-    memory,
-    onboarding,
-    phone_call,
-    profile,
-    spend_sync,
-    telegram,
-    web_auth,
-)
+from eve_bridge.chat import telegram
+from eve_bridge.core import ipc, profile, spend_sync
+from eve_bridge.link import link_chat
+from eve_bridge.lite import composio_connect, lite, lite_rtc, lite_web, onboarding, web_auth
+from eve_bridge.memory import memory
+from eve_bridge.voice import phone_call
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 CANARY_KEY = "CANARY-NOT-A-KEY-7f3c-openrouter"
@@ -67,7 +58,7 @@ MAC_SAFARI = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1
               "Version/18.0 Safari/605.1.15")
 HOSTNAME, LAN_IP = "Test-Mac", "192.168.50.7"
 LITE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"                  # the lite LaunchAgent's PATH (spec M8)
-BANNED = ("bleak", "eve_bridge.ble", "eve_bridge.daemon", "sounddevice", "Quartz")
+BANNED = ("bleak", "eve_bridge.robot.ble", "eve_bridge.daemon", "sounddevice", "Quartz")
 LOCAL_NAMES = (None, "localhost", "127.0.0.1", "::1")
 EXPECTED_LENT = {"memory", "chat_log", "watcher", "apps", "thinker", "brief", "agent_factory", "agent_enabled",
                  "screen", "launcher", "launch_recent", "claude_sessions", "codex_folders"}
@@ -846,7 +837,7 @@ def test_the_log_is_full_eves_with_urls_and_addresses_kept_out() -> None:
 
 
 def test_full_eves_launch_agent_is_found_by_its_label(home: Path) -> None:
-    from eve_bridge import _service_launchd
+    from eve_bridge.core import _service_launchd
 
     assert lite.FULL_LABEL == _service_launchd.LABEL
     assert not lite.full_eve_installed()
@@ -860,7 +851,7 @@ def test_full_eves_launch_agent_is_found_by_its_label(home: Path) -> None:
 
 PROCESS = '''
 import json, os, subprocess, sys
-from eve_bridge import lite
+from eve_bridge.lite import lite
 code = lite.run_daemon(None, web_options={"local_ports": (0,), "lan_ports": (0,)})
 try:
     subprocess.run(["/usr/bin/true"], check=True)
@@ -922,7 +913,7 @@ def test_a_socket_in_use_is_exit_2(tmp_path: Path, sock: Path) -> None:
 IMPORTS = '''
 import importlib, json, os, sys
 BANNED = {banned!r}
-import eve_bridge.lite as lite
+import eve_bridge.lite.lite as lite
 lite.LiteDaemon(socket_path=os.environ["EVE_BRIDGE_SOCK"])
 after_lite = sorted(m for m in BANNED if m in sys.modules)
 importlib.import_module("eve_bridge.daemon")                  # positive control: full eve's daemon brings them in
@@ -939,25 +930,25 @@ def test_eve_lite_never_imports_full_eves_daemon(tmp_path: Path, sock: Path) -> 
     home.mkdir()
     out, _ = run_process(home, sock, script=IMPORTS.format(banned=BANNED))
     assert out["lite"] == []
-    assert {"eve_bridge.daemon", "eve_bridge.ble", "bleak"} <= set(out["daemon"])
+    assert {"eve_bridge.daemon", "eve_bridge.robot.ble", "bleak"} <= set(out["daemon"])
 
 
 def test_no_import_of_lite_reaches_full_eves_daemon() -> None:
     """In the source: everything lite.py imports, function-level imports included, leaves out full eve's daemon, BLE
     and the CLI (which imports the daemon). Positive control: the same walk from the CLI reaches them."""
     modules = all_modules()
-    reached = closure(["eve_bridge.lite"], modules, top_only=False)
-    assert {"eve_bridge.lite", "eve_bridge.telegram", "eve_bridge.lite_web", "eve_bridge.lite_rtc",
-            "eve_bridge.loop_watchdog"} <= reached
-    assert not {"eve_bridge.daemon", "eve_bridge.ble", "eve_bridge.cli"} & reached
-    assert {"eve_bridge.daemon", "eve_bridge.ble"} <= closure(["eve_bridge.cli"], modules, top_only=False)
+    reached = closure(["eve_bridge.lite.lite"], modules, top_only=False)
+    assert {"eve_bridge.lite.lite", "eve_bridge.chat.telegram", "eve_bridge.lite.lite_web", "eve_bridge.lite.lite_rtc",
+            "eve_bridge.core.loop_watchdog"} <= reached
+    assert not {"eve_bridge.daemon", "eve_bridge.robot.ble", "eve_bridge.cli"} & reached
+    assert {"eve_bridge.daemon", "eve_bridge.robot.ble"} <= closure(["eve_bridge.cli"], modules, top_only=False)
 
 
 def test_lite_reads_only_classified_switches() -> None:
     """lite.py reads one switch of its own, the IPC address, and profile.py has the reason for it."""
     from test_profile_classified import _tree, switches_in
 
-    found = switches_in(_tree(all_modules()["eve_bridge.lite"]))
+    found = switches_in(_tree(all_modules()["eve_bridge.lite.lite"]))
     assert found == {"EVE_BRIDGE_SOCK"} and found <= set(profile.LITE_CLASSIFIED)
 
 

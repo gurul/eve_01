@@ -14,8 +14,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from eve_bridge import ears
-from eve_bridge.ears import (
+from eve_bridge.voice import ears
+from eve_bridge.voice.ears import (
     SAMPLE_RATE,
     Ears,
     EarsConfig,

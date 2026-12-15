@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import steel_local as sl
-from eve_bridge.browser_lane import AttachError, BrowserLane, BrowserLaneConfig, configured
+from eve_bridge.computer import steel_local as sl
+from eve_bridge.computer.browser_lane import AttachError, BrowserLane, BrowserLaneConfig, configured
 
 
 class FakeSteel:
@@ -187,7 +187,7 @@ def test_closing_eves_own_chrome_never_touches_steel(monkeypatch: pytest.MonkeyP
 
 
 def test_meet_keeps_eves_own_chrome_when_steel_drives_the_rest(tmp_path: Path) -> None:
-    from eve_bridge import meet
+    from eve_bridge.voice import meet
 
     env = {"EVE_MEET": "1", "EVE_BROWSER_STEEL": "1"}
     meeter = meet.make_meeter(meet.configured(env), tmp_path, environ=env)

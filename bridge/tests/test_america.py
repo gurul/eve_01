@@ -13,7 +13,7 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
-from eve_bridge import america
+from eve_bridge.services import america
 
 ARGS = {"question": "Where can I read the official United States Code?", "jurisdiction": "U.S. federal"}
 SPEC_PATH = Path(__file__).resolve().parents[2] / "docs/contracts/america-gov.openapi.json"

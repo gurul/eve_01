@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import codex_auth
+from eve_bridge.computer import codex_auth
 
 
 @pytest.fixture

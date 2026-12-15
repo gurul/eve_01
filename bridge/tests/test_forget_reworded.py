@@ -10,9 +10,9 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from eve_bridge.memory import Memory, reworded
-from eve_bridge.recall import RecallConfig
-from eve_bridge.transcripts import FORGOTTEN, TranscriptConfig, Transcripts
+from eve_bridge.memory.memory import Memory, reworded
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.memory.transcripts import FORGOTTEN, TranscriptConfig, Transcripts
 
 TZ = datetime(2026, 8, 14, 12, 0).astimezone().tzinfo
 SAID = "Honestly I failed my driving test back in July."

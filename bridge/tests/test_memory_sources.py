@@ -14,9 +14,11 @@ from typing import Any
 import pytest
 from test_telegram import FakeApi, FakeCreate, FakeMemory, Rig, _in, call, say
 
-from eve_bridge import link_chat, memory_sources, system_context
-from eve_bridge.link_chat import read_messages
-from eve_bridge.transcripts import FORGOTTEN, TranscriptConfig, Transcripts
+from eve_bridge.core import system_context
+from eve_bridge.link import link_chat
+from eve_bridge.link.link_chat import read_messages
+from eve_bridge.memory import memory_sources
+from eve_bridge.memory.transcripts import FORGOTTEN, TranscriptConfig, Transcripts
 
 # memory.Memory.search's shape: record facts, recalled meanings, and the words said
 SEARCH_RESULT: dict[str, Any] = {

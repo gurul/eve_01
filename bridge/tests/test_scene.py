@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from eve_bridge.scene import (
+from eve_bridge.robot.scene import (
     NOTE_MAX_CHARS,
     Observation,
     OpenAISceneClient,

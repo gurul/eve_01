@@ -15,8 +15,9 @@ from initdata import sign_init_data
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
 
-from eve_bridge import miniapp, phone_call
-from eve_bridge.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_init_data
+from eve_bridge.link import miniapp
+from eve_bridge.link.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_init_data
+from eve_bridge.voice import phone_call
 
 TOKEN = "123456:TEST-token"
 OWNER = 4242
@@ -521,7 +522,7 @@ def test_the_calls_ears_keep_the_full_press_context_with_near_field_noise_reduct
     assert audio_in["noise_reduction"] == {"type": "near_field"}
     assert audio_in["turn_detection"] is None
     # and the meter can price it
-    from eve_bridge import pricing
+    from eve_bridge.core import pricing
     assert pricing.estimate_transcribe_cost("gpt-4o-transcribe", {}, seconds=60) == pytest.approx(0.006)
 
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from eve_bridge.sound import SoundSetting, build_sound_cmd, default_path, quiet_caption
+from eve_bridge.robot.sound import SoundSetting, build_sound_cmd, default_path, quiet_caption
 
 
 def test_missing_file_means_sound_on(tmp_path) -> None:

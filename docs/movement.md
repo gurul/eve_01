@@ -8,8 +8,8 @@ The phone sends its path to the Mac as a track. The Mac keeps every point in the
 answers the sheet from it. No model reads anything from this app: it has no tools. eve's own pin tool,
 `place_pin`, is in [places](places.md#pins).
 
-The Mac's side is `bridge/src/eve_bridge/movement.py` (the sheet), `bridge/src/eve_bridge/places.py` (the
-history, the distance and the day's query) and `bridge/src/eve_bridge/link_chat.py` (the track route). The phone's
+The Mac's side is `bridge/src/eve_bridge/apps/movement.py` (the sheet), `bridge/src/eve_bridge/apps/places.py` (the
+history, the distance and the day's query) and `bridge/src/eve_bridge/link/link_chat.py` (the track route). The phone's
 side is in `ios/EveLink/`.
 
 ## The switch
@@ -169,7 +169,7 @@ session, `-evePin YES` opens the newest pin's row;
 ## Privacy
 
 - The track and the answer carry coordinates. They go only between the paired phone and this Mac, through eve's
-  own tunnel, with the link token. Nothing in `bridge/src/eve_bridge/movement.py` sends anything anywhere, and it makes no network call.
+  own tunnel, with the link token. Nothing in `bridge/src/eve_bridge/apps/movement.py` sends anything anywhere, and it makes no network call.
 - Every point is kept in the places history for 30 days, in the owner-only `~/.config/eve-bridge/places.db`. **Forget location
   history** in Eve Link's Settings, or `eve-bridge places forget`, wipes it with everything else
   ([places](places.md#turning-it-off-and-forgetting)).
@@ -206,11 +206,11 @@ skipped, the 5-minute hole, the day's box) and the sheet's words.
 
 | File | What it is |
 |---|---|
-| `bridge/src/eve_bridge/movement.py` | the sheet's answer and the switch |
-| `bridge/src/eve_bridge/places.py` | `record_fixes`, `path_stats`, `thin` and `Places.day_track` |
-| `bridge/src/eve_bridge/phone_location.py` | `parse_track`: a track's body, by the rules of a fix |
-| `bridge/src/eve_bridge/link_chat.py` | the `POST /api/link/track` route |
-| `bridge/src/eve_bridge/app_registry.py` | the app's line: `tools=False`, a native sheet, last in the phone's order |
+| `bridge/src/eve_bridge/apps/movement.py` | the sheet's answer and the switch |
+| `bridge/src/eve_bridge/apps/places.py` | `record_fixes`, `path_stats`, `thin` and `Places.day_track` |
+| `bridge/src/eve_bridge/apps/phone_location.py` | `parse_track`: a track's body, by the rules of a fix |
+| `bridge/src/eve_bridge/link/link_chat.py` | the `POST /api/link/track` route |
+| `bridge/src/eve_bridge/apps/app_registry.py` | the app's line: `tools=False`, a native sheet, last in the phone's order |
 | `ios/EveLink/Shared/Movement.swift` | the phone's logic: a session's rules, the queue, the track's body, the sheet's decoder and words |
 | `ios/EveLink/App/MovementView.swift` | the sheet: the map, the day bar and the card |
 | `ios/EveLink/App/LocationSharer.swift` | the location manager: a session, its batches, and the fix that waits for the Mac |

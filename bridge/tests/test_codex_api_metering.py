@@ -13,10 +13,11 @@ from datetime import date
 import pytest
 from test_codex_computer import Process
 
-from eve_bridge import codex_auth, spend
-from eve_bridge.codex_chat import CodexChat
-from eve_bridge.codex_computer import CodexComputerAgent, external_environment
-from eve_bridge.codex_warm import WarmCodex
+from eve_bridge.coding.codex_chat import CodexChat
+from eve_bridge.computer import codex_auth
+from eve_bridge.computer.codex_computer import CodexComputerAgent, external_environment
+from eve_bridge.computer.codex_warm import WarmCodex
+from eve_bridge.core import spend
 
 
 def rows(folder):

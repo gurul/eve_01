@@ -58,14 +58,14 @@ def local_only(host, *args, **kwargs):
 
 socket.getaddrinfo = local_only
 
-from eve_bridge import profile
+from eve_bridge.core import profile
 
 profile.apply(os.environ)                       # as cli.main does, right after the env file
 import httpx
 
-from eve_bridge import lite, onboarding
+from eve_bridge.lite import lite, onboarding
 
-BANNED = ("bleak", "eve_bridge.ble", "eve_bridge.daemon", "sounddevice", "Quartz")
+BANNED = ("bleak", "eve_bridge.robot.ble", "eve_bridge.daemon", "sounddevice", "Quartz")
 SOCK = os.environ["EVE_BRIDGE_SOCK"]
 FLOW = os.environ["BOOT_FLOW"]
 KEY = os.environ["BOOT_CANARY"]

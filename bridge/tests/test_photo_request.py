@@ -6,9 +6,9 @@ import asyncio
 from pathlib import Path
 from types import MethodType, SimpleNamespace
 
-from eve_bridge import mac_camera
 from eve_bridge.daemon import Daemon
-from eve_bridge.vision import Frame
+from eve_bridge.robot import mac_camera
+from eve_bridge.robot.vision import Frame
 
 JPEG = b"\xff\xd8" + b"\x00" * 64 + b"\xff\xd9"
 

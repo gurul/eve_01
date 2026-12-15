@@ -232,7 +232,7 @@ Other states the same line goes through:
 The tokens segment sums today's `usage.output_tokens` across
 `~/.claude/projects/*.jsonl`. The cost segment estimates USD from the
 same records using `input + output + cache writes/reads × per-model
-rates`. Rates table lives in [`pricing.py`](src/eve_bridge/pricing.py) —
+rates`. Rates table lives in [`pricing.py`](src/eve_bridge/core/pricing.py) —
 edit to override or add models. Not a billing source of truth; treat
 as a heads-up.
 

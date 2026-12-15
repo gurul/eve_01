@@ -2,7 +2,10 @@ from datetime import datetime, timezone
 
 import pytest
 
-from eve_bridge import system_context, telegram, think, voice_agent
+from eve_bridge.chat import telegram
+from eve_bridge.core import system_context
+from eve_bridge.models import think
+from eve_bridge.voice import voice_agent
 
 
 @pytest.mark.parametrize(("month", "offset", "hour"), [(1, "-08:00", "04"), (9, "-07:00", "05")])

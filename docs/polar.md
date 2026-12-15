@@ -5,7 +5,7 @@ Owner, 2026-10-24: "use only polar".
 With `EVE_BROWSER_POLAR=1`, a web task that needs only the browser goes whole to the agent
 inside [Polar](https://polar.app), a Chromium browser with its own agent. eve doesn't click
 through Polar. It hands over the task in one sentence and reads back Polar's answer
-(`bridge/src/eve_bridge/polar_lane.py`).
+(`bridge/src/eve_bridge/computer/polar_lane.py`).
 
 **The browser comes last** (owner, 2026-10-24: "only browser for when it can't use anything
 else"). A question is answered with `web_search` in the chat, and no task starts. A task that is

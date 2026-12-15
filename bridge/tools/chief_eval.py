@@ -67,7 +67,7 @@ from typing import Any, Mapping, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge import chief  # noqa: E402
+from eve_bridge.chief import chief  # noqa: E402
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "chief"
 HOLDOUT = "capture_holdout.json"
@@ -205,7 +205,7 @@ def _daemon_environment(scratch: Path) -> None:
     """The daemon's environment: the plist's keys, then the owner's env file the daemon's way (the file fills gaps,
     never overrides), then the chief on with its ledger and the spend rows in ``scratch``. Values are never
     printed."""
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
 
     keep = {k: os.environ[k] for k in DAEMON_ENV if k in os.environ}
     os.environ.clear()
@@ -219,23 +219,14 @@ def _daemon_environment(scratch: Path) -> None:
 def _brain(scratch: Path) -> tuple[Any, Any, list[str]]:
     """(inlet, chief, notes): the Telegram inlet as daemon.py _make_telegram builds it, with the chief on, a
     recorder for ``_tool`` and a creator that tries a failed request again. ``notes`` says what was lent."""
-    from eve_bridge import (
-        apps_maker,
-        apps_mcp,
-        composio_tools,
-        lights,
-        meet,
-        memory,
-        miniapp,
-        recall,
-        second_brain,
-        spotify,
-        transcripts,
-        watch,
-    )
-    from eve_bridge import telegram as tg
-    from eve_bridge.computer_agent import make_response_creator
-    from eve_bridge.notes import notes_dir
+    from eve_bridge.apps import lights, spotify
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.computer.computer_agent import make_response_creator
+    from eve_bridge.link import apps_maker, miniapp
+    from eve_bridge.memory import memory, recall, second_brain, transcripts
+    from eve_bridge.services import apps_mcp, composio_tools, watch
+    from eve_bridge.voice import meet
+    from eve_bridge.voice.notes import notes_dir
 
     cfg = tg.configured()
     if not cfg.enabled:
@@ -302,8 +293,9 @@ def _brain(scratch: Path) -> tuple[Any, Any, list[str]]:
 async def _ask(inlet: Any, live: Any, i: int, case: Mapping[str, Any]) -> Row:
     """One case as a fresh chat's first message, through TelegramInlet._think (the daily rundown's path as
     _answer_turn takes it), stopped at the first tool call."""
-    from eve_bridge import chief_card, rundown
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import rundown
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.chief import chief_card
 
     text = str(case["text"])
     seen: list[tuple[str, dict[str, Any]]] = []
@@ -361,7 +353,7 @@ def capture(data_dir: Path) -> int:
         _daemon_environment(scratch)
         inlet, ch, notes = _brain(scratch)
         print("   brain: " + "; ".join(notes))
-        from eve_bridge import spend
+        from eve_bridge.core import spend
 
         async def run() -> list[Row]:
             parts, allowed, _ = await inlet._turn_parts(0)

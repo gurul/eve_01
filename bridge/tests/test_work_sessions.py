@@ -28,10 +28,11 @@ from typing import Any, Optional
 import pytest
 from test_link_chat import FakeInlet, http, serve, store_at
 
-from eve_bridge import claude_launch, claude_peer, link_chat, work_sessions
-from eve_bridge.claude_peer import Delivery, Peer
-from eve_bridge.state import State
-from eve_bridge.work_sessions import WorkSessions
+from eve_bridge.coding import claude_launch, claude_peer, work_sessions
+from eve_bridge.coding.claude_peer import Delivery, Peer
+from eve_bridge.coding.work_sessions import WorkSessions
+from eve_bridge.core.state import State
+from eve_bridge.link import link_chat
 
 HOSTILE = [
     "fix the build\"; rm -rf ~; echo \"",
@@ -194,7 +195,7 @@ def test_a_task_is_never_in_a_shell_line_or_a_script_only_claudes_argv(tmp_path:
     assert script == work_sessions.TERMINAL_OPEN                     # a fixed source, the line is its argument
     [line] = args
     root = tmp_path / "personal" / "work"
-    assert line == f"cd {shlex.quote(str(root))} && exec {shlex.quote(PYTHON)} -P -m eve_bridge.work_sessions launch {sid}"
+    assert line == f"cd {shlex.quote(str(root))} && exec {shlex.quote(PYTHON)} -P -m eve_bridge.coding.work_sessions launch {sid}"
     for word in task.split():
         if len(word) > 3:
             assert word not in line, word
@@ -229,7 +230,7 @@ def test_eves_mcp_config_is_private_and_holds_only_a_token_hash_in_the_registry(
     mcp = tmp_path / "home" / "work" / f"{sid}.mcp.json"
     assert stat.S_IMODE(mcp.stat().st_mode) == 0o600
     server = json.loads(mcp.read_text())["mcpServers"]["eve"]
-    assert server["command"] == PYTHON and server["args"] == ["-P", "-m", "eve_bridge.eve_mcp"]
+    assert server["command"] == PYTHON and server["args"] == ["-P", "-m", "eve_bridge.coding.eve_mcp"]
     token = server["env"]["EVE_MCP_TOKEN"]
     assert server["env"]["EVE_MCP_SESSION"] == sid and len(token) >= 40
     registry = (tmp_path / "home" / work_sessions.REGISTRY_NAME).read_text()
@@ -339,7 +340,7 @@ def test_a_session_starts_from_a_folder_alone_and_opens_at_its_prompt(tmp_path: 
     assert out["session"]["folder"] == "my eve's" and out["session"]["title"] == "my eve's"
     sid = out["session"]["id"]
     [(line,)] = opened(mac)
-    assert line == (f"cd {shlex.quote(str(eve))} && exec {shlex.quote(PYTHON)} -P -m eve_bridge.work_sessions "
+    assert line == (f"cd {shlex.quote(str(eve))} && exec {shlex.quote(PYTHON)} -P -m eve_bridge.coding.work_sessions "
                     f"launch {sid}")
     assert shlex.split(line)[1] == str(eve)                           # the shell reads it back as one word
     mcp = tmp_path / "home" / "work" / f"{sid}.mcp.json"
@@ -689,7 +690,7 @@ def test_a_session_past_its_grace_without_a_process_is_never_starting(tmp_path: 
 
 def test_the_mcp_server_never_has_the_work_folder_on_sys_path() -> None:
     got = work_sessions.mcp_config("11111111-2222-4333-8444-555555555555", "tok", PYTHON, {})
-    assert got["mcpServers"]["eve"]["args"] == ["-P", "-m", "eve_bridge.eve_mcp"]
+    assert got["mcpServers"]["eve"]["args"] == ["-P", "-m", "eve_bridge.coding.eve_mcp"]
 
 
 def test_minus_p_keeps_a_planted_stdlib_name_in_the_work_folder_from_loading(tmp_path: Path) -> None:
@@ -1315,7 +1316,7 @@ def test_continue_reopens_an_ended_session_as_itself_in_its_own_folder(tmp_path:
     assert out["session"]["from_work"] is True and out["session"]["folder"] == "eve" and out["session"]["can_stop"]
     [(script, (cmd,))] = mac.scripts
     assert script == work_sessions.TERMINAL_OPEN
-    assert cmd == f"cd {shlex.quote(str(cwd))} && exec {shlex.quote(PYTHON)} -P -m eve_bridge.work_sessions resume {OTHER}"
+    assert cmd == f"cd {shlex.quote(str(cwd))} && exec {shlex.quote(PYTHON)} -P -m eve_bridge.coding.work_sessions resume {OTHER}"
     for word in text.split():
         if len(word) > 3:
             assert word not in cmd, word
@@ -1397,7 +1398,7 @@ def test_an_ended_work_session_reopens_as_itself_in_the_work_folder(tmp_path: Pa
     assert status == 200 and got["session"] == {**got["session"], "id": sid, "title": "hello", "folder": "work",
                                                 "state": "starting"}
     assert mac.scripts[-1][1][0] == (f"cd {shlex.quote(str(root))} && exec {shlex.quote(PYTHON)} "
-                                     f"-P -m eve_bridge.work_sessions resume {sid}")
+                                     f"-P -m eve_bridge.coding.work_sessions resume {sid}")
     rec = work.records[sid]
     assert not rec.over and rec.token_hash != token_before and list(work.records) == [sid]
     assert (tmp_path / "home" / "work" / f"{sid}.task").read_text() == "one more thing"
@@ -1618,7 +1619,7 @@ def test_the_daemon_runs_one_inbox_and_a_sessions_answer_is_only_logged(tmp_path
         task = asyncio.create_task(daemon.Daemon._work_inbox(host))
         await asyncio.sleep(0.01)
         assert work.eve_addresses == {EVE_FROM} and not made[0].closed
-        with caplog.at_level(logging.INFO, logger="eve_bridge.work_sessions"):
+        with caplog.at_level(logging.INFO, logger="eve_bridge.coding.work_sessions"):
             made[0].on_message("uds:/tmp/cc-socks/9.sock", "proj-a1", "secret plan: delete the repo")
             made[0].on_receipt("6f1c2a2e-1111-4222-8333-444455556666", "delivered", "Approved on the Mac.")
         host._shutdown.set()

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import openrouter
+from eve_bridge.models import openrouter
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "eve_bridge"
 
@@ -121,7 +121,7 @@ def test_the_anthropic_client_is_on_openrouter_with_the_dotted_opus_id() -> None
 
 
 def test_the_brain_and_the_app_builder_build_their_clients_here(monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import computer_agent
+    from eve_bridge.computer import computer_agent
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "or-test")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
@@ -137,12 +137,12 @@ DIRECT_HOSTS = ("https://api.openai.com", "https://api.anthropic.com")
 CONSTRUCTORS = {"OpenAI", "AsyncOpenAI", "Anthropic", "AsyncAnthropic"}
 # The only modules allowed to: each one is an explicit, documented exception (docs/openrouter.md).
 ALLOWED = {
-    "codex_auth.py",     # Codex CLI's optional `api` login mode (the default is the ChatGPT plan login)
-    "voice_agent.py",    # the desk voice: OpenAI's realtime Live API, until its rebuild (wave 2)
-    "phone_call.py",     # the call's live ears: OpenAI realtime transcription, opt-in (EVE_CALL_LIVE_STT=1)
-    "spend_sync.py",     # the providers' own cost figures, on optional admin keys (never a model call)
-    "decisions.py",      # OpenAI's Decisions beta: dev eval tools only; the daemon never builds a client
-    "openrouter.py",     # Claude on Anthropic's own API with ANTHROPIC_API_KEY (owner, 2026-11-09)
+    "computer/codex_auth.py",     # Codex CLI's optional `api` login mode (the default is the ChatGPT plan login)
+    "voice/voice_agent.py",    # the desk voice: OpenAI's realtime Live API, until its rebuild (wave 2)
+    "voice/phone_call.py",     # the call's live ears: OpenAI realtime transcription, opt-in (EVE_CALL_LIVE_STT=1)
+    "core/spend_sync.py",     # the providers' own cost figures, on optional admin keys (never a model call)
+    "models/decisions.py",      # OpenAI's Decisions beta: dev eval tools only; the daemon never builds a client
+    "models/openrouter.py",     # Claude on Anthropic's own API with ANTHROPIC_API_KEY (owner, 2026-11-09)
 }
 
 
@@ -195,7 +195,7 @@ def test_no_production_module_reads_the_openai_or_anthropic_key_except_the_allow
     files = sorted(SRC.rglob("*.py"))
     assert len(files) > 100                                       # the package, not an empty folder
     bad = {str(p.relative_to(SRC)): found for p in files
-           if p.name not in ALLOWED and (found := offences(p.read_text(encoding="utf-8")))}
+           if p.relative_to(SRC).as_posix() not in ALLOWED and (found := offences(p.read_text(encoding="utf-8")))}
     assert bad == {}
     # each allowed module still needs its exception; one that no longer does should leave the list
     for name in ALLOWED:
@@ -204,8 +204,8 @@ def test_no_production_module_reads_the_openai_or_anthropic_key_except_the_allow
 
 def test_google_models_prefer_ai_studio_and_keep_fallbacks() -> None:
     """2026-10-08: Vertex "global" was 0% up for 5 minutes and every web search waited on it."""
-    from eve_bridge import openrouter as orr
-    from eve_bridge import websearch as ws
+    from eve_bridge.models import openrouter as orr
+    from eve_bridge.services import websearch as ws
 
     assert orr.provider_prefs("google/gemini-3.1-flash-lite") == {"order": ["google-ai-studio"], "allow_fallbacks": True}
     assert orr.provider_prefs("openai/gpt-6-luna") is None

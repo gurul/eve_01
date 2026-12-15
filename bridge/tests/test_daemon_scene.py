@@ -14,9 +14,9 @@ import json
 from types import MethodType, SimpleNamespace
 
 from eve_bridge.daemon import Daemon
-from eve_bridge.head import Head
-from eve_bridge.scene import SceneConfig, SceneWatcher
-from eve_bridge.sound import SoundSetting
+from eve_bridge.robot.head import Head
+from eve_bridge.robot.scene import SceneConfig, SceneWatcher
+from eve_bridge.robot.sound import SoundSetting
 
 
 class _Ble:

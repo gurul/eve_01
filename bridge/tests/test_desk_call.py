@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import desk_call, phone_call
+from eve_bridge.voice import desk_call, phone_call
 
 
 class Brain:
@@ -252,8 +252,8 @@ async def test_a_desk_call_is_a_conversation_to_the_head_follower(monkeypatch: p
 
 @run
 async def test_during_a_desk_call_eve_turns_to_the_face_it_sees() -> None:
-    from eve_bridge.follow import SpeakerFollower
-    from eve_bridge.vision import FaceResult
+    from eve_bridge.robot.follow import SpeakerFollower
+    from eve_bridge.robot.vision import FaceResult
 
     t = [100.0]
     looks: list[dict[str, Any]] = []
@@ -368,7 +368,7 @@ async def test_the_voice_never_reaches_the_board_faster_than_twice_real_time() -
 
     spk = desk_call.BoardSpeaker(send, clock=clock, sleep=clock.sleep)
     await spk.play(b"\x00\x00" * phone_call.SAMPLE_RATE * 3)       # 3 s, handed over all at once
-    gaps = [b - a for a, b in zip(sent_at, sent_at[1:])]
+    gaps = [b - a for a, b in zip(sent_at, sent_at[1:], strict=False)]
     assert len(sent_at) == 30
     assert min(gaps) >= 0.1 / desk_call.SEND_SPEED - 1e-9           # a 100 ms piece every 50 ms at most
     # never more than 16 KB of lines (about 2.5 pieces) in any 50 ms

@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from eve_bridge import memory_index, records
+from eve_bridge.memory import memory_index, records
 
 EVAL = Path(__file__).parent / "fixtures" / "memory_eval"
 ROW = re.compile(r"^\|\s*`?([a-z_]+)`?\s*\|\s*`?(EVE_MEMORY_[A-Z_]+)`?\s*\|\s*(ON|OFF)\s*\|", re.M)

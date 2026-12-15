@@ -14,9 +14,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from eve_bridge import claude_mem
-from eve_bridge.claude_mem import ClaudeMemMirror, ClaudeMemSink, recall, to_memory, worker_url
-from eve_bridge.memory_bus import MemoryBus
+from eve_bridge.memory import claude_mem
+from eve_bridge.memory.claude_mem import ClaudeMemMirror, ClaudeMemSink, recall, to_memory, worker_url
+from eve_bridge.memory.memory_bus import MemoryBus
 
 # A real /api/search body, captured from the worker on 2026-09-15 (v13.24.23).
 REAL_SEARCH_BODY = {"content": [{"type": "text", "text": (
@@ -211,7 +211,7 @@ def test_sink_posts_each_memory_with_project_and_source() -> None:
 
 
 def test_sink_with_the_worker_down_never_blocks_and_warns_once(caplog) -> None:
-    caplog.set_level(logging.WARNING, logger="eve_bridge.claude_mem")
+    caplog.set_level(logging.WARNING, logger="eve_bridge.memory.claude_mem")
     bus = MemoryBus()
     sink = ClaudeMemSink(bus, url=_closed_port_url(), timeout=0.5)
     sink.start()
@@ -346,7 +346,7 @@ def test_stop_ends_a_blocked_read_at_once() -> None:
 
 
 def test_mirror_survives_a_dead_worker(caplog) -> None:
-    caplog.set_level(logging.WARNING, logger="eve_bridge.claude_mem")
+    caplog.set_level(logging.WARNING, logger="eve_bridge.memory.claude_mem")
     mirror = ClaudeMemMirror(MemoryBus(), url=_closed_port_url(), reconnect_secs=0.05)
     mirror.start()
     assert _wait(lambda: mirror.stats["reconnects"] >= 3)

@@ -17,18 +17,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from eve_bridge import (
-    lights,
-    search_router,
-    self_context,
-    system_context,
-    telegram,
-    think,
-    voice_agent,
-    websearch,
-)
-from eve_bridge.codex_computer import CodexComputerAgent
+from eve_bridge.apps import lights
+from eve_bridge.chat import self_context, telegram
+from eve_bridge.computer.codex_computer import CodexComputerAgent
+from eve_bridge.core import system_context
 from eve_bridge.daemon import Daemon
+from eve_bridge.models import think
+from eve_bridge.routing import search_router
+from eve_bridge.services import websearch
+from eve_bridge.voice import voice_agent
 
 # The engine eve stopped using on 2026-09-24. It lives here, in a test, and never in a prompt.
 RETIRED = re.compile(r"\bexa\b", re.I)
@@ -115,7 +112,7 @@ def _built_by_the_daemon(monkeypatch: pytest.MonkeyPatch, env: dict[str, str]) -
     for name, value in env.items():
         monkeypatch.setenv(name, value)
     made: list[object] = []
-    monkeypatch.setattr("eve_bridge.app_reflex.ReflexFirstAgent",
+    monkeypatch.setattr("eve_bridge.computer.app_reflex.ReflexFirstAgent",
                         lambda make_inner, *a, **k: made.append(make_inner()) or SimpleNamespace())
     monkeypatch.setattr(Daemon, "_bodies", lambda self, *a: {})
     Daemon._make_agent(SimpleNamespace(_codex_warm=None, _active_agent=None), lambda e: None, None)
@@ -213,14 +210,14 @@ def apps_env(tmp_path: Path, **extra: str) -> dict[str, str]:
 
 
 def test_the_owners_apps_and_sharing_each_get_one_line_while_on(tmp_path: Path, lights_file: Path) -> None:
-    from eve_bridge import share
+    from eve_bridge.chat import share
 
     body = self_context.lines(apps_env(tmp_path), lights_path=lights_file, commit="")
     # signed in to Google and Maps, not GitHub: GitHub is not named, and each app carries its own write rule
     assert "Own apps: Google Contacts and Google Maps read only; Gmail, Google Calendar and Google Drive routine " \
            "changes run, sends and deletes asked first." in body
     # every signed-in app is named under some rule: a policy missing from _APP_RULES would drop it silently
-    from eve_bridge import apps_mcp
+    from eve_bridge.services import apps_mcp
     assert {rule for rule, _ in self_context._APP_RULES} == set(apps_mcp.POLICIES)
     assert "Composio apps: Slack, Notion and Linear." in body
     sharing = [ln for ln in body if ln.startswith("File sharing:")]

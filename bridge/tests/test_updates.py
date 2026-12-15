@@ -14,8 +14,8 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import updates
-from eve_bridge.updates import Sources, Updates, UpdatesStore, clean_cards, gather, suggest
+from eve_bridge.link import updates
+from eve_bridge.link.updates import Sources, Updates, UpdatesStore, clean_cards, gather, suggest
 
 TZ = timezone(timedelta(hours=-7))
 NOW = datetime(2026, 10, 12, 9, 30, tzinfo=TZ)
@@ -199,7 +199,7 @@ def test_mail_bodies_stop_at_their_deadline_and_keep_snippets() -> None:
 
 
 def test_chief_cards_open_ones_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import link_chat
+    from eve_bridge.link import link_chat
 
     monkeypatch.setattr(link_chat, "list_jobs", lambda chief: {"jobs": [
         {"id": "c3", "title": "Find a plumber", "status": "waiting", "needs_you": True, "line": "Go?"},
@@ -211,7 +211,7 @@ def test_chief_cards_open_ones_only(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 
 
 def test_hidden_words_drop_matching_items(tmp_path: Path) -> None:
-    from eve_bridge.transcripts import match
+    from eve_bridge.memory.transcripts import match
 
     hidden = match("gym refund")
     snapshot, _ = run_gather(sources_for(tmp_path, FakeApps(), hidden=hidden))
@@ -222,8 +222,8 @@ def test_hidden_words_drop_matching_items(tmp_path: Path) -> None:
 
 
 def test_the_records_hidden_file_is_the_rule(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import records
-    from eve_bridge.recall import RecallConfig
+    from eve_bridge.memory import records
+    from eve_bridge.memory.recall import RecallConfig
 
     cfg = RecallConfig(store=tmp_path / "mem", notes=tmp_path / "notes")
     assert records.hide(cfg, "landlord lease") is not None
@@ -640,7 +640,7 @@ def test_a_card_replaced_by_a_rebuild_can_still_be_dismissed(tmp_path: Path) -> 
 
 
 def test_hidden_words_apply_when_cards_are_served(tmp_path: Path) -> None:
-    from eve_bridge.transcripts import match
+    from eve_bridge.memory.transcripts import match
 
     words: dict[str, Any] = {"pred": None}
 
@@ -927,7 +927,7 @@ def test_eval_runs_the_production_path_with_another_prompt(monkeypatch) -> None:
 
 
 def _store_fix(place: Optional[str], age_min: float = 5.0) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
     at = datetime.now(timezone.utc) - timedelta(minutes=age_min)
     fix = phone_location.parse({"lat": 0.5, "lon": 0.5, "accuracy_m": 50.0, "at": at.isoformat(), "place": place})
     assert phone_location.store(fix)

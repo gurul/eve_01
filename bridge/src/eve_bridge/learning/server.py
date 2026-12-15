@@ -18,10 +18,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from ..learning.store import Store, default_dir
+from ..learning.think_aloud import LISTEN_ACTIONS, MAX_SPOKEN_IDEA, listen_refusal
+from ..learning.tutor import DemoTutor, LiveTutor, live_settings
 from . import ROBOT_APP_NOT_RUNNING
-from .store import Store, default_dir
-from .think_aloud import LISTEN_ACTIONS, MAX_SPOKEN_IDEA, listen_refusal
-from .tutor import DemoTutor, LiveTutor, live_settings
 
 log = logging.getLogger(__name__)
 DEFAULT_PORT = 48766
@@ -485,7 +485,7 @@ def main(argv=None):
     parser.add_argument("--env-file", type=Path, help="Explicit environment file (use a /mnt/c/... path from WSL)")
     parser.add_argument("--no-open", action="store_true")
     args = parser.parse_args(argv)
-    from ..envfile import load_env_file
+    from ..core.envfile import load_env_file
     load_env_file(args.env_file)
     directory = args.data_dir or (default_dir() / "demo" if args.demo else default_dir())
     try:

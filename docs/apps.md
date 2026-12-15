@@ -46,7 +46,7 @@ gmail"). Your **personal** Gmail and Calendar are the direct tools above. Your
 
 Owner's decision, 2026-10-04. A broker in the middle of your mail, calendar and
 code is one more company holding your tokens and one more layer to debug. The
-code is `bridge/src/eve_bridge/apps_mcp.py` (the bridge, the MCP client,
+code is `bridge/src/eve_bridge/services/apps_mcp.py` (the bridge, the MCP client,
 sign-in) and `google_rest.py` (Google's four).
 
 Owner's decision, 2026-10-09: eve may **send** email and may **look up** Google

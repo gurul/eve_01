@@ -7,8 +7,9 @@ import json
 
 import pytest
 
-from eve_bridge import system_context, think, websearch
-from eve_bridge.think import (
+from eve_bridge.core import system_context
+from eve_bridge.models import think
+from eve_bridge.models.think import (
     ANSWER_MAX_CHARS,
     CONTEXT_HEADER,
     CONTEXT_MAX_CHARS,
@@ -21,6 +22,7 @@ from eve_bridge.think import (
     question_items,
     request,
 )
+from eve_bridge.services import websearch
 
 
 def test_request_reasons_hard_searches_the_web_and_keeps_nothing() -> None:

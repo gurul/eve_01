@@ -18,31 +18,9 @@ import pytest
 from test_telegram import call, say
 from test_telegram_lite import COMPOSIO_NAMES, LITE_ENV, FakeConnect, Spy, app_turns, drain, lite_rig
 
-from eve_bridge import (
-    agentcard,
-    america,
-    app_registry,
-    apps_maker,
-    apps_mcp,
-    canvas,
-    chief,
-    events,
-    link_chat,
-    meet,
-    memory,
-    menu_tools,
-    opentable,
-    phone_location,
-    profile,
-    science_search,
-    second_brain,
-    share,
-    telegram,
-    voice_agent,
-    watch,
-    websearch,
-)
-from eve_bridge.telegram import (
+from eve_bridge.apps import app_registry, canvas, events, phone_location
+from eve_bridge.chat import share, telegram
+from eve_bridge.chat.telegram import (
     APP_STYLE_LITE,
     CALL_NOTE,
     CALL_NOTE_LITE,
@@ -52,6 +30,13 @@ from eve_bridge.telegram import (
     lite_app_block,
     offered_names,
 )
+from eve_bridge.chief import chief
+from eve_bridge.core import profile
+from eve_bridge.link import apps_maker, link_chat
+from eve_bridge.memory import memory, second_brain
+from eve_bridge.routing import menu_tools
+from eve_bridge.services import agentcard, america, apps_mcp, opentable, science_search, watch, websearch
+from eve_bridge.voice import meet, voice_agent
 
 # Every tool name eve offers somewhere, in any door: the names a lite prompt may write only when the turn offers them.
 UNIVERSE: frozenset[str] = frozenset(
@@ -306,7 +291,7 @@ def test_a_lite_doc_upload_reaches_the_brain_as_its_words_not_a_mac_task(lite: N
     """docs/lite.md promises Office files work in lite. A .docx has no Mac task to open it here (lite offers none),
     so its text is pulled out and sent like a text file; the "start a task on the Mac" line full eve uses, which
     names something lite cannot do, never appears."""
-    from eve_bridge.link_uploads import UploadStore
+    from eve_bridge.link.link_uploads import UploadStore
 
     store = UploadStore(tmp_path / "up")
     doc = store.save(_docx("Quarterly budget", "Rent is 1200 a month, paid on the 1st."), "budget.docx")

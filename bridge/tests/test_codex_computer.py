@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from eve_bridge.codex_computer import CodexComputerAgent, external_environment
+from eve_bridge.computer.codex_computer import CodexComputerAgent, external_environment
 from eve_bridge.daemon import Daemon
 
 
@@ -256,7 +256,7 @@ def notify_failed(agent, result, thread='thread'):
 
 
 def test_a_refused_browser_api_sends_browser_work_to_the_browser_app(monkeypatch):
-    from eve_bridge import codex_computer as cc
+    from eve_bridge.computer import codex_computer as cc
     monkeypatch.setattr(cc, 'browser_api_refused', False)
     agent = CodexComputerAgent(on_event=lambda e: None, ask_user=lambda q: None)
     agent.vault = SimpleNamespace(items=lambda: [])
@@ -284,9 +284,9 @@ def test_a_refused_browser_api_sends_browser_work_to_the_browser_app(monkeypatch
 
 
 def test_browser_refusal_is_noted_once_and_only_for_its_own_words(monkeypatch, caplog):
-    from eve_bridge import codex_computer as cc
+    from eve_bridge.computer import codex_computer as cc
     monkeypatch.setattr(cc, 'browser_api_refused', False)
-    with caplog.at_level('WARNING', logger='eve_bridge.codex_computer'):
+    with caplog.at_level('WARNING', logger='eve_bridge.computer.codex_computer'):
         assert cc.note_browser_refusal('Window: "Google", App: Google Chrome.') is False
         assert cc.browser_api_refused is False and not caplog.records
         assert cc.note_browser_refusal('The browser access host is unavailable') is True

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import alphaxiv_mcp, codex_computer
+from eve_bridge.computer import alphaxiv_mcp, codex_computer
 
 KEY = "ax-canary-7Qp2Zr9"            # a made-up value: the tests look for it where it must never be
 

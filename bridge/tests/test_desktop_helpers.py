@@ -10,8 +10,8 @@ from datetime import datetime
 import pytest
 from PIL import Image
 
-from eve_bridge import desktop_helpers as dh
-from eve_bridge.desktop_helpers import CHANGE_MIN_PIXELS, HELPER_NAMES, Frame, Helpers, change_box
+from eve_bridge.computer import desktop_helpers as dh
+from eve_bridge.computer.desktop_helpers import CHANGE_MIN_PIXELS, HELPER_NAMES, Frame, Helpers, change_box
 
 # ---- fakes -------------------------------------------------------------------------
 
@@ -485,7 +485,7 @@ def test_focused_pid_prefers_ax_then_window_list_then_workspace(monkeypatch) -> 
 # ---- the fast lane's senses and effectors (delegate adapter) --------------------------------
 
 def _candidate(label: str, role: str = "radio button", frame=(10, 10, 40, 20), app: str = "Calendar", **kw):
-    from eve_bridge.ax_candidates import Candidate
+    from eve_bridge.computer.ax_candidates import Candidate
 
     base = dict(id="1", role=role, label=label, value="", frame=frame, actions=("AXPress",), enabled=True, app=app,
                 in_content=False, in_dialog=False, secure=False, editable=role in ("text field", "search field"))
@@ -515,7 +515,7 @@ def test_delegate_without_a_decider_is_unavailable_and_moves_nothing() -> None:
 
 
 def test_click_candidate_re_hit_tests_and_refuses_on_every_mismatch() -> None:
-    from eve_bridge.desktop_helpers import _LaneAdapter
+    from eve_bridge.computer.desktop_helpers import _LaneAdapter
 
     table = {(30, 20): {"role": "AXRadioButton", "title": "Week", "frame": (10, 10, 40, 20), "app": "Calendar"}}
     b = Bench()
@@ -537,7 +537,7 @@ def test_click_candidate_re_hit_tests_and_refuses_on_every_mismatch() -> None:
 
 
 def test_focus_and_type_pastes_only_into_the_focused_matching_field() -> None:
-    from eve_bridge.desktop_helpers import _LaneAdapter
+    from eve_bridge.computer.desktop_helpers import _LaneAdapter
 
     field = _candidate("Search", "search field", frame=(200, 10, 120, 22))
     b = Bench()
@@ -557,7 +557,7 @@ def test_focus_and_type_pastes_only_into_the_focused_matching_field() -> None:
 
 
 def test_lane_senses_read_the_screen_and_the_snapshot() -> None:
-    from eve_bridge.desktop_helpers import _LaneAdapter
+    from eve_bridge.computer.desktop_helpers import _LaneAdapter
 
     a = img()
     b = Bench(frames=[a, a, a, with_block(a, 0.3)], ocr=scripted([[ocr_line("Week view")]]),   # two OCR captures first
@@ -581,7 +581,7 @@ def test_lane_senses_read_the_screen_and_the_snapshot() -> None:
 
 
 def test_click_candidate_accepts_a_hit_inside_a_row_labelled_by_its_static_text() -> None:
-    from eve_bridge.desktop_helpers import _LaneAdapter
+    from eve_bridge.computer.desktop_helpers import _LaneAdapter
 
     row = _candidate("Recently Added", "row", frame=(20, 100, 200, 24), app="Music")
     b = Bench()

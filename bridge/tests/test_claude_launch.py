@@ -10,9 +10,9 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import claude_launch as cl
-from eve_bridge import telegram
-from eve_bridge.telegram import TelegramConfig, TelegramInlet
+from eve_bridge.chat import telegram
+from eve_bridge.chat.telegram import TelegramConfig, TelegramInlet
+from eve_bridge.coding import claude_launch as cl
 
 OWNER = 4242
 NOW = 1_800_000_000.0
@@ -330,7 +330,7 @@ def test_telegram_tool_path_asks_then_the_reply_answers(root: Path) -> None:
 def test_every_offered_tool_is_accepted_when_the_model_calls_it() -> None:
     """TOOL_NAMES is what parse_response accepts; a tool offered but not accepted fails the turn (the
     start_coding_session bug of 2026-09-23: it was offered, then refused as 'unexpected')."""
-    from eve_bridge.memory import TOOLS as MEMORY_TOOLS
+    from eve_bridge.memory.memory import TOOLS as MEMORY_TOOLS
 
     def call(name: str) -> dict:
         return {"output": [{"type": "function_call", "name": name, "call_id": "c1", "arguments": "{}"}]}

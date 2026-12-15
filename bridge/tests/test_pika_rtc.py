@@ -15,8 +15,8 @@ import pytest
 from test_link_chat import FakeInlet, serve, store_at
 from test_pika import FakeCamera, jpeg, read_parts, settle
 
-from eve_bridge import pika, pika_rtc
-from eve_bridge.pika import Pika, PikaConfig
+from eve_bridge.apps import pika, pika_rtc
+from eve_bridge.apps.pika import Pika, PikaConfig
 
 aiortc = pytest.importorskip("aiortc")
 
@@ -184,7 +184,7 @@ def test_a_bad_offer_or_no_webrtc_sends_the_app_to_the_tunnel() -> None:
 def test_stats_are_logged_per_path_and_bad_ones_refused(caplog: pytest.LogCaptureFixture) -> None:
     async def go() -> None:
         car = Pika(PikaConfig(host="127.0.0.1"))
-        caplog.set_level("INFO", logger="eve_bridge.pika")
+        caplog.set_level("INFO", logger="eve_bridge.apps.pika")
         ok = {"action": "stats", "path": "webrtc", "n": 60, "p50": 41.4, "p95": 88, "fps": 11.2}
         assert await car.panel(ok) == {"ok": True, "line": ""}
         assert "pika: video stats webrtc n=60 p50=41 p95=88 fps=11.2" in caplog.text

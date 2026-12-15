@@ -56,8 +56,8 @@ from typing import Any, Callable, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eve_bridge import ax_candidates as ax  # noqa: E402
-from eve_bridge.ax_candidates import (  # noqa: E402
+from eve_bridge.computer import ax_candidates as ax  # noqa: E402
+from eve_bridge.computer.ax_candidates import (  # noqa: E402
     Candidate,
     Snapshot,
     is_sensitive,
@@ -66,9 +66,9 @@ from eve_bridge.ax_candidates import (  # noqa: E402
     snapshot_from_dict,
     snapshot_from_raw,
 )
-from eve_bridge.decider import RESERVED, STYLES, Choice, Decider, render_option  # noqa: E402
-from eve_bridge.fast_lane import MenuItem, lane_context  # noqa: E402
-from eve_bridge.fast_lane import keyword_pick as lane_keyword_pick  # noqa: E402
+from eve_bridge.computer.fast_lane import MenuItem, lane_context  # noqa: E402
+from eve_bridge.computer.fast_lane import keyword_pick as lane_keyword_pick  # noqa: E402
+from eve_bridge.models.decider import RESERVED, STYLES, Choice, Decider, render_option  # noqa: E402
 
 # ---- constants -------------------------------------------------------------------------
 
@@ -123,7 +123,7 @@ class Fixture:
 
 
 def ax_candidates_sha() -> str:
-    return hashlib.sha256((SRC_DIR / "ax_candidates.py").read_bytes()).hexdigest()
+    return hashlib.sha256((SRC_DIR / "computer" / "ax_candidates.py").read_bytes()).hexdigest()
 
 
 def load_fixture(path: Path, set_name: str = "") -> Fixture:
@@ -594,8 +594,8 @@ def load_decider(fake: bool, style: str = "compact") -> Decider:
     EVE_JEV_ROUTE=openrouter + OPENROUTER_API_KEY), or the keyword fake for tests."""
     if fake:
         return Decider(make_fake_predict(), style=style)
-    from eve_bridge import jev
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
+    from eve_bridge.models import jev
 
     load_env_file()
     d = jev.load(style=style)
@@ -605,7 +605,7 @@ def load_decider(fake: bool, style: str = "compact") -> Decider:
 
 def shipped_settings() -> tuple[float, float, str, bool]:
     """(p_min, margin_min, style, FAST_LANE_DEFAULT) from fast_lane.py, imported lazily."""
-    from eve_bridge import fast_lane
+    from eve_bridge.computer import fast_lane
 
     t = fast_lane.Thresholds()
     return (float(t.p_min), float(t.margin_min), str(getattr(fast_lane, "DEFAULT_STYLE", "compact")),
@@ -674,7 +674,7 @@ class RouterCase:
 def route_case(fixture: Fixture, case: dict[str, Any]) -> RouterCase:
     """The REAL router on one fixture case: every gate, the cover rule, the clause split, the
     System Settings doors — with effectors that record the click instead of making it."""
-    from eve_bridge.lane_router import route
+    from eve_bridge.routing.lane_router import route
 
     goal = str(case["goal"])
     expected = "abstain" if case.get("expected") == "abstain" else str(case.get("expected_id"))
@@ -752,7 +752,7 @@ def cmd_router(args: argparse.Namespace) -> int:
 
 def shipped_router() -> bool:
     """fast_lane.LANE_FIRST_DEFAULT, imported lazily (and replaceable in tests, like shipped_settings)."""
-    from eve_bridge import fast_lane
+    from eve_bridge.computer import fast_lane
 
     return bool(fast_lane.LANE_FIRST_DEFAULT)
 
@@ -881,7 +881,7 @@ class LiveSenses:
     """The lane's senses on the real desktop, built from the public backends (no Helpers)."""
 
     def __init__(self, pid: int) -> None:
-        from eve_bridge import desktop_helpers as dh
+        from eve_bridge.computer import desktop_helpers as dh
 
         self._dh = dh
         self.pid = pid
@@ -922,7 +922,7 @@ class LiveEffectors:
     def __init__(self, pid: int, dry_run: bool = False) -> None:
         import pyautogui
 
-        from eve_bridge import desktop_helpers as dh
+        from eve_bridge.computer import desktop_helpers as dh
 
         pyautogui.FAILSAFE = True
         self._gui = pyautogui
@@ -1000,7 +1000,7 @@ def _print_steps(result: Any) -> None:
 
 
 def cmd_live_delegate(args: argparse.Namespace) -> int:
-    from eve_bridge.fast_lane import run_delegate
+    from eve_bridge.computer.fast_lane import run_delegate
 
     app, objective = args.live_delegate
     pid = ax.pid_for_app(app)
@@ -1056,7 +1056,7 @@ def cmd_live_delegate(args: argparse.Namespace) -> int:
 
 
 def _front_app() -> str:
-    from eve_bridge.desktop_helpers import ax_frontmost
+    from eve_bridge.computer.desktop_helpers import ax_frontmost
 
     try:
         return str(ax_frontmost().get("app") or "")
@@ -1079,7 +1079,7 @@ def _route_once(goal: str) -> tuple[str, float, int, Optional[Path]]:
     import asyncio
     import tempfile
 
-    from eve_bridge.computer_agent import AgentConfig, ComputerAgent
+    from eve_bridge.computer.computer_agent import AgentConfig, ComputerAgent
 
     calls: list[dict[str, Any]] = []
 

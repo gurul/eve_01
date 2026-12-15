@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import httpx
 import pytest
 
-from eve_bridge import agentcard as ac
+from eve_bridge.services import agentcard as ac
 
 TOKEN = "PRIVATE_AGENTCARD_TOKEN_SENTINEL_93281"
 CID = "conv_cafecafe"

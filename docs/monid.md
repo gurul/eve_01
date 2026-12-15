@@ -4,7 +4,7 @@
 command-line tool. eve uses one of its endpoints, DataForSEO's live Google
 results, only when its normal web search cannot answer.
 
-The code is `bridge/src/eve_bridge/monid.py`. The search calls it from
+The code is `bridge/src/eve_bridge/services/monid.py`. The search calls it from
 `websearch.engine_search`.
 
 ## When it runs

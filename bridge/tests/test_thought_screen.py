@@ -3,7 +3,7 @@ hand-rolled clock, no board, no model."""
 
 from __future__ import annotations
 
-from eve_bridge.thought_screen import (
+from eve_bridge.robot.thought_screen import (
     MIN_INTERVAL_SECS,
     ThoughtScreen,
     content_words,

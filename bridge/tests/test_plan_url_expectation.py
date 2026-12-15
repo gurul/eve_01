@@ -3,8 +3,8 @@ from types import SimpleNamespace
 import pytest
 from test_fast_lane import Clock, Effectors
 
-from eve_bridge import plan_contract as pc
-from eve_bridge.plan_executor import _holds
+from eve_bridge.computer import plan_contract as pc
+from eve_bridge.computer.plan_executor import _holds
 
 
 def test_url_identity_is_exact_with_only_host_default_port_and_root_normalization():
@@ -75,7 +75,7 @@ def test_browser_planner_gets_observed_navigation_evidence():
 def test_real_browser_url_oracle_rejects_wrong_and_absent_navigation(tmp_path, destination):
     import asyncio
 
-    from eve_bridge import browser_lane as bl
+    from eve_bridge.computer import browser_lane as bl
 
     lane = bl.BrowserLane(bl.BrowserLaneConfig(profile=tmp_path / 'profile', headless=True))
     plan = {'steps': [{'kind': 'click', 'target': 'Destination', 'label_hint': 'Destination',

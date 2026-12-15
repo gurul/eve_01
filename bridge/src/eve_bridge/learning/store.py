@@ -10,7 +10,6 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-
 # Lesson fields that can be megabytes (screenshot, flattened board, tldraw document, strokes). A revision
 # stores each one by its hash in `blobs`, so an autosave that changed only the typed ideas does not copy a
 # 6 MB screenshot again: an unchanged value is the same hash, stored once per lesson.
@@ -55,7 +54,7 @@ class Store:
         columns = ", ".join(f"json_extract(data, '$.{k}')" for k in SUMMARY_FIELDS)
         with self.connect() as db:
             rows = db.execute(f"SELECT {columns} FROM lessons ORDER BY updated DESC").fetchall()
-        summaries = [dict(zip(SUMMARY_FIELDS, r)) for r in rows]
+        summaries = [dict(zip(SUMMARY_FIELDS, r, strict=True)) for r in rows]
         for summary in summaries:
             summary["demo"] = bool(summary["demo"])   # JSON true comes back from SQLite as 1
         return summaries

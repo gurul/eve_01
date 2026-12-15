@@ -96,7 +96,7 @@ def rule(text: str) -> str:
 
 def raw_predict(name: str):
     """The model's own predict(state, questions), with nothing of ours wrapped round it."""
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
 
     load_env_file()
     if name == "laya":
@@ -112,7 +112,7 @@ def raw_predict(name: str):
         return agent.predict
     import os
 
-    from eve_bridge import jev
+    from eve_bridge.models import jev
 
     url, key, model = jev.route_config(os.environ)
     return jev.make_predict(url, key, model, timeout_s=8.0)
@@ -120,7 +120,7 @@ def raw_predict(name: str):
 
 def load_uniform(name: str) -> Callable[[str], tuple[str, float, float]]:
     """The contrast arm: both models asked the same 16-option question through decider.Decider."""
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
 
     load_env_file()
     if name == "laya":
@@ -128,7 +128,7 @@ def load_uniform(name: str) -> Callable[[str], tuple[str, float, float]]:
 
         decider = laya_decider.load(style="compact")
     else:
-        from eve_bridge import jev
+        from eve_bridge.models import jev
 
         decider = jev.load(style="compact")
 
@@ -165,7 +165,7 @@ def report(title: str, cases: list[dict], got: list[str], ms: list[float], show:
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    from eve_bridge import typed_ask as ta
+    from eve_bridge.models import typed_ask as ta
 
     p = argparse.ArgumentParser(prog="head_eval", description=__doc__.split("\n\n")[0])
     p.add_argument("--model", choices=("laya", "jev"))

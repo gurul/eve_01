@@ -26,7 +26,7 @@ after the presale" gives a watch an end. At that time it is removed, and you
 get a text saying so. `/watch` shows each watch's state: paused, paused until
 when, or watched until when.
 
-Code: `bridge/src/eve_bridge/watch.py`. Tests: `bridge/tests/test_watch.py`
+Code: `bridge/src/eve_bridge/services/watch.py`. Tests: `bridge/tests/test_watch.py`
 and the watcher test in `test_telegram.py`. Live check:
 `bridge/tools/watch_smoke.py`.
 

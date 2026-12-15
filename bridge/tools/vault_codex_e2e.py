@@ -66,8 +66,8 @@ async def main() -> int:
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_address[1]}"
-    from eve_bridge.codex_computer import CodexComputerAgent
-    from eve_bridge.vault import Vault
+    from eve_bridge.computer.codex_computer import CodexComputerAgent
+    from eve_bridge.computer.vault import Vault
 
     item = Vault().add("login", "Local Test", {"username": USER, "password": CANARY}, site=base)
     events: list[tuple[str, str]] = []

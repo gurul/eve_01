@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from eve_bridge import opentable
+from eve_bridge.services import opentable
 
 REQUEST = "Italian restaurants in Seattle tomorrow at 7 pm for 2"
 ROOT = Path(__file__).resolve().parents[2]

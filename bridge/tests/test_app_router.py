@@ -21,8 +21,11 @@ from typing import Any, Iterable, Optional
 import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, _FakeTV, call, say, settle
 
-from eve_bridge import app_registry, app_router, profile, system_context, task_router, telegram, tool_gate
-from eve_bridge import app_router as ar
+from eve_bridge.apps import app_registry
+from eve_bridge.chat import telegram
+from eve_bridge.core import profile, system_context, tool_gate
+from eve_bridge.routing import app_router, task_router
+from eve_bridge.routing import app_router as ar
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import app_route_eval as ev  # noqa: E402
@@ -78,7 +81,7 @@ def _actions(tools: list[dict[str, Any]], name: str) -> set[str]:
 
 
 def test_every_schema_action_of_every_device_is_one_of_its_methods() -> None:
-    from eve_bridge import firetv, lights, obsbot_panel, spotify
+    from eve_bridge.apps import firetv, lights, obsbot_panel, spotify
 
     covers = {t.key: {m.tool: set() for m in t.methods} for t in ar.THINGS}
     for t in ar.THINGS:
@@ -298,7 +301,7 @@ def test_eve_lite_forces_the_switch_off() -> None:
 
 def test_the_gates_file_is_beside_the_module_and_packaged(tmp_path: Path) -> None:
     assert ar.GATES_FILE.parent == Path(ar.__file__).parent and ar.GATES_FILE.exists()
-    assert '"app_gates.json"' in (Path(ar.__file__).parents[2] / "pyproject.toml").read_text(encoding="utf-8")
+    assert '"routing/app_gates.json"' in (Path(ar.__file__).parents[3] / "pyproject.toml").read_text(encoding="utf-8")
     loaded = ar.load_gates()
     assert set(loaded) == set(ar.KEYS) and loaded == ar.GATES                              # read at import
     raw = json.loads(ar.GATES_FILE.read_text(encoding="utf-8"))
@@ -1070,7 +1073,7 @@ def test_a_follow_up_is_asked_with_the_previous_message(clock: None) -> None:
 
 
 def test_a_rundown_turn_is_never_routed(clock: None) -> None:
-    from eve_bridge import rundown
+    from eve_bridge.chat import rundown
 
     words = next(w for w in ("daily rundown", "rundown", "/rundown", "morning rundown") if rundown.matches(w))
     router = FakeAppRouter(tv_answer())
@@ -1149,7 +1152,7 @@ def test_the_mac_app_rule_reads_the_planners_own_verdict_through_one_public_func
 
 
 def test_the_limits_sentences_attach_the_one_line_only_to_what_the_device_cannot_do() -> None:
-    from eve_bridge import firetv, spotify
+    from eve_bridge.apps import firetv, spotify
 
     tv = ("Limits: the TV can't switch HDMI inputs, and it can't search inside any app except YouTube. When the owner "
           "asks for\neither, say so in one line. In deep standby the TV can't be reached until the remote or Alexa "

@@ -162,7 +162,7 @@ screen but the controls below until there are messages.
     with the same actions as the Mini App card, and the Mac's line under the
     controls (VoiceOver reads it out).
 
-    Since 2026-10-12 the rows come from the Mac's app registry (`bridge/src/eve_bridge/app_registry.py`;
+    Since 2026-10-12 the rows come from the Mac's app registry (`bridge/src/eve_bridge/apps/app_registry.py`;
     [adding-an-app.md](adding-an-app.md)): `GET /api/link/controls` carries an `apps` list, each entry an id, a
     title, an SF Symbol, a muted detail and `sheet` (`native` or `generic`), and the tab lists them in the Mac's
     order after Notes (`ControlsInfo.rows`, `Shared/ControlsClient.swift`). The owner's apps keep their native
@@ -426,7 +426,7 @@ log, yaml) and Word, Excel, PowerPoint or RTF documents, 20 MB each at most,
 four on one message. Photos and PDFs go to the model inside the request, so together they may be 20 MB at most
 on one message (`link_chat.MAX_INLINE_BYTES`); over that the turn is a 413 and the composer shows "send fewer at
 once" before any model call. The daemon decides by the bytes, not the name
-(`bridge/src/eve_bridge/link_uploads.py`): a photo must pass the same
+(`bridge/src/eve_bridge/link/link_uploads.py`): a photo must pass the same
 check as a Telegram photo (`telegram_images.validate`: a still JPEG, PNG, WebP
 or GIF, 10 MB and 25 megapixels at most), a PDF must start `%PDF-`, an Office
 file must be a zip, and a text file must be UTF-8 with no NUL bytes. The app
@@ -601,7 +601,7 @@ already running (the tool's `already`). The line a reaction stands for
 ("Starred for good.", "Taking notes.", `Typed.`) is sent only when the reaction
 cannot be set.
 
-**How it works.** `bridge/src/eve_bridge/link_reactions.py`:
+**How it works.** `bridge/src/eve_bridge/link/link_reactions.py`:
 
 1. An app turn's id is the page's `client_id` when that is a plain id (8 to 64
    of `A-Z a-z 0-9 _ -`, a UUID from the page); otherwise a random one
@@ -651,7 +651,7 @@ and when it is from, then its words.
 | Remembered | A meaning the mem0 index recalled | the day, time and channel it came from |
 | Said | A line from the transcripts, as `You: …` or `eve: …`, or a stretch `memory_read` read | the day and time |
 
-**How it works.** `bridge/src/eve_bridge/memory_sources.py`:
+**How it works.** `bridge/src/eve_bridge/memory/memory_sources.py`:
 
 1. When an app or Telegram turn starts, the daemon sets an empty list for it
    (`telegram._TURN_SOURCES`, a ContextVar, set where `_recall_seen` is
@@ -1117,7 +1117,7 @@ engine wrote as "(A card was shown here.)", so the brain is never shown a
 second format to copy. One engine's instructions never name the other:
 `tools/card_engine_check.py` reads the whole request both ways.
 
-**The reference the brain reads** is `bridge/src/eve_bridge/json_render_prompt.txt`,
+**The reference the brain reads** is `bridge/src/eve_bridge/link/json_render_prompt.txt`,
 written by `pnpm gen-json-prompt` from the catalog (about 12,600 characters;
 OpenUI's is about 18,700). The component and action lists are the library's
 own text. The format, the rules and the six examples are eve's, because the

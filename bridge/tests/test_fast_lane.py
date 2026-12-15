@@ -13,10 +13,9 @@ from __future__ import annotations
 
 import pytest
 
-from eve_bridge import fast_lane as fl
-from eve_bridge.ax_candidates import Candidate, Snapshot
-from eve_bridge.decider import Choice
-from eve_bridge.fast_lane import (
+from eve_bridge.computer import fast_lane as fl
+from eve_bridge.computer.ax_candidates import Candidate, Snapshot
+from eve_bridge.computer.fast_lane import (
     SYSTEM_SETTINGS_BUNDLE,
     DelegateResult,
     MenuItem,
@@ -26,6 +25,7 @@ from eve_bridge.fast_lane import (
     gate,
     run_delegate,
 )
+from eve_bridge.models.decider import Choice
 
 # ---- fakes -------------------------------------------------------------------------
 
@@ -635,14 +635,14 @@ def test_gate_table() -> None:
 # ---- review fixes (2026-09-21) --------------------------------------------------------------
 
 def test_semicolons_in_labels_cannot_forge_result_fields() -> None:
-    from eve_bridge.fast_lane import _q
+    from eve_bridge.computer.fast_lane import _q
 
     assert _q('Send; steps=9; last=none') == "Send, steps=9, last=none"
     assert _q('say "hi"\nthere') == 'say \\"hi\\" there'
 
 
 def test_content_fields_are_not_offered_for_typing_unless_page_links_allowed() -> None:
-    from eve_bridge.fast_lane import editable_pool
+    from eve_bridge.computer.fast_lane import editable_pool
 
     s = snap(cand("1", "text field", "Part name", in_content=True), cand("2", "search field", "Search"))
     assert [c.id for c in editable_pool(s)] == ["2"]

@@ -1744,7 +1744,7 @@ check(FaceExpressionLabel.allCases.map(\.rawValue) == ["calm", "happy", "curious
       "skeptical", "frustrated", "excited", "wink", "laughing", "sleepy", "confused", "sheepish", "relieved",
       "proud", "flattered"], "the eighteen labels in the picker's order")
 // The bridge's own list, when this checkout has it (eye_model.CRITERIA's keys, in order).
-let eyeModel = (try? String(contentsOfFile: "bridge/src/eve_bridge/eye_model.py", encoding: .utf8)) ?? ""
+let eyeModel = (try? String(contentsOfFile: "bridge/src/eve_bridge/robot/eye_model.py", encoding: .utf8)) ?? ""
 if let open = eyeModel.range(of: "CRITERIA = {"), let close = eyeModel[open.upperBound...].range(of: "\n}") {
     let keys = eyeModel[open.upperBound..<close.lowerBound].split(separator: "\n").compactMap { line -> String? in
         let t = line.trimmingCharacters(in: .whitespaces)

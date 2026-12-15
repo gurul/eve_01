@@ -8,9 +8,9 @@ import hashlib
 import json
 from pathlib import Path
 
-from eve_bridge import eye_model
-from eve_bridge.eye_model import LABELS, QUESTION, ConversationContext, LiveEyeModel
-from eve_bridge.live_expressions import DEFAULT_MODEL
+from eve_bridge.robot import eye_model
+from eve_bridge.robot.eye_model import LABELS, QUESTION, ConversationContext, LiveEyeModel
+from eve_bridge.robot.live_expressions import DEFAULT_MODEL
 
 # Written before evaluating; includes user reactions and Eve replies.
 CASES = [

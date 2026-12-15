@@ -10,8 +10,7 @@ import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from eve_bridge import photos as photos_mod
-from eve_bridge.diary import (
+from eve_bridge.memory.diary import (
     COOL_THRESHOLD,
     DEFAULT_PROFILE,
     DiaryTaker,
@@ -34,8 +33,9 @@ from eve_bridge.diary import (
     thumb_quality,
     words,
 )
-from eve_bridge.explore import THUMB_H, THUMB_W, Note
-from eve_bridge.vision import Frame
+from eve_bridge.robot import photos as photos_mod
+from eve_bridge.robot.explore import THUMB_H, THUMB_W, Note
+from eve_bridge.robot.vision import Frame
 
 W, H = 160, 120
 
@@ -552,7 +552,7 @@ def test_a_cool_view_is_photographed_written_and_recorded(tmp_path: Path) -> Non
     assert lines[0] == "- 14:12 yaw=+20 pitch=40 — Someone brought a plant to my desk."
     assert lines[1] == "  ![](photos/2026-09-06/141207-1.jpg)"
     # ... and the old readers still see exactly one note.
-    from eve_bridge.notes_widget import parse_notes
+    from eve_bridge.robot.notes_widget import parse_notes
     assert len(parse_notes(path.read_text(), clock.now.date())) == 1
     # The album carries it into the next prompt.
     asyncio.run(t.take(_note()))

@@ -18,7 +18,7 @@ Use Node 22.18 or later and pnpm (the json-render scripts run their TypeScript s
 - `pnpm gen-card-fixtures` writes `../Packages/EveCards/Tests/EveCardCoreTests/Fixtures/card-parity.json`:
   55 cards, whole and damaged, with what the web reader makes of each. The Swift tests must read every one
   the same way. `pnpm check-card-fixtures` fails when it is stale.
-- `pnpm gen-prompt` writes `bridge/src/eve_bridge/openui_prompt.txt`:
+- `pnpm gen-prompt` writes `bridge/src/eve_bridge/link/openui_prompt.txt`:
   the openui-lang reference for app turns. It is the library's own prompt,
   trimmed to the components a phone chat uses (`CHAT_COMPONENTS`), with four
   small examples that are parsed before anything is written.
@@ -29,7 +29,7 @@ Use Node 22.18 or later and pnpm (the json-render scripts run their TypeScript s
   parses a program with the app's parser and library, and exits 1 on a parse
   error, an unknown component, an undefined name, or a cut-off program.
   `--batch` reads a JSON array of programs.
-- `pnpm gen-json-prompt` writes `bridge/src/eve_bridge/json_render_prompt.txt`:
+- `pnpm gen-json-prompt` writes `bridge/src/eve_bridge/link/json_render_prompt.txt`:
   the json-render reference for app turns while the card engine is json-render
   (`EVE_CARD_ENGINE=json-render` on the Mac). Its component and action lists
   come from the catalog in `src/jsonCatalog.ts`; `pnpm check-json-prompt` exits
@@ -73,7 +73,7 @@ sends install telemetry).
 ## eve lite's web app (`src/web`)
 
 [eve lite](../../../docs/lite.md) has no iPhone app: the Mac serves this chat as a web page
-(`bridge/src/eve_bridge/lite_web.py`), to its own browser at `http://localhost:48780` and to
+(`bridge/src/eve_bridge/lite/lite_web.py`), to its own browser at `http://localhost:48780` and to
 phones and laptops on the same Wi-Fi over HTTPS. `web.html` and `src/web/` are a second Vite
 entry around the chat page (`App.tsx`), which the iPhone app also ran until 2026-11-17.
 

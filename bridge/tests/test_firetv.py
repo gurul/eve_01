@@ -17,7 +17,7 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import firetv as F
+from eve_bridge.apps import firetv as F
 
 HOST = "192.0.2.40"
 SERIAL = f"{HOST}:5555"
@@ -568,7 +568,7 @@ def test_mute_toggles_only_when_needed() -> None:
 
 
 class LossyMuteTv(FakeAdb):
-    """A TV whose mute key does not take (verification/Eve/FireTv.lean ``code_violates_*``): ``key`` is what the
+    """A TV whose mute key does not take (the FireTv model ``code_violates_*``): ``key`` is what the
     key answers ("dropped": rc 0 and no effect; "refused": rc != 0), and after it the readback does not come back
     ("timeout": no answer and the reconnect fails; "no_muted": an answer without the ``Muted:`` line; "read": a
     true reading)."""

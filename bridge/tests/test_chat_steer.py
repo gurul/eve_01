@@ -13,7 +13,8 @@ from typing import Any, Callable
 import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say, settle
 
-from eve_bridge import telegram, websearch
+from eve_bridge.chat import telegram
+from eve_bridge.services import websearch
 
 FIRST = "find me a ramen place near the office"
 SECOND = "actually make it sushi"

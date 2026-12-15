@@ -12,8 +12,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from eve_bridge import browser_router as br
-from eve_bridge.app_reflex import ReflexFirstAgent
+from eve_bridge.computer.app_reflex import ReflexFirstAgent
+from eve_bridge.routing import browser_router as br
 
 ROUTES = Path(__file__).parent / "fixtures" / "routes"
 

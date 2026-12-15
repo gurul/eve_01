@@ -22,9 +22,11 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
-from . import __version__, app_registry, profile
-from .envfile import load_env_file
-from .ipc import make_transport
+from . import __version__
+from .apps import app_registry
+from .core import profile
+from .core.envfile import load_env_file
+from .core.ipc import make_transport
 from .learning import LESSON_ACTIONS
 
 
@@ -32,11 +34,11 @@ def main(argv: list[str] | None = None) -> int:
     rest = sys.argv[1:] if argv is None else list(argv)
     if rest[:1] == ["mcp"]:
         # eve's tools for a Work session (eve_mcp.py): before the env file, so the server holds none of its keys
-        from . import eve_mcp
+        from .coding import eve_mcp
         return eve_mcp.main(rest[1:])
     if rest[:1] == ["vault-mcp"]:
         # the vault's fill tool for Codex tasks (vault_mcp.py): no env file either, it needs none of its keys
-        from . import vault_mcp
+        from .computer import vault_mcp
         return vault_mcp.main(rest[1:])
     # Secrets and knobs the service cannot inherit from a shell
     # (OPENAI_API_KEY, EVE_*) — read before any subcommand looks at
@@ -51,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
         return EX_CONFIG
     if rest[:1] in (["turns"], ["trace"]):
         # the turn ledger's two readers (turn_ledger.py, docs/turn-ledger.md): files only, in either edition
-        from . import turn_ledger
+        from .core import turn_ledger
         return turn_ledger.cli(rest)
     if profile.is_lite():
         return _lite_main(rest, applied)
@@ -64,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
         from . import app_template
         return app_template.cli(rest[1:])
     if rest[:1] == ["vault"]:
-        from . import vault
+        from .computer import vault
         return vault.cli(rest[1:] or ["--help"])
     parser = argparse.ArgumentParser(prog="eve-bridge")
     parser.add_argument("--version", action="version", version=f"eve-bridge {__version__}")
@@ -475,8 +477,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.cmd == "codex-home":
-        from .codex_auth import SetupError, setup
-        from .codex_computer import executable
+        from .computer.codex_auth import SetupError, setup
+        from .computer.codex_computer import executable
         try:
             home = setup(binary=executable())
         except (SetupError, OSError, ValueError) as exc:
@@ -537,40 +539,40 @@ def main(argv: list[str] | None = None) -> int:
         # unit; combined with --service it installs both. Without it the
         # install path is exactly what it was.
         if getattr(args, "notes_widget", False):
-            from .service import install_notes_widget
+            from .core.service import install_notes_widget
             rc = install_notes_widget()
             if rc or not getattr(args, "service", False):
                 return rc
         if getattr(args, "service", False):
-            from .service import install_service
+            from .core.service import install_service
             return install_service(
                 serial_port=getattr(args, "serial_port", None),
             )
-        from .installer import install_hooks
+        from .core.installer import install_hooks
         return install_hooks(config_dir=getattr(args, "config_dir", None),
                              hooks_dir=getattr(args, "hooks_dir", None))
     if args.cmd == "uninstall":
         if getattr(args, "notes_widget", False):
-            from .service import uninstall_notes_widget
+            from .core.service import uninstall_notes_widget
             rc = uninstall_notes_widget()
             if rc or not getattr(args, "service", False):
                 return rc
         if getattr(args, "service", False):
-            from .service import uninstall_service
+            from .core.service import uninstall_service
             return uninstall_service()
-        from .installer import uninstall_hooks
+        from .core.installer import uninstall_hooks
         return uninstall_hooks(config_dir=getattr(args, "config_dir", None))
     if args.cmd == "notes-widget":
         logging.basicConfig(level=logging.INFO,
                             format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-        from .notes_widget import run as widget_run
+        from .robot.notes_widget import run as widget_run
         return widget_run(once=args.once)
     if args.cmd == "steel-profile":
         return _run_steel_profile(args.url)
     if args.cmd == "chrome-profile":
         return _run_chrome_profile(args.url)
     if args.cmd == "status":
-        from .installer import show_status
+        from .core.installer import show_status
         return show_status(config_dir=getattr(args, "config_dir", None))
     if args.cmd == "celebrate":
         from .hooks._client import post
@@ -589,24 +591,24 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "diag":
         return _run_diag(args.socket, args.watch)
     if args.cmd == "key-check":
-        from .key_tap import KeyTapper
+        from .computer.key_tap import KeyTapper
         return KeyTapper().diagnose()
     if args.cmd == "telegram-check":
-        from .telegram import diagnose as telegram_diagnose
+        from .chat.telegram import diagnose as telegram_diagnose
         return telegram_diagnose()
     if args.cmd == "ears-check":
-        from .ears import diagnose as ears_diagnose
+        from .voice.ears import diagnose as ears_diagnose
         return ears_diagnose(args.seconds)
     if args.cmd == "hud":
-        from .hud import run as hud_run
+        from .coding.hud import run as hud_run
         return hud_run(ascii_only=args.ascii, socket_path=args.socket)
     if args.cmd == "unpair":
         return _run_unpair()
     if args.cmd == "vision-test":
-        from .vision import run_vision_test
+        from .robot.vision import run_vision_test
         return run_vision_test(args.image)
     if args.cmd == "scene-test":
-        from .scene import run_scene_test
+        from .robot.scene import run_scene_test
         return run_scene_test(args.image, find=args.find)
     if args.cmd == "intent-test":
         pairs = [(label, text) for label, text in args.expect]
@@ -614,40 +616,40 @@ def main(argv: list[str] | None = None) -> int:
         if bad:
             print(f"intent-test: unknown label(s) {bad}; use leave, mute, unmute, look or stay", file=sys.stderr)
             return 2
-        from .intent import run_intent_test
+        from .routing.intent import run_intent_test
         return run_intent_test(pairs)
     if args.cmd == "take-notes":
         return _run_notes(args)
     if args.cmd == "move":
         return _run_move(args)
     if args.cmd == "kokoro-setup":
-        from . import kokoro_voice
+        from .voice import kokoro_voice
         return kokoro_voice.setup()
     if args.cmd == "head-cal":
-        from . import head_cal
+        from .robot import head_cal
         return head_cal.serve(args.port, args.socket, open_browser=not args.no_open)
     if args.cmd == "sound":
         return _run_sound(args.action, args.socket)
     if args.cmd == "mic":
         return _run_mic(args.action, args.socket)
     if args.cmd == "identity":
-        from .identity import run_identity
+        from .robot.identity import run_identity
         return run_identity(args.action, args.socket)
 
     if args.cmd == "explore":
         return _run_explore(args.action, args.socket)
     if args.cmd == "notes":
-        from .explore import run_notes_cli
+        from .robot.explore import run_notes_cli
         return run_notes_cli(args.last)
     if args.cmd == "photos":
         return _run_photos(args.action, args.last)
     if args.cmd == "notes-test":
-        from .explore import run_notes_test
+        from .robot.explore import run_notes_test
         return run_notes_test(args.image)
     if args.cmd == "push-character":
         return _run_push_character(args.path)
     if args.cmd == "audit":
-        from .audit import default_path, render
+        from .core.audit import default_path, render
         if args.path:
             print(default_path())
             return 0
@@ -660,12 +662,12 @@ def main(argv: list[str] | None = None) -> int:
             follow=args.follow,
         )
     if args.cmd == "check-update":
-        from .version_check import check, render_cli
+        from .core.version_check import check, render_cli
         info = check(force=True)
         print(render_cli(info))
         return 1 if info.has_update else 0
     if args.cmd == "update":
-        from .update import run_update
+        from .core.update import run_update
         return run_update(yes=args.yes)
 
     return 1
@@ -718,7 +720,7 @@ def _run_daemon(args: argparse.Namespace) -> int:
 
     # A stalled loop cannot log why it stalled; this thread does it from outside
     # (loop_watchdog.py), and SIGUSR1 dumps every thread for the cases it cannot see.
-    from .loop_watchdog import LoopWatchdog, register_dump_signal
+    from .core.loop_watchdog import LoopWatchdog, register_dump_signal
 
     watchdog = LoopWatchdog(loop).start()
     register_dump_signal()
@@ -803,8 +805,8 @@ def _run_photos(action: str, last: int) -> int:
     """``eve-bridge photos [list|open]``: the shelf, straight off disk."""
     import subprocess
 
-    from .explore import configured as explore_configured
-    from .photos import format_usage, iter_recent
+    from .robot.explore import configured as explore_configured
+    from .robot.photos import format_usage, iter_recent
 
     notes_dir = explore_configured().notes_dir
     recent = list(iter_recent(notes_dir, last if action == "list" else 1))
@@ -836,8 +838,8 @@ def _run_notes(args: Any) -> int:
     wait for a segment to come back from the transcriber.
     """
     from .hooks._client import post
-    from .notes import recent
-    from .recall import configured as recall_configured
+    from .memory.recall import configured as recall_configured
+    from .voice.notes import recent
 
     if args.action == "list":
         files = recent(recall_configured())
@@ -895,8 +897,8 @@ def _run_move(args: Any) -> int:
     """
     import json as _json
 
-    from . import motion as motion_mod
     from .hooks._client import post
+    from .robot import motion as motion_mod
 
     req: dict[str, Any] = {"evt": "move"}
     if args.stop:
@@ -1011,7 +1013,7 @@ def _run_memory(args: Any) -> int:
     import json
     import time as time_mod
 
-    from .memory_bus import TOPICS
+    from .memory.memory_bus import TOPICS
 
     async def tail() -> int:
         from websockets.asyncio.client import connect
@@ -1076,8 +1078,8 @@ def _run_memory(args: Any) -> int:
 def _open_memory_store() -> Optional[tuple[Any, Any]]:
     """(RecallConfig, Memory) over the memory folder, for the offline memory commands. None (with a line on
     stderr) while memory is off or before the daemon has made the folder: the one-time move is the daemon's."""
-    from . import mem0_memory, recall, transcripts
-    from . import memory as memory_mod
+    from .memory import mem0_memory, recall, transcripts
+    from .memory import memory as memory_mod
 
     if not memory_mod.enabled():
         print("memory: off — set EVE_MEMORY=1 (as the daemon has it) to use this", file=sys.stderr)
@@ -1091,7 +1093,7 @@ def _open_memory_store() -> Optional[tuple[Any, Any]]:
     memory = memory_mod.Memory(cfg, store, mem0_memory.shared(cfg))
     # The Telegram chat log, as the daemon keeps it: forget reaches it here too. The daemon reads the file again
     # before its next write when this process rewrote it (chat_log.ChatLog._refresh), so the forget holds.
-    from . import chat_log
+    from .chat import chat_log
     try:
         memory.chat_log = chat_log.open_configured()
     except Exception as e:  # noqa: BLE001 — without it, forget names the chat log as not covered
@@ -1139,7 +1141,7 @@ def _run_memory_store(args: Any, ask: Optional[Callable[[str], str]] = None) -> 
         return 0
 
     if args.memory_cmd == "dream":
-        from . import dream, records
+        from .memory import dream, records
 
         if args.day is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.day):
             print("dream: --day takes YYYY-MM-DD", file=sys.stderr)
@@ -1171,7 +1173,7 @@ def _run_memory_store(args: Any, ask: Optional[Callable[[str], str]] = None) -> 
         return 1 if failed else 0
 
     # reindex
-    from .mem0_memory import INGESTED_CONVS
+    from .memory.mem0_memory import INGESTED_CONVS
 
     index = memory.index
     if index is None:
@@ -1318,7 +1320,7 @@ def _run_chrome_profile(url: str) -> int:
     import subprocess
     import time as _time
 
-    from . import browser_lane
+    from .computer import browser_lane
 
     cfg = browser_lane.configured()
     if not browser_lane.quit_own_chrome(cfg.own_dir):
@@ -1350,7 +1352,7 @@ def _run_chrome_profile(url: str) -> int:
 def _run_steel_profile(url: str) -> int:
     """Open eve's Steel browser in a window, on the page given, for the owner to sign in. Sign-ins are kept in
     eve's Steel profile (steel_local.DEFAULT_PROFILE); Enter closes the window and saves them."""
-    from . import steel_local
+    from .computer import steel_local
 
     cfg = steel_local.configured()
     try:
@@ -1387,7 +1389,7 @@ async def _own_chrome_signed_in(cfg: Any) -> bool:
     cookies may not work when copied out, so a real page load is the check. Leaves that Chrome running."""
     import dataclasses
 
-    from . import browser_lane
+    from .computer import browser_lane
 
     lane = browser_lane.BrowserLane(dataclasses.replace(cfg, own=True, attach=True))
     try:
@@ -1430,7 +1432,8 @@ def _run_link(args: argparse.Namespace) -> int:
     import shutil
     import subprocess
 
-    from . import notify, stick_link
+    from .core import notify
+    from .link import stick_link
 
     token = stick_link.LinkToken(notify.token_path()).ensure()
     base = stick_link.rendezvous_base() or stick_link.RENDEZVOUS_URL
@@ -1453,7 +1456,7 @@ def _run_link(args: argparse.Namespace) -> int:
 
 def _run_notify(args: argparse.Namespace) -> int:
     """``notify topic`` and ``notify test`` (notify.py). Prints the topic, never the link token."""
-    from . import notify
+    from .core import notify
 
     cfg = notify.configured()
     token = notify.read_token()
@@ -1475,7 +1478,8 @@ def _run_notify(args: argparse.Namespace) -> int:
 
 def _run_refresh(args: argparse.Namespace) -> int:
     """``refresh status|remind|schedule|unschedule`` (refresh.py)."""
-    from . import apps_mcp, refresh
+    from .core import refresh
+    from .services import apps_mcp
 
     if args.refresh_cmd == "schedule":
         return refresh.schedule()
@@ -1492,7 +1496,7 @@ def _run_apps(args: argparse.Namespace) -> int:
     """``apps login google|wispr`` and ``apps status`` (apps_mcp.py). Prints no token, ever."""
     import webbrowser
 
-    from . import apps_mcp
+    from .services import apps_mcp
 
     cfg = apps_mcp.configured()
     if args.apps_cmd == "login" and args.service == "wispr":
@@ -1642,7 +1646,7 @@ def _lite_main(argv: list[str], applied: list[str]) -> int:
         parser.print_help()
         return 1
     if args.cmd == "daemon":
-        from . import lite
+        from .lite import lite
 
         lite.setup_logging(args.log_level)
         _say_profile(applied)
@@ -1654,7 +1658,7 @@ def _lite_main(argv: list[str], applied: list[str]) -> int:
         if sys.platform != "darwin":
             print(LITE_MAC_ONLY.format(platform=sys.platform), file=sys.stderr)
             return 2
-        from . import _service_launchd
+        from .core import _service_launchd
 
         return _service_launchd.install_lite() if args.cmd == "install" else _service_launchd.uninstall_lite()
     if args.cmd == "update":
@@ -1694,7 +1698,7 @@ def _say_profile(applied: list[str]) -> None:
 def _lite_socket() -> str:
     """eve lite's IPC socket, as its daemon takes it (lite.ipc_path: a socket file, never a TCP port). Read once per
     command: a TCP address in EVE_BRIDGE_SOCK is said once, not on every poll."""
-    from . import lite
+    from .lite import lite
 
     return str(lite.ipc_path())
 
@@ -1753,8 +1757,8 @@ def _run_web_open(wait: float) -> int:
     minutes), and on Ctrl-C, SIGTERM or SIGHUP. ``wait``: how long eve may take to answer, as it may be starting, or
     restarting into a sign-in; when nothing answers and launchd has no eve lite loaded, nothing is coming, so it does not
     wait. One line on stdout names the page's address (install-lite.sh reads its port)."""
-    from . import _service_launchd as launchd
-    from . import web_auth
+    from .core import _service_launchd as launchd
+    from .lite import web_auth
 
     sock = _lite_socket()
     deadline = time.monotonic() + wait
@@ -1925,7 +1929,7 @@ def _run_web_devices() -> int:
 
 def _run_web_revoke(target: str) -> int:
     """``eve-bridge web revoke <id|all>``: sign browsers out; their open links close (lite.py's revoke)."""
-    from . import web_auth
+    from .lite import web_auth
 
     wanted = target.strip().lower()
     if not (wanted == "all" or web_auth.DEVICE_ID.fullmatch(wanted)):
@@ -1971,8 +1975,9 @@ def _is_file(path: Any) -> bool:
 def _lite_status() -> int:
     """``eve-bridge status`` in eve lite: yes or no for each part, and nothing besides (no key, path, port or address).
     The daemon's own answer when it runs; the sign-ins are read from this Mac's files when it does not."""
-    from . import _service_launchd as launchd
-    from . import onboarding, openrouter
+    from .core import _service_launchd as launchd
+    from .lite import onboarding
+    from .models import openrouter
 
     answer = _lite_ask(_lite_socket(), {"evt": "status"})
     live = answer is not None and answer.get("ok") is True
@@ -2001,7 +2006,7 @@ def _lite_status() -> int:
 def _env_file_profile(path: Path) -> str:
     """The EVE_PROFILE the env file at ``path`` sets (its last line that sets it, as envfile reads the file); "" when it
     sets none or is not there, "unreadable" when it cannot be read."""
-    from .envfile import parse_env_file
+    from .core.envfile import parse_env_file
 
     try:
         text = Path(path).expanduser().read_text(encoding="utf-8-sig")
@@ -2032,8 +2037,10 @@ def _lite_doctor() -> int:
     """``eve-bridge doctor``: eve lite on this Mac, part by part, each with what to do about it, marked ok, -- (nothing
     to do, or optional) or !! (to fix); exit 1 while anything is to fix. It prints no key, code or token: the daemon's
     status holds words, booleans, ports and counts (lite.py), and files are checked by their mode only."""
-    from . import _service_launchd as launchd
-    from . import envfile, lite, lite_web, onboarding, openrouter, toolchain
+    from .core import _service_launchd as launchd
+    from .core import envfile, toolchain
+    from .lite import lite, lite_web, onboarding
+    from .models import openrouter
 
     rows: list[tuple[str, str]] = []
 
@@ -2263,8 +2270,8 @@ def _lite_uninstall(*, dry_run: bool, ask: Optional[Callable[[str], str]] = None
     the exit is 1."""
     import codecs
 
-    from . import _service_launchd as launchd
-    from .envfile import remove_key
+    from .core import _service_launchd as launchd
+    from .core.envfile import remove_key
 
     codecs.lookup("utf-8-sig")         # every codec and module used below is loaded before ~/.eve-lite goes
     home = Path.home()
@@ -2343,7 +2350,7 @@ def _places(args: argparse.Namespace) -> int:
     """``eve-bridge places``: the places history in the terminal (places.py)."""
     import json as _json
 
-    from . import places
+    from .apps import places
 
     if not places.enabled():
         print(places.OFF_REASON)

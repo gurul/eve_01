@@ -21,9 +21,9 @@ import pytest
 from test_browser_intent import pick
 from test_fast_lane import Clock, Effectors, Senses, calendar, snap
 
-from eve_bridge import browser_intent as bi
-from eve_bridge import plan_contract as pc
-from eve_bridge.plan_executor import run_plan
+from eve_bridge.computer import plan_contract as pc
+from eve_bridge.computer.plan_executor import run_plan
+from eve_bridge.routing import browser_intent as bi
 
 
 def raw(*steps: dict[str, Any], success: Optional[dict[str, str]] = None, **extra: Any) -> dict[str, Any]:
@@ -285,7 +285,7 @@ def test_a_resumed_plan_is_handed_back_the_rejection(tmp_path) -> None:
 
 
 def test_the_desktop_worker_passes_the_rejection_to_the_helpers() -> None:
-    from eve_bridge import desktop_worker
+    from eve_bridge.computer import desktop_worker
 
     got: dict = {}
 

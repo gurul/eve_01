@@ -11,8 +11,8 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import watch
-from eve_bridge.watch import FetchError, RateLimiter, Reading, Watch, WatchConfig, Watcher
+from eve_bridge.services import watch
+from eve_bridge.services.watch import FetchError, RateLimiter, Reading, Watch, WatchConfig, Watcher
 
 
 class Clock:

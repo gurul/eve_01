@@ -12,8 +12,9 @@ import pytest
 from jsonschema import Draft202012Validator
 from test_telegram import CFG, OWNER, STRANGER, FakeAgent, FakeApi, FakeCreate, Rig, call, update
 
-from eve_bridge import opentable, telegram
+from eve_bridge.chat import telegram
 from eve_bridge.daemon import Daemon
+from eve_bridge.services import opentable
 
 QUERY = "Seattle on October 5, 2026 at 7 pm for 2 people"
 
@@ -243,7 +244,7 @@ def test_daemon_passes_opt_in_without_network_or_partner_setup(monkeypatch: pyte
     for method in ("_make_apps", "_make_direct", "_make_meeter", "_lights_hub", "_spotify_hub", "_firetv_hub", "_make_canvas",
                    "_make_share", "_make_chief"):
         monkeypatch.setattr(Daemon, method, lambda *a, **k: None)
-    from eve_bridge import watch
+    from eve_bridge.services import watch
     monkeypatch.setattr(watch, "make_watcher", lambda: None)
     captured: dict[str, Any] = {}
     monkeypatch.setattr(daemon_mod.telegram_mod, "make_inlet", lambda cfg, **kw: captured.update(kw))

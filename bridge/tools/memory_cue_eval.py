@@ -144,7 +144,7 @@ def environment(run_root: Path, embedder: str) -> None:
 
 def pin_here(state: dict[str, str]) -> None:
     """places.here_line reads the probe's made-up line ("" without one): the eval never has a phone."""
-    from eve_bridge import places
+    from eve_bridge.apps import places
 
     places.here_line = lambda environ=None: state.get("here", "")
 
@@ -153,7 +153,7 @@ def pin_here(state: dict[str, str]) -> None:
 
 async def ask(inlet: Any, message: str, create: Any) -> dict[str, Any]:
     """The probe as a fresh chat's first message through TelegramInlet._think, only memory tools answering."""
-    from eve_bridge import telegram as tg
+    from eve_bridge.chat import telegram as tg
 
     me = memory_eval()
     out: dict[str, Any] = {"reply": "", "calls": [], "payload": None, "error": "", "usage": {}}
@@ -256,9 +256,9 @@ def print_summary(s: Mapping[str, Any]) -> None:
 
 def run(probes: Sequence[Mapping[str, Any]], arms: Sequence[str], mode: str, built: Path, run_root: Path,
         trace_path: Path) -> list[dict[str, Any]]:
-    from eve_bridge import memory_cues
-    from eve_bridge import telegram as tg
-    from eve_bridge.computer_agent import make_response_creator
+    from eve_bridge.chat import telegram as tg
+    from eve_bridge.computer.computer_agent import make_response_creator
+    from eve_bridge.memory import memory_cues
 
     me = memory_eval()
     ds = me.load_dataset(STORE_DATA, questions=False)
@@ -317,7 +317,7 @@ def run(probes: Sequence[Mapping[str, Any]], arms: Sequence[str], mode: str, bui
 def regression(arms: Sequence[str], split: str, built: Path, run_root: Path, out: Optional[str], t0: float) -> int:
     """The memory eval's own questions (its dev split: development data) through memory_eval.run, once per arm, so
     a cue that misleads an explicit question shows. Scored by memory_eval itself."""
-    from eve_bridge import memory_cues
+    from eve_bridge.memory import memory_cues
 
     me = memory_eval()
     ds = me.load_dataset(STORE_DATA)
@@ -397,7 +397,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     print_summary(summary)
     print(f"   cost ${usd:.4f} in {time.monotonic() - t0:.0f} s; trace {trace}")
     if args.out:
-        from eve_bridge import telegram as tg
+        from eve_bridge.chat import telegram as tg
 
         meta = {"run": datetime.now().astimezone().isoformat(timespec="seconds"), "probes": probes_path.name,
                 "probes_sha256": digest, "mode": args.mode, "arms": arms, "embedder": args.embedder,

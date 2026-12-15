@@ -39,9 +39,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import fastlane_eval as fe  # noqa: E402
 
-from eve_bridge import typed_ask as ta  # noqa: E402
-from eve_bridge.decider import RESERVED  # noqa: E402
-from eve_bridge.fast_lane import jev_context  # noqa: E402
+from eve_bridge.computer.fast_lane import jev_context  # noqa: E402
+from eve_bridge.models import typed_ask as ta  # noqa: E402
+from eve_bridge.models.decider import RESERVED  # noqa: E402
 
 # The bar, fixed before the first run (2026-09-21). On an unread set: the gate-then-Jev path must press
 # nothing wrong, must decide at least 10 points more of the cases than the gate alone, and Jev's own
@@ -173,8 +173,8 @@ def print_score(title: str, s: dict[str, Any]) -> None:
 def make_predict() -> ta.Predict:
     import os
 
-    from eve_bridge import jev
-    from eve_bridge.envfile import load_env_file
+    from eve_bridge.core.envfile import load_env_file
+    from eve_bridge.models import jev
 
     load_env_file()
     url, key, model = jev.route_config(os.environ)

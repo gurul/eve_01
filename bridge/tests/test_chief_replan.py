@@ -30,9 +30,9 @@ from test_chief import (
     take,
 )
 
-from eve_bridge import chief_card, chief_replan
-from eve_bridge.chief_card import Approval, PhaseResult, Refusal
-from eve_bridge.chief_replan import Decision, Step
+from eve_bridge.chief import chief_card, chief_replan
+from eve_bridge.chief.chief_card import Approval, PhaseResult, Refusal
+from eve_bridge.chief.chief_replan import Decision, Step
 
 ON = {"EVE_CHIEF_REPLAN": "on"}
 RESEARCH_ONLY = {**DESK_JOB, "title": "Desk reading", "end_state": "three pages read about desks",

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from eve_bridge import decisions as d
+from eve_bridge.models import decisions as d
 
 
 def body(questions, target="a"):
@@ -107,7 +107,7 @@ def test_the_daemon_never_builds_a_decisions_client_and_says_so_once(caplog):
 
 
 def test_usage_is_recorded_even_when_answer_is_refused(monkeypatch):
-    from eve_bridge import spend
+    from eve_bridge.core import spend
 
     rows = []
     monkeypatch.setattr(spend, "record", lambda *a, **kw: rows.append((a, kw)))

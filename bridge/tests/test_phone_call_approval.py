@@ -11,7 +11,7 @@ import pytest
 from test_phone_call import Brain, Voice
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig
 
-from eve_bridge import phone_call
+from eve_bridge.voice import phone_call
 
 
 class Socket:

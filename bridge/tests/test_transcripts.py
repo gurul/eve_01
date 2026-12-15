@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import transcripts as tx
-from eve_bridge.transcripts import (
+from eve_bridge.memory import transcripts as tx
+from eve_bridge.memory.transcripts import (
     FORGOTTEN,
     OUTSIDE_LEFT_OUT,
     ConvInfo,
@@ -124,7 +124,7 @@ def test_a_root_inside_a_git_work_tree_is_refused_with_one_warning(tmp_path: Pat
     repo = tmp_path / "repo"
     repo.mkdir()
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    caplog.set_level(logging.WARNING, logger="eve_bridge.transcripts")
+    caplog.set_level(logging.WARNING, logger="eve_bridge.memory.transcripts")
     t = Transcripts(TranscriptConfig(enabled=True, root=repo / "deep" / "tx"))
     assert t.enabled is False
     assert t.append("voice", "v-1", "owner", "say", "hi") is False
@@ -165,7 +165,7 @@ def test_an_unwritable_folder_counts_failures_and_raises_nothing(tmp_path: Path,
     t, _ = store(tmp_path)
     os.chmod(t.root, 0o500)
     try:
-        caplog.set_level(logging.WARNING, logger="eve_bridge.transcripts")
+        caplog.set_level(logging.WARNING, logger="eve_bridge.memory.transcripts")
         for _ in range(3):
             assert t.append("voice", "v-1", "owner", "say", SENTINEL) is False
     finally:

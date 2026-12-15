@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import browser_intent as bi
+from eve_bridge.routing import browser_intent as bi
 
 
 class FakeEngine:

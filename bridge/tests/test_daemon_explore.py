@@ -12,14 +12,14 @@ from pathlib import Path
 from types import MethodType, SimpleNamespace
 
 from eve_bridge import daemon as daemon_mod
-from eve_bridge.caption_pager import CaptionPager
 from eve_bridge.daemon import Daemon
 from eve_bridge.daemon import Daemon as _Daemon
-from eve_bridge.diary import Thought
-from eve_bridge.explore import WAYPOINTS, ExploreConfig, Explorer
-from eve_bridge.recall import RecallConfig
-from eve_bridge.scene import SceneWatcher
-from eve_bridge.thought_screen import ThoughtScreen
+from eve_bridge.memory.diary import Thought
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.robot.caption_pager import CaptionPager
+from eve_bridge.robot.explore import WAYPOINTS, ExploreConfig, Explorer
+from eve_bridge.robot.scene import SceneWatcher
+from eve_bridge.robot.thought_screen import ThoughtScreen
 
 MODE_ON = {"cmd": "mode", "explore": True}
 

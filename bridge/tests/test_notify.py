@@ -8,8 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import cli, notify, telegram
-from eve_bridge.telegram import MutedBotApi, configured
+from eve_bridge import cli
+from eve_bridge.chat import telegram
+from eve_bridge.chat.telegram import MutedBotApi, configured
+from eve_bridge.core import notify
 
 TOKEN = "a" * 40
 OWNER = 42
@@ -34,7 +36,7 @@ def quick(post: FakePost, **kw) -> notify.Notifier:
 # ---- the topic -----------------------------------------------------------------------------------------------
 
 def test_the_topic_is_the_phones_and_differs_from_the_rendezvous():
-    from eve_bridge import stick_link
+    from eve_bridge.link import stick_link
 
     # The same vector is asserted against Swift's NotifyTopic in ios/EveLink/Tests/main.swift.
     assert notify.notify_topic(TOKEN) == "eve-312f09f108bc0795afe2c8447ddfbd6a"

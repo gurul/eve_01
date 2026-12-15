@@ -17,11 +17,11 @@ import pytest
 from test_phone_call import OWNER, TOKEN, Brain, Voice, is_, press, until
 from websockets.asyncio.client import connect
 
-from eve_bridge import phone_call
 from eve_bridge.daemon import Daemon
-from eve_bridge.eye_model import LABELS
-from eve_bridge.live_expressions import LiveExpressions, phone_expressions_on
-from eve_bridge.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_init_data
+from eve_bridge.link.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_init_data
+from eve_bridge.robot.eye_model import LABELS
+from eve_bridge.robot.live_expressions import LiveExpressions, phone_expressions_on
+from eve_bridge.voice import phone_call
 
 LINK = "link-token-for-tests"
 HAPPY = [0, 1] + [0] * (len(LABELS) - 2)

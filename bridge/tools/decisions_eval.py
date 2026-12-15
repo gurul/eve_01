@@ -21,9 +21,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from PIL import Image, ImageDraw  # noqa: E402
 
-from eve_bridge import decisions, jev, typed_ask  # noqa: E402
-from eve_bridge.decision_lane import Gates  # noqa: E402
-from eve_bridge.envfile import load_env_file  # noqa: E402
+from eve_bridge.computer.decision_lane import Gates  # noqa: E402
+from eve_bridge.core.envfile import load_env_file  # noqa: E402
+from eve_bridge.models import decisions, jev, typed_ask  # noqa: E402
 
 
 def screen(labels: list[str], selected: str = "") -> Image.Image:

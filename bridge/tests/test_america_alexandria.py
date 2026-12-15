@@ -12,8 +12,9 @@ import pytest
 from test_america_integration import clean, until
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, call, say, update
 
-from eve_bridge import america, firecrawl, telegram
-from eve_bridge.america_index import GovernmentIndex, IndexFailure
+from eve_bridge.chat import telegram
+from eve_bridge.services import america, firecrawl
+from eve_bridge.services.america_index import GovernmentIndex, IndexFailure
 
 ARGS = {"question": "Where can I read the United States Code?", "jurisdiction": "U.S. federal"}
 URL = "https://uscode.house.gov/currency/currency.shtml"
@@ -22,7 +23,7 @@ URL = "https://uscode.house.gov/currency/currency.shtml"
 def test_default_factory_uses_index_only_when_enabled_and_key_is_configured(monkeypatch):
     index = Mock()
     factory = Mock(return_value=index)
-    monkeypatch.setattr("eve_bridge.america_index.GovernmentIndex", factory)
+    monkeypatch.setattr("eve_bridge.services.america_index.GovernmentIndex", factory)
     assert america.configured({}).transport == "alexandria"
     assert america.make_america({"FIRECRAWL_API_KEY": "mock-key"}) is None
     missing = america.make_america({"EVE_AMERICA": "1"})

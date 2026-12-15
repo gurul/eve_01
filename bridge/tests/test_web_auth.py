@@ -15,8 +15,8 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import web_auth
-from eve_bridge.web_auth import COOKIE_DEV, COOKIE_MAC, MAX_AGE, Devices, MacLogin, PairingWindow
+from eve_bridge.lite import web_auth
+from eve_bridge.lite.web_auth import COOKIE_DEV, COOKIE_MAC, MAX_AGE, Devices, MacLogin, PairingWindow
 
 CANARY = "CANARY-NOT-A-KEY-7f3c"
 
@@ -159,7 +159,7 @@ def test_a_damaged_file_admits_no_one_and_is_rewritten(tmp_path: Path, caplog: p
     devices = Devices(path)
     _id, token = devices.add("iPhone", "kitchen-mac.local:48781")
     path.write_text("{not json")
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.web_auth"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.lite.web_auth"):
         assert devices.check(token) is None
     assert "could not be read" in caplog.text
     new_id, new_token = devices.add("iPhone", "kitchen-mac.local:48781")
@@ -195,7 +195,7 @@ def test_a_failed_save_never_half_pairs_and_a_revoke_holds_at_once(tmp_path: Pat
         devices.add("Laptop", "192.168.1.20:48781")
     assert [d["id"] for d in devices.list()] == [kept_id]           # nothing half paired
     clock.t += web_auth.SEEN_SECS
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.web_auth"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.lite.web_auth"):
         assert devices.check(kept_token) is not None                # a full disk signs no one out
     assert "could not save" in caplog.text
     with pytest.raises(OSError):
@@ -254,7 +254,7 @@ def test_past_max_devices_the_one_seen_longest_ago_goes(tmp_path: Path, monkeypa
 
 
 def test_device_secrets_never_reach_a_log(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.DEBUG, logger="eve_bridge.web_auth"):
+    with caplog.at_level(logging.DEBUG, logger="eve_bridge.lite.web_auth"):
         devices = Devices(tmp_path / "web-devices.json")
         dev_id, token = devices.add("iPhone", "kitchen-mac.local:48781")
         devices.check(token)
@@ -341,7 +341,7 @@ def test_a_new_window_replaces_the_old_one_and_its_tries() -> None:
 
 def test_close_ends_a_window_and_pairing_secrets_never_reach_a_log(caplog: pytest.LogCaptureFixture) -> None:
     window = PairingWindow(clock=Clock())
-    with caplog.at_level(logging.DEBUG, logger="eve_bridge.web_auth"):
+    with caplog.at_level(logging.DEBUG, logger="eve_bridge.lite.web_auth"):
         secret, code = window.open()
         window.pair(secret=CANARY)
         window.close()
@@ -399,7 +399,7 @@ def test_mac_login_refuses_what_it_never_issued() -> None:
 
 def test_mac_login_codes_are_held_only_as_hashes(caplog: pytest.LogCaptureFixture) -> None:
     login = MacLogin(clock=Clock())
-    with caplog.at_level(logging.DEBUG, logger="eve_bridge.web_auth"):
+    with caplog.at_level(logging.DEBUG, logger="eve_bridge.lite.web_auth"):
         code = login.issue()
         login.consume(code)
     assert "signed in" in caplog.text and code not in caplog.text

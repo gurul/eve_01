@@ -45,7 +45,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 def _spend_ledger_in_tmp(_test_dir):
     """Every test's spend lines (spend.py) go to a temporary folder, never the owner's real ledger: the wiring
     records from code paths many tests drive with fakes."""
-    from eve_bridge import spend
+    from eve_bridge.core import spend
 
     folder = _test_dir / "spend"
     folder.mkdir()
@@ -58,7 +58,7 @@ def _spend_ledger_in_tmp(_test_dir):
 def _turn_ledger_in_tmp(_test_dir):
     """Every test's turn ledger lines (turn_ledger.py) go to a temporary folder, never the owner's real ledger: every
     text turn a test drives writes them. Not made until a line is written."""
-    from eve_bridge import turn_ledger
+    from eve_bridge.core import turn_ledger
 
     folder = _test_dir / "turns"
     turn_ledger.set_dir(folder)
@@ -114,7 +114,8 @@ def _never_the_owners_env_file(monkeypatch: pytest.MonkeyPatch):
         return
     from pathlib import Path
 
-    from eve_bridge import cli, envfile
+    from eve_bridge import cli
+    from eve_bridge.core import envfile
 
     owners = Path("~/.config/eve-bridge/env").expanduser()
     real = envfile.load_env_file
@@ -163,7 +164,7 @@ def _no_paid_monid_runs(monkeypatch: pytest.MonkeyPatch):
     (monid.py) when both engines fail, and many tests fail both engines on purpose. Monid's own tests switch it
     back on with a fake runner."""
     monkeypatch.setenv("EVE_MONID", "0")
-    from eve_bridge import monid
+    from eve_bridge.services import monid
 
     monid.reset_for_tests()
     yield
@@ -181,7 +182,7 @@ def _chat_log_in_tmp(_test_dir, monkeypatch: pytest.MonkeyPatch):
 def _taint_marks_per_test():
     """The taint gate's marks (tool_gate.MARKS) are one per process: each test starts with none, so a tainted reply
     one test wrote never taints another test's turn."""
-    from eve_bridge import tool_gate
+    from eve_bridge.core import tool_gate
 
     tool_gate.MARKS.clear()
     yield
@@ -194,7 +195,7 @@ def _no_installed_apps_from_the_host(monkeypatch: pytest.MonkeyPatch):
     reaches it (app_router.mac_app_only, through a router a test lends) decides the same on every host. Before, a
     turn test that said "open the calculator" passed or failed by whether Calculator was installed. A test about
     installed apps passes its own list (``apps=``, ``mac_apps=``, or installed_apps(dirs, listdir))."""
-    from eve_bridge import task_router
+    from eve_bridge.routing import task_router
 
     monkeypatch.setattr(task_router, "_INSTALLED", ())
 

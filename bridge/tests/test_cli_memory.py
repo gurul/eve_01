@@ -9,12 +9,13 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import cli, records
-from eve_bridge import dream as dream_mod
-from eve_bridge import memory as memory_mod
-from eve_bridge.memory import Memory
-from eve_bridge.recall import RecallConfig
-from eve_bridge.transcripts import TranscriptConfig, Transcripts
+from eve_bridge import cli
+from eve_bridge.memory import dream as dream_mod
+from eve_bridge.memory import memory as memory_mod
+from eve_bridge.memory import records
+from eve_bridge.memory.memory import Memory
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts
 
 SECRET = "the spare key is under the blue pot"
 

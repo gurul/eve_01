@@ -1,4 +1,4 @@
-//! IPC between hook scripts and the daemon. Port of `eve_bridge/ipc.py`.
+//! IPC between hook scripts and the daemon. Port of `eve_bridge/core/ipc.py`.
 //!
 //! Protocol: line-delimited JSON, one request → one response, then close.
 //!

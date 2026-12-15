@@ -23,12 +23,13 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import chief, chief_card, spend
-from eve_bridge.chief import Chief
-from eve_bridge.chief_card import Budget, Live, Spent
-from eve_bridge.chief_desk import Desk
-from eve_bridge.chief_ledger import Ledger
-from eve_bridge.chief_reflect import Memory, Reflector
+from eve_bridge.chief import chief, chief_card
+from eve_bridge.chief.chief import Chief
+from eve_bridge.chief.chief_card import Budget, Live, Spent
+from eve_bridge.chief.chief_desk import Desk
+from eve_bridge.chief.chief_ledger import Ledger
+from eve_bridge.chief.chief_reflect import Memory, Reflector
+from eve_bridge.core import spend
 
 LINKS = ["https://desks.example.com/a", "https://desks.example.com/b", "https://shop.example.org/c",
          "https://review.example.net/d"]
@@ -839,7 +840,7 @@ def test_a_failed_go_class_send_waits_out_quiet_hours(tmp_path: Path) -> None:
 def test_a_stale_or_spent_yes_runs_nothing(tmp_path: Path) -> None:
     """The dispatcher's own check, beneath revise and dispatch clearing the approval: a yes for an older revision,
     or a token a dispatch already used (read back from the events after a restart), runs nothing."""
-    from eve_bridge.chief_card import Approval
+    from eve_bridge.chief.chief_card import Approval
 
     f, clock = Fakes(), Clock(at(10))
     c = make(tmp_path, f, clock)
@@ -973,7 +974,7 @@ def test_attack_one_cards_error_does_not_stop_the_tick_for_the_others(tmp_path: 
 def test_attack_a_go_never_survives_a_retry_of_an_earlier_step(tmp_path: Path) -> None:
     """Assess returns no pick; while its reflection is in flight nothing asks the act's Go; the retry picks Desk A;
     the Go that runs the act shows Desk A."""
-    from eve_bridge.chief_reflect import Reflection
+    from eve_bridge.chief.chief_reflect import Reflection
 
     f, clock = Fakes(), Clock(at(10))
     f.answers = ["Yes", "Yes"]
@@ -1147,7 +1148,7 @@ def test_attack_a_mac_step_past_its_ceiling_is_stopped(tmp_path: Path) -> None:
 
 def test_attack_other_cards_lessons_never_reach_a_one_way_act_and_the_go_shows_what_is_carried(
         tmp_path: Path) -> None:
-    from eve_bridge.chief_reflect import Lesson
+    from eve_bridge.chief.chief_reflect import Lesson
 
     f, clock = Fakes(), Clock(at(10))
     f.answers = ["Yes"]
@@ -1278,7 +1279,7 @@ def test_attack_i_may_have_done_waits_out_quiet_hours(tmp_path: Path) -> None:
 
 
 def test_attack_a_card_at_its_cap_pays_for_no_reflection(tmp_path: Path) -> None:
-    from eve_bridge.chief_card import PhaseResult
+    from eve_bridge.chief.chief_card import PhaseResult
 
     f, clock = Fakes(), Clock(at(10))
     c = make(tmp_path, f, clock)
@@ -1301,7 +1302,7 @@ def test_the_relay_door_feeds_the_chief_its_messages_and_turn_ends() -> None:
     """telegram.py: a message typed to Claude is the owner speaking, and a relay turn ending is a breakpoint."""
     from types import MethodType, SimpleNamespace
 
-    from eve_bridge.telegram import TelegramInlet
+    from eve_bridge.chat.telegram import TelegramInlet
 
     calls: list = []
     said: list = []

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import installer
+from eve_bridge.core import installer
 
 
 @pytest.fixture
@@ -128,7 +128,7 @@ def test_hooks_run_isolated_so_the_session_folder_is_not_on_the_import_path(tmp_
     import subprocess
     import sys
 
-    from eve_bridge import installer
+    from eve_bridge.core import installer
     cmd = installer._hook_command("eve_bridge.hooks.stop")
     assert " -I -m eve_bridge.hooks.stop" in cmd
     (tmp_path / "json.py").write_text("print('HIJACKED')\n")

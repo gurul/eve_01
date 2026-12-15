@@ -8,14 +8,14 @@ from __future__ import annotations
 
 import pytest
 
-from eve_bridge.ax_candidates import (
+from eve_bridge.computer.ax_candidates import (
     Candidate,
     Snapshot,
     is_account_change,
     needs_confirmation,
     rank_candidates,
 )
-from eve_bridge.browser_lane import snapshot_from_page
+from eve_bridge.computer.browser_lane import snapshot_from_page
 
 
 def page(*items: tuple[str, str, str]) -> Snapshot:
@@ -119,7 +119,7 @@ def test_rank_drops_account_changes_from_the_browser_menu_unless_allowed() -> No
 def test_the_browser_click_refuses_an_upvote_link_without_a_yes() -> None:
     from browser_fakes import FakePage, link
 
-    from eve_bridge import browser_lane as bl
+    from eve_bridge.computer import browser_lane as bl
 
     page_ = FakePage("https://news.ycombinator.com/", "Hacker News", "Top stories",
                      [link("0", "Show HN: a thing", "https://news.ycombinator.com/item?id=1"),

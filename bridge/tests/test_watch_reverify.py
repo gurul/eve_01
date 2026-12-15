@@ -20,8 +20,9 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import telegram_format, watch
-from eve_bridge.watch import FetchError, RateLimiter, Reading, Watch, WatchConfig, Watcher
+from eve_bridge.chat import telegram_format
+from eve_bridge.services import watch
+from eve_bridge.services.watch import FetchError, RateLimiter, Reading, Watch, WatchConfig, Watcher
 
 
 class Clock:

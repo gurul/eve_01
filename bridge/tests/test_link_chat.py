@@ -19,11 +19,12 @@ from test_chief import DESK_JOB, Clock, Fakes, dispatched, make, take
 from test_chief import at as chief_clock
 from test_telegram import CFG, OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say
 
-from eve_bridge import link_chat, stick_link, telegram
-from eve_bridge.apps_maker import AppStore
-from eve_bridge.link_chat import LinkChat, read_messages
-from eve_bridge.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_app_token
-from eve_bridge.transcripts import TranscriptConfig, Transcripts
+from eve_bridge.chat import telegram
+from eve_bridge.link import link_chat, stick_link
+from eve_bridge.link.apps_maker import AppStore
+from eve_bridge.link.link_chat import LinkChat, read_messages
+from eve_bridge.link.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_app_token
+from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts
 
 TG_TOKEN = "123456:AAsecretTOKENvalue"
 
@@ -687,7 +688,7 @@ def chat_texts(request: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 def logged_rig(tmp_path: Path, with_log: bool, *responses: Any) -> Rig:
-    from eve_bridge.chat_log import ChatLog
+    from eve_bridge.chat.chat_log import ChatLog
 
     kw: dict[str, Any] = {"chat_log": ChatLog(tmp_path / "chat" / "log.json", wall=lambda: 1_790_000_000.0)} \
         if with_log else {}
@@ -797,7 +798,7 @@ def test_no_guide_file_means_no_addition_logged_once(tmp_path: Path, monkeypatch
                                                      caplog: pytest.LogCaptureFixture) -> None:
     monkeypatch.setattr(link_chat, "PROMPT_PATH", tmp_path / "absent.txt")
     monkeypatch.setattr(link_chat, "_prompt", {"key": None, "text": "", "warned": False})
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.link_chat"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.link.link_chat"):
         assert link_chat.app_block() == "" and link_chat.app_block() == ""
     assert sum("openui_prompt" in r.getMessage() or "absent.txt" in r.getMessage() for r in caplog.records) == 1
     (tmp_path / "absent.txt").write_text("   \n")
@@ -811,7 +812,7 @@ def test_the_shipped_guide_is_package_data() -> None:
 
     pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
     data = tomllib.loads(pyproject.read_text())["tool"]["setuptools"]["package-data"]["eve_bridge"]
-    assert "openui_prompt.txt" in data and link_chat.PROMPT_PATH.exists()
+    assert "link/openui_prompt.txt" in data and link_chat.PROMPT_PATH.exists()
 
 
 def test_days_cross_at_four_even_with_a_clock_near_midnight(tmp_path: Path) -> None:
@@ -1197,7 +1198,7 @@ def fresh_chief(tmp_path: Path) -> tuple[Any, Fakes]:
 
 
 def test_the_job_lead_names_no_act() -> None:
-    from eve_bridge import chief_card
+    from eve_bridge.chief import chief_card
 
     assert chief_card.verbs(link_chat.JOB_LEAD + link_chat.JOB_DETAIL_LEAD) == frozenset()
     assert chief_card.verbs("order it") == frozenset({"order"})                     # positive control
@@ -1397,7 +1398,8 @@ def test_a_new_job_through_the_real_chat_is_the_brains_take_on(tmp_path: Path,
     from test_telegram_chief import CLOCK_NOTE
     from test_telegram_chief import Rig as ChiefRig
 
-    from eve_bridge import chief, system_context
+    from eve_bridge.chief import chief
+    from eve_bridge.core import system_context
 
     monkeypatch.setattr(system_context, "context", lambda: CLOCK_NOTE)
     monkeypatch.delenv("EVE_CHIEF", raising=False)
@@ -1524,7 +1526,7 @@ def test_controls_list_what_this_mac_has(tmp_path: Path) -> None:
                      {"id": "lights", "title": "Lights", "symbol": "lightbulb", "detail": "2 lights",
                       "sheet": "native"}]}
         # the Memory card's object is always there (link_memory.py); it is listed only while its memory is built
-        from eve_bridge.link_memory import MemoryPanel
+        from eve_bridge.link.link_memory import MemoryPanel
 
         server.memory = MemoryPanel(lambda: None)
         assert json.loads((await http(port, "GET", link_chat.CONTROLS_PATH, token=token))[2])["memory"] is False
@@ -1532,8 +1534,8 @@ def test_controls_list_what_this_mac_has(tmp_path: Path) -> None:
         server.memory = MemoryPanel(lambda: object())
         assert json.loads((await http(port, "GET", link_chat.CONTROLS_PATH, token=token))[2])["memory"] is True
         # Notes (link_notes.py): listed only while the second brain is on and its vault folder is there
-        from eve_bridge import second_brain
-        from eve_bridge.link_notes import NotesPanel
+        from eve_bridge.link.link_notes import NotesPanel
+        from eve_bridge.memory import second_brain
 
         server.notes = NotesPanel(lambda: second_brain.VaultConfig(enabled=False, root=tmp_path))
         assert json.loads((await http(port, "GET", link_chat.CONTROLS_PATH, token=token))[2])["notes"] is False
@@ -1638,7 +1640,7 @@ class SlowUpdatesClient:
 
 
 def updates_at(tmp_path: Path, client: Any = None, env: Optional[dict[str, str]] = None) -> Any:
-    from eve_bridge.updates import Sources, Updates
+    from eve_bridge.link.updates import Sources, Updates
 
     class OneNote(Sources):
         def apps(self, app: str) -> Any:
@@ -1748,7 +1750,7 @@ def location(minutes_ago: float = 1.0, **kw: Any) -> dict[str, Any]:
 
 
 def test_the_phone_location_needs_the_link_token_and_no_origin(tmp_path: Path) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     async def go() -> None:
         server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
@@ -1773,7 +1775,7 @@ def test_the_phone_location_needs_the_link_token_and_no_origin(tmp_path: Path) -
     {"lat": 0.0, "lon": 0.0}, location(lat=10 ** 400),          # too big for a float: a 400, not a dropped socket
 ])
 def test_a_body_that_is_not_a_fix_is_a_400_and_keeps_nothing(tmp_path: Path, bad: Any) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     async def go() -> None:
         server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
@@ -1797,7 +1799,7 @@ def test_a_body_too_big_is_a_413(tmp_path: Path) -> None:
 
 def test_an_older_fix_is_ignored_and_the_log_never_says_where(tmp_path: Path,
                                                               caplog: pytest.LogCaptureFixture) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     async def go() -> None:
         server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
@@ -1819,7 +1821,7 @@ def test_an_older_fix_is_ignored_and_the_log_never_says_where(tmp_path: Path,
 
 
 def test_the_switch_off_is_a_403_and_keeps_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     monkeypatch.setenv("EVE_PHONE_LOCATION", "0")
 
@@ -1835,7 +1837,7 @@ def test_the_switch_off_is_a_403_and_keeps_nothing(tmp_path: Path, monkeypatch: 
 
 
 def test_a_fix_that_cannot_be_kept_is_a_500(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     def full(*a: Any) -> bool:
         raise OSError("disk full")
@@ -1851,7 +1853,7 @@ def test_a_fix_that_cannot_be_kept_is_a_500(tmp_path: Path, monkeypatch: pytest.
 
 
 def test_the_location_route_needs_no_chat_running(tmp_path: Path) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     async def go() -> None:
         inlet = FakeInlet(store_at(tmp_path))
@@ -1865,7 +1867,7 @@ def test_the_location_route_needs_no_chat_running(tmp_path: Path) -> None:
 
 
 def test_an_app_turn_offers_and_answers_the_phone_location_from_the_fix_it_posted(tmp_path: Path) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     rig, _ = real_rig(tmp_path, call("phone_location", {}), say("You're on Null Island."))
 
@@ -1904,7 +1906,7 @@ def track(n: int = 20, *, seconds_ago: float = 300.0, step_s: float = 7.0, place
 
 
 def history_count() -> int:
-    from eve_bridge import places
+    from eve_bridge.apps import places
 
     if not places.state_path().exists():
         return 0
@@ -1913,7 +1915,7 @@ def history_count() -> int:
 
 
 def test_a_track_is_kept_and_its_newest_point_is_the_latest_fix(tmp_path: Path) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     body = track(30)
     body["points"].reverse()                                       # any order: the newest is found by its time
@@ -1936,7 +1938,7 @@ def test_a_track_is_kept_and_its_newest_point_is_the_latest_fix(tmp_path: Path) 
 
 
 def test_an_older_track_is_kept_in_the_history_but_never_moves_the_latest_fix(tmp_path: Path) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     async def go() -> None:
         server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
@@ -1981,7 +1983,7 @@ def _bad_point(**kw: Any) -> dict[str, Any]:
     track(3, place="x" * 121), {"points": track(2)["points"] + [{"lat": 0.0, "lon": 0.0}]},
 ])
 def test_a_body_that_is_not_a_track_is_a_400_and_keeps_nothing(tmp_path: Path, bad: Any) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     async def go() -> None:
         server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
@@ -2010,7 +2012,7 @@ def test_a_track_past_the_body_limit_is_a_413(tmp_path: Path) -> None:
 
 def test_the_track_with_location_off_is_a_403_and_with_places_off_keeps_the_latest_fix_only(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     async def go(expect: int, answer: dict[str, Any]) -> None:
         server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
@@ -2030,7 +2032,7 @@ def test_the_track_with_location_off_is_a_403_and_with_places_off_keeps_the_late
 def test_a_track_the_history_cannot_keep_is_a_500(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import sqlite3
 
-    from eve_bridge import places
+    from eve_bridge.apps import places
 
     def full(self: Any, fixes: Any) -> dict[str, int]:
         raise sqlite3.OperationalError("disk is full")
@@ -2077,7 +2079,7 @@ def test_visits_and_fixes_build_the_history_and_the_log_never_says_where(
         tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     from datetime import timezone
 
-    from eve_bridge import places
+    from eve_bridge.apps import places
 
     async def go() -> None:
         server, port, token = await serve(tmp_path, FakeInlet(store_at(tmp_path)))
@@ -2108,7 +2110,7 @@ def test_visits_and_fixes_build_the_history_and_the_log_never_says_where(
 
 
 def test_places_off_is_a_403_and_keeps_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import places
+    from eve_bridge.apps import places
 
     monkeypatch.setenv("EVE_PLACES", "0")
 

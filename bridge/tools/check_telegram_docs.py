@@ -12,13 +12,13 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "bridge/src/eve_bridge/telegram.py"
+SOURCE = ROOT / "bridge/src/eve_bridge/chat/telegram.py"
 DOC = ROOT / "docs/stackchan/telegram.md"
 
 
 def main() -> int:
     source, doc, readme = SOURCE.read_text(), DOC.read_text(), (ROOT / "README.md").read_text()
-    records_source = (ROOT / "bridge/src/eve_bridge/records.py").read_text()
+    records_source = (ROOT / "bridge/src/eve_bridge/memory/records.py").read_text()
     names = set(re.findall(r"EVE_TELEGRAM[A-Z_]*", source)) | set(re.findall(r"EVE_RECORDS[A-Z_]*", records_source))
     # the door's companions (2026-09-21): the apps, the search engine, the Auto Mode gate, the second brain
     for module, prefix in (("composio_tools.py", r"EVE_COMPOSIO[A-Z_]*"), ("apps_mcp.py", r"EVE_(?:APPS|GITHUB_MCP|GOOGLE_MAPS)[A-Z_]*"),

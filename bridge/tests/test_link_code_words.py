@@ -9,7 +9,7 @@ import asyncio
 import pytest
 from test_telegram import MENU_CHECKS, OWNER, FakeApi, FakeCreate, Rig, _menu_rig, say, settle
 
-from eve_bridge import telegram
+from eve_bridge.chat import telegram
 
 
 def test_telegrams_menu_is_set_from_the_same_list() -> None:

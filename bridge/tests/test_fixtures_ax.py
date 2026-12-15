@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge.ax_candidates import snapshot_from_dict, snapshot_from_raw
+from eve_bridge.computer.ax_candidates import snapshot_from_dict, snapshot_from_raw
 
 ROOT = Path(__file__).with_name("fixtures") / "ax"
 SETS = ("select", "holdout")

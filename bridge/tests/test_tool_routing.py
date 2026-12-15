@@ -11,8 +11,10 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import second_brain, telegram, websearch
-from eve_bridge.telegram import TelegramConfig, TelegramInlet
+from eve_bridge.chat import telegram
+from eve_bridge.chat.telegram import TelegramConfig, TelegramInlet
+from eve_bridge.memory import second_brain
+from eve_bridge.services import websearch
 
 OWNER = 4242
 CFG = TelegramConfig(enabled=True, token="123456:AAsecretTOKENvalue", owner_ids=frozenset({OWNER}))

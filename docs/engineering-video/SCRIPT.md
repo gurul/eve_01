@@ -53,11 +53,11 @@ Narration:
 Facts relied on:
 
 - One-sentence description, robot model, Arduino firmware on CoreS3 / ESP32-S3: `README.md:9-15`, `firmware/claude_pet_stackchan/claude_pet_stackchan.ino:1`.
-- Newline-delimited JSON over USB serial: `README.md:332,355`; framing `bridge/src/eve_bridge/protocol.py:85-97`; 115200 baud `serial_transport.py:184` (on screen only).
+- Newline-delimited JSON over USB serial: `README.md:332,355`; framing `bridge/src/eve_bridge/robot/protocol.py:85-97`; 115200 baud `serial_transport.py:184` (on screen only).
 - Link watchdog: `RX_SILENCE_SECS = 20.0`, firmware `[alive]` every 5 s, 3 silent opens in 600 s pulse RTS: `serial_transport.py:53-54,89-93,443`.
 - Voice PE as controller with light ring, reflashed from stock ESPHome: `README.md:255-260`, `firmware/eve_voice_pe/eve_voice_pe.ino:1-6`.
 - Telegram long-polls over outbound HTTPS, no open port: `README.md:460`.
-- Mini App builds apps; Call eve is push to talk: `docs/stackchan/miniapp.md:3-8`, `README.md:111-113`, `bridge/src/eve_bridge/phone_call.py:1-18`.
+- Mini App builds apps; Call eve is push to talk: `docs/stackchan/miniapp.md:3-8`, `README.md:111-113`, `bridge/src/eve_bridge/voice/phone_call.py:1-18`.
 - Widget: SwiftUI menu-bar app + WidgetKit: `README.md:360`, `widget/project.yml`.
 
 ## the hub (0:50–1:55)
@@ -278,7 +278,7 @@ Narration:
 Facts relied on:
 
 - Defaults: `EVE_TELEGRAM` off (`telegram.py:101`), `EVE_MINIAPP` 0 (`miniapp.py:137`), `EVE_MEMORY` off (`memory.py:86`), `EVE_COMPUTER` codex (`holo_computer.py:67-70`), `EVE_ROUTER_MODEL` off (`task_router.py:347`, `app_reflex.py:204`), `EVE_BROWSER_OWN` 0 (`browser_lane.py:224-229`), `EVE_WEB_READER` auto = on with `FIRECRAWL_API_KEY` and a passed holdout (`web_reader.py:86-95`).
-- Where to read next: `docs/stackchan/routing.md`, `docs/holo-computer-use.md`, `docs/memory-bus.md`, `bridge/src/eve_bridge/memory.py`, `docs/verification.md`, `verification/Eve/`.
+- Where to read next: `docs/stackchan/routing.md`, `docs/holo-computer-use.md`, `docs/memory-bus.md`, `bridge/src/eve_bridge/memory/memory.py`, `docs/verification.md`, `verification/Eve/`.
 
 ## Left out, or softened, because it could not be verified
 

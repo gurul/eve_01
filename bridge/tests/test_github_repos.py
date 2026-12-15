@@ -8,8 +8,8 @@ import stat
 from pathlib import Path
 from typing import Any, Mapping
 
-from eve_bridge import apps_mcp
-from eve_bridge import github_repos as G
+from eve_bridge.services import apps_mcp
+from eve_bridge.services import github_repos as G
 
 REPOS = [{"name": "zorbcar", "description": "autonomous car from a kit, step by step to self-driving and more words"},
          {"name": "remix", "description": "a music thing"}, {"name": "qbt", "description": ""},
@@ -80,7 +80,7 @@ def test_the_bridge_loads_them_and_the_brain_and_the_router_see_them(tmp_path: P
     assert [r["name"] for r in b.repos] == ["zorbcar", "remix", "qbt", "plantpal-x"]
     assert "zorbcar (autonomous car" in b.instructions()
     assert apps_mcp.names_app("github", "what's failing on zorbcar")
-    from eve_bridge import toolset_router
+    from eve_bridge.routing import toolset_router
 
     assert "github" in toolset_router.keyword_toolsets("what's failing on zorbcar")
     assert "github" not in toolset_router.keyword_toolsets("can you remix this")

@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from test_telegram import FakeApi, FakeCreate, Rig, call, say
 
-from eve_bridge import menu_tools
+from eve_bridge.routing import menu_tools
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
@@ -84,7 +84,7 @@ def test_code_words_are_scored_by_their_code_path(text: str, lab: str) -> None:
     ("camera left", "camera_aim"), ("zoom the camera in", "camera_aim"), ("point the camera at the door", ""),
 ])
 def test_the_inlet_s_own_matchers_take_what_production_takes_by_code(text: str, lab: str) -> None:
-    from eve_bridge import lights
+    from eve_bridge.apps import lights
 
     rig = Rig(FakeApi(), FakeCreate(), firetv=object(), spotify=object(), obsbot=object())
     rig.inlet.chief = type("Chief", (), {"live": None})()
@@ -291,7 +291,7 @@ def test_the_harness_records_the_first_call_and_runs_nothing(monkeypatch: pytest
                               set()))
     assert row.passed and row.tool == "claude_relay" and row.via == "brain" and row.acted
     assert rig.inlet.claude is False and rig.api.sent == []                      # nothing executed
-    from eve_bridge.link_chat import app_block
+    from eve_bridge.link.link_chat import app_block
 
     assert app_block().strip()[:40] in json.dumps(create.requests[0], ensure_ascii=False).replace("\\n", "\n")
 
@@ -385,8 +385,8 @@ def _note(body: dict[str, Any]) -> str:
 
 
 def test_the_call_door_carries_the_calls_note_and_the_default_door_is_unchanged() -> None:
-    from eve_bridge import telegram
-    from eve_bridge.link_chat import app_block
+    from eve_bridge.chat import telegram
+    from eve_bridge.link.link_chat import app_block
 
     case = {"id": "c", "text": "what should i cook tonight", "primary": "none"}
     rig = Rig(FakeApi(), FakeCreate(say("Pasta."), say("Pasta."), say("Pasta."), say("Pasta.")))
@@ -416,7 +416,7 @@ def test_a_case_shows_the_app_routers_claim_and_a_refused_start_task_is_not_an_a
     from test_app_router import FakeAppRouter, answer
     from test_telegram import _FakeTV
 
-    from eve_bridge import app_router
+    from eve_bridge.routing import app_router
 
     case = {"id": "hdmi", "door": "call", "text": "Change TV input to HDMI 1.", "primary": "none",
             "expect": ["tv_control"], "group": "hard_negative", "never": ["computer_task"]}

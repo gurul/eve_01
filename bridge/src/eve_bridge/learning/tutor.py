@@ -7,8 +7,8 @@ import re
 import urllib.error
 import urllib.request
 
-from .. import spend
-from .search import search_problems
+from ..core import spend
+from ..learning.search import search_problems
 
 PROMPT = """You are Eve, a patient tutor in any subject.
 Adapt vocabulary, sentence length and depth to the learner's stated level. The level is free text and
@@ -60,7 +60,7 @@ def live_settings(environ=None):
     The provider is OpenRouter, on OPENROUTER_API_KEY (owner, 2026-10-08: one key for every model;
     docs/openrouter.md). Until then OpenAI's own API was the default; EVE_LEARNING_PROVIDER=openai, a
     leftover, now means OpenRouter too. EVE_LEARNING_MODEL takes an OpenRouter id or a bare OpenAI name."""
-    from .. import openrouter
+    from ..models import openrouter
 
     env = os.environ if environ is None else environ
     provider = (env.get("EVE_LEARNING_PROVIDER") or "").strip().lower() or "openrouter"

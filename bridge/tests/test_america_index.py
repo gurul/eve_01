@@ -8,8 +8,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from eve_bridge import america_index as index
-from eve_bridge import firecrawl, watch
+from eve_bridge.services import america_index as index
+from eve_bridge.services import firecrawl, watch
 
 QUESTION = "Where can I read the United States Code?"
 JURISDICTION = "U.S. federal"

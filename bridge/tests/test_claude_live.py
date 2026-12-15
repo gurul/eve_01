@@ -7,8 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from eve_bridge import claude_live
-from eve_bridge.state import State
+from eve_bridge.coding import claude_live
+from eve_bridge.core.state import State
 
 PS_OUT = """\
   1524 /Users/g/.local/bin/claude --chrome-native-host

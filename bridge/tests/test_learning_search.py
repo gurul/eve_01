@@ -8,10 +8,10 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from eve_bridge import watch
 from eve_bridge.learning.search import search_problems
 from eve_bridge.learning.server import LearningApp
 from eve_bridge.learning.store import Store
+from eve_bridge.services import watch
 
 
 def response(data):

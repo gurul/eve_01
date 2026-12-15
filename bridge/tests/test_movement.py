@@ -16,7 +16,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from eve_bridge import app_registry, link_chat, movement, phone_location, places
+from eve_bridge.apps import app_registry, movement, phone_location, places
+from eve_bridge.link import link_chat
 
 PT = ZoneInfo("America/Los_Angeles")
 # made-up points in Chicago, none of them anyone's

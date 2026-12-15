@@ -8,7 +8,7 @@ Scope: Reduce routine access prompts in Eve chat and call tasks while preserving
   EVIDENCE: exit=0; shell=/bin/sh; cwd=~/Documents/personal/eve; path=91a292f95075/16 entries; output=.............................................................            [100%] | 133 passed in 1.54s
 
 - [x] G2: Changed Python files pass lint.
-  CHECK: bridge/.venv/bin/ruff check bridge/src/eve_bridge/codex_computer.py bridge/src/eve_bridge/codex_chat.py bridge/tests/test_codex_permissions.py
+  CHECK: bridge/.venv/bin/ruff check bridge/src/eve_bridge/computer/codex_computer.py bridge/src/eve_bridge/coding/codex_chat.py bridge/tests/test_codex_permissions.py
   EXPECT: All checks passed!
   EVIDENCE: exit=0; shell=/bin/sh; cwd=~/Documents/personal/eve; path=91a292f95075/16 entries; output=All checks passed!
 

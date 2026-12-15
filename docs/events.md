@@ -1,7 +1,7 @@
 # Events from Ticketmaster
 
 eve finds concerts, games, theatre, comedy and other ticketed events by place and date with one tool,
-`events_search`, on Ticketmaster's Discovery API (`bridge/src/eve_bridge/events.py`).
+`events_search`, on Ticketmaster's Discovery API (`bridge/src/eve_bridge/apps/events.py`).
 
 Why (owner, 2026-10-08: "this should also be using ticketmaster"): "any concerts in Seattle this weekend" went to
 `web_search`, which timed out on a slow night. Ticketmaster answers the same question in about 300 ms.

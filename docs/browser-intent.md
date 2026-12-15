@@ -5,7 +5,7 @@ ships **on** (`EVE_BROWSER_INTENT=laya`, the default), even though it does not c
 eve's usual bar. Asked again after the blind v2 score (77.6% precision, 21% wrong), the owner
 confirmed on 2026-10-16: "keep laya on". Read the numbers before you rely on it.
 
-`bridge/src/eve_bridge/browser_intent.py` answers one question about a web request:
+`bridge/src/eve_bridge/routing/browser_intent.py` answers one question about a web request:
 what outcome would show it is done? The set is exactly four kinds:
 
 | Kind | Example | What code then checks |

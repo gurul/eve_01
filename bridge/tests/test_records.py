@@ -16,10 +16,10 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import mem0_memory, records
-from eve_bridge.mem0_memory import Mem0Config, OwnerMemory
-from eve_bridge.recall import RecallConfig
-from eve_bridge.records import (
+from eve_bridge.memory import mem0_memory, records
+from eve_bridge.memory.mem0_memory import Mem0Config, OwnerMemory
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.memory.records import (
     DayChange,
     Record,
     RecordsReader,

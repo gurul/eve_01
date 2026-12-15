@@ -11,7 +11,7 @@ import urllib.error
 
 import pytest
 
-from eve_bridge import jev
+from eve_bridge.models import jev
 
 
 class Reply:
@@ -112,7 +112,7 @@ def test_load_warms_up_and_a_failed_warm_up_is_a_one_line_runtime_error() -> Non
 
 
 def test_timeout_from_env_never_raises() -> None:
-    from eve_bridge import jev as jev_mod
+    from eve_bridge.models import jev as jev_mod
 
     assert jev_mod.timeout_from_env({}) == jev_mod.DEFAULT_TIMEOUT_S
     assert jev_mod.timeout_from_env({"EVE_JEV_TIMEOUT": " "}) == jev_mod.DEFAULT_TIMEOUT_S

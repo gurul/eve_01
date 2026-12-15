@@ -17,10 +17,14 @@ from test_link_chat import events, serve
 from test_link_chat import turn as app_turn
 from test_telegram import OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, run_rig, say, settle, update
 
-from eve_bridge import link_chat, openrouter, records, small_talk, telegram, toolset_router
-from eve_bridge.recall import RecallConfig
-from eve_bridge.small_talk import State
-from eve_bridge.telegram import Inbound
+from eve_bridge.chat import telegram
+from eve_bridge.chat.telegram import Inbound
+from eve_bridge.link import link_chat
+from eve_bridge.memory import records
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.models import openrouter
+from eve_bridge.routing import small_talk, toolset_router
+from eve_bridge.routing.small_talk import State
 
 HAIKU = "anthropic/claude-haiku-5.5"
 
@@ -59,7 +63,7 @@ def router() -> Recorder:
 
 
 def grader() -> Recorder:
-    from eve_bridge.grade_router import GradeAnswer
+    from eve_bridge.routing.grade_router import GradeAnswer
 
     return Recorder(GradeAnswer(0.0, 1.0))
 
@@ -280,7 +284,7 @@ def test_a_lane_turn_answers_writes_the_transcript_and_skips_the_brain(tmp_path:
     memory = FakeMemory(tmp_path / "m", profile="## How they like to talk\n- Dry humour")
     api = FakeApi([update("hey eve!", update_id=1)])
     rig = lane_rig(lane, memory=memory, api=api, toolset_mode="auto", toolset_route=route, grader=grader())
-    with caplog.at_level(logging.INFO, logger="eve_bridge.telegram"):
+    with caplog.at_level(logging.INFO, logger="eve_bridge.chat.telegram"):
         run_rig(rig)
     assert lane.calls == [("hey eve!", "Dry humour")]
     assert api.sent == [(OWNER, "Hey you.")]

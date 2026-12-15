@@ -20,8 +20,8 @@ from typing import Any
 import pytest
 from test_watch import JSON_LD_EVENT, args, make_watcher
 
-from eve_bridge import watch
-from eve_bridge.watch import FetchError
+from eve_bridge.services import watch
+from eve_bridge.services.watch import FetchError
 
 pytest.importorskip("curl_cffi")
 

@@ -16,7 +16,10 @@ from test_tool_gate import _answer
 from test_voice_agent import FakeAgent, FakeConnection, _session, _tool_call
 from test_voice_taint_gate import _until
 
-from eve_bridge import apps_mcp, chief_card, google_rest, telegram, tool_gate
+from eve_bridge.chat import telegram
+from eve_bridge.chief import chief_card
+from eve_bridge.core import tool_gate
+from eve_bridge.services import apps_mcp, google_rest
 
 
 @pytest.mark.parametrize("name,args", [

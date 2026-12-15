@@ -12,11 +12,11 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import dream as dream_mod
-from eve_bridge import records
-from eve_bridge.dream import DREAM_HOUR, MAX_NIGHTS_PER_WAKE, MAX_TRIES, Dreamer
-from eve_bridge.recall import RecallConfig
-from eve_bridge.transcripts import TranscriptConfig, Transcripts
+from eve_bridge.memory import dream as dream_mod
+from eve_bridge.memory import records
+from eve_bridge.memory.dream import DREAM_HOUR, MAX_NIGHTS_PER_WAKE, MAX_TRIES, Dreamer
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts
 
 TZ = datetime(2026, 9, 21, 12, 0).astimezone().tzinfo
 SENTINEL = "zebra-sentinel-7Q"
@@ -201,7 +201,7 @@ def test_a_failed_reconcile_is_not_marked_and_is_retried_and_marked_on_the_next_
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     d, t, calls, _ = setup(tmp_path, monkeypatch, fail_days={"2026-09-22"})
     say(t, at(22, 10), SENTINEL)
-    with caplog.at_level(logging.DEBUG, logger="eve_bridge.dream"):
+    with caplog.at_level(logging.DEBUG, logger="eve_bridge.memory.dream"):
         first = asyncio.run(d.dream("2026-09-22"))
     assert (first.dreamt, first.failed) == (False, ["reconcile"])
     assert calls.order == ["reconcile 2026-09-22"]            # nothing after a failed reconcile
@@ -220,7 +220,7 @@ def test_a_failure_is_logged_once_per_night_and_a_night_that_keeps_failing_steps
     d, t, _, _ = setup(tmp_path, monkeypatch, fail_days={"2026-09-19"})
     for day in (19, 20, 21, 22):
         say(t, at(day, 12))
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.dream"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.memory.dream"):
         for _ in range(MAX_TRIES):
             assert d.due_nights(at(23, 2))[0] == "2026-09-19"
             asyncio.run(d.dream("2026-09-19"))
@@ -385,7 +385,7 @@ def test_nothing_raises_out_of_the_loop_when_a_step_throws(
         return real(now)
 
     monkeypatch.setattr(d, "due_nights", flaky)
-    with caplog.at_level(logging.WARNING, logger="eve_bridge.dream"):
+    with caplog.at_level(logging.WARNING, logger="eve_bridge.memory.dream"):
         asyncio.run(_run_loop(d, lambda: len(dreamt_lines(d)) >= 2))
     assert wakes["n"] >= 2
     assert dreamt_lines(d) == ["2026-09-21", "2026-09-22"]    # consolidate and index failed; the nights still count

@@ -21,8 +21,9 @@ from pathlib import Path
 import pytest
 from test_notes import FakeEars, FakeTranscriber
 
-from eve_bridge import phone_call
-from eve_bridge.notes import (
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.voice import phone_call
+from eve_bridge.voice.notes import (
     SAMPLE_RATE,
     SUMMARY_PROMPT,
     Line,
@@ -41,7 +42,6 @@ from eve_bridge.notes import (
     windows,
     write_up,
 )
-from eve_bridge.recall import RecallConfig
 
 WHEN = datetime(2026, 10, 4, 9, 5)
 LOUD = struct.pack("<2400h", *([6000, -6000] * 1200))        # 100 ms at 24 kHz
@@ -452,8 +452,8 @@ def test_live_one_real_diarize_call_on_two_synthetic_voices(tmp_path: Path) -> N
     lives in tmp_path only."""
     import os
 
-    from eve_bridge.envfile import load_env_file
-    from eve_bridge.notes import OpenAINotesClient
+    from eve_bridge.core.envfile import load_env_file
+    from eve_bridge.voice.notes import OpenAINotesClient
 
     if not callable(getattr(OpenAINotesClient, "diarize", None)):
         pytest.skip("the speaker pass is off: OpenRouter has no diarizing transcriber (docs/openrouter.md)")

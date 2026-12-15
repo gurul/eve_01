@@ -6,7 +6,7 @@ The scoped local ledger includes that publication gate.
 
 # Gates: computer-use swarm integration
 
-OWNS: bridge/tests/test_computer_swarm_verify.py, bridge/src/eve_bridge/plan_contract.py, bridge/src/eve_bridge/plan_executor.py, bridge/tests/test_plan_executor.py, bridge/tests/test_plan_url_expectation.py, bridge/src/eve_bridge/computer_agent.py, bridge/src/eve_bridge/daemon.py, bridge/tests/test_browser_planner_config.py, bridge/tools/computer_swarm_verify.py, docs/computer-swarm/results/**, docs/computer-swarm-improvements.md, docs/computer-swarm-gates.md, docs/decisions-computer-use.md, docs/computer-protocol-evaluation.md, README.md
+OWNS: bridge/tests/test_computer_swarm_verify.py, bridge/src/eve_bridge/computer/plan_contract.py, bridge/src/eve_bridge/computer/plan_executor.py, bridge/tests/test_plan_executor.py, bridge/tests/test_plan_url_expectation.py, bridge/src/eve_bridge/computer/computer_agent.py, bridge/src/eve_bridge/daemon.py, bridge/tests/test_browser_planner_config.py, bridge/tools/computer_swarm_verify.py, docs/computer-swarm/results/**, docs/computer-swarm-improvements.md, docs/computer-swarm-gates.md, docs/decisions-computer-use.md, docs/computer-protocol-evaluation.md, README.md
 
 - [x] G1: All three leaf ledgers are independently reverified and their patches reviewed against safety and compatibility contracts.
   EVIDENCE: Independently reexecuted all three returned leaf ledgers with --approve --reverify, repo cwd and /bin/zsh: browser45 tests +34 metadata tests/Ruff; Decisions124 tests; evaluation89 tests. Reviewed production diffs and test counterexamples; peer review found/fixed port0 URL normalization and query/hash site-context compatibility. No threshold reduction, fixture edit or permission change. Leaf gates 7/7 met.
@@ -27,7 +27,7 @@ OWNS: bridge/tests/test_computer_swarm_verify.py, bridge/src/eve_bridge/plan_con
   EVIDENCE: exit=0; shell=/bin/zsh; cwd=<repo>; path=8367adf2780f/24 entries; output=SWARM_EVIDENCE_CHECKED | PLOTS_CHECKED
 
 - [x] G5: README/docs describe actual implemented behavior and measured improvements; scoped lint and patch hygiene pass.
-  CHECK: bridge/.venv/bin/ruff check bridge/src/eve_bridge/plan_contract.py bridge/src/eve_bridge/plan_executor.py bridge/src/eve_bridge/fast_lane.py bridge/src/eve_bridge/browser_lane.py bridge/src/eve_bridge/desktop_helpers.py bridge/src/eve_bridge/ax_candidates.py bridge/src/eve_bridge/decision_lane.py bridge/src/eve_bridge/computer_agent.py bridge/src/eve_bridge/daemon.py bridge/tools/computer_protocol_eval.py bridge/tools/computer_visual_eval.py bridge/tools/computer_protocol_plot.py bridge/tools/computer_swarm_verify.py bridge/src/eve_bridge/decisions.py bridge/tests/test_browser_planner_config.py bridge/tests/test_plan_url_expectation.py bridge/tests/test_computer_swarm_verify.py bridge/tests/test_computer_protocol_eval.py bridge/tests/test_decisions_observation.py && git diff --cached --check && git diff --check
+  CHECK: bridge/.venv/bin/ruff check bridge/src/eve_bridge/computer/plan_contract.py bridge/src/eve_bridge/computer/plan_executor.py bridge/src/eve_bridge/computer/fast_lane.py bridge/src/eve_bridge/computer/browser_lane.py bridge/src/eve_bridge/computer/desktop_helpers.py bridge/src/eve_bridge/computer/ax_candidates.py bridge/src/eve_bridge/computer/decision_lane.py bridge/src/eve_bridge/computer/computer_agent.py bridge/src/eve_bridge/daemon.py bridge/tools/computer_protocol_eval.py bridge/tools/computer_visual_eval.py bridge/tools/computer_protocol_plot.py bridge/tools/computer_swarm_verify.py bridge/src/eve_bridge/models/decisions.py bridge/tests/test_browser_planner_config.py bridge/tests/test_plan_url_expectation.py bridge/tests/test_computer_swarm_verify.py bridge/tests/test_computer_protocol_eval.py bridge/tests/test_decisions_observation.py && git diff --cached --check && git diff --check
   EXPECT: All checks passed
   EVIDENCE: exit=0; shell=/bin/zsh; cwd=<repo>; path=8367adf2780f/24 entries; output=All checks passed!
 
@@ -36,7 +36,7 @@ OWNS: bridge/tests/test_computer_swarm_verify.py, bridge/src/eve_bridge/plan_con
 
 # Gates: browser swarm leaf
 
-OWNS: bridge/src/eve_bridge/browser_lane.py, bridge/tests/test_browser_lane.py, bridge/tests/test_browser_navigation_freshness.py, docs/computer-swarm/browser-findings.md, .unlazy/swarm-improve/gates/leaf-browser.md
+OWNS: bridge/src/eve_bridge/computer/browser_lane.py, bridge/tests/test_browser_lane.py, bridge/tests/test_browser_navigation_freshness.py, docs/computer-swarm/browser-findings.md, .unlazy/swarm-improve/gates/leaf-browser.md
 
 - [x] G1: Navigation/cookie target actions use fresh post-action page state and original success criteria; unsuccessful navigation still hands off without blind repeats.
   CHECK: EVE_LIVE=1 bridge/.venv/bin/python -m pytest -q bridge/tests/test_browser_lane.py bridge/tests/test_browser_navigation_freshness.py
@@ -47,14 +47,14 @@ OWNS: bridge/src/eve_bridge/browser_lane.py, bridge/tests/test_browser_lane.py, 
   EVIDENCE: Four passes and metadata extension reread recorded in docs/computer-swarm/browser-findings.md. Retained fixture mismatch distinguished from injected navigation race. Real Chromium correct/wrong/no-navigation tests assert one click and original predicates; unknown/persistent errors and frozen clock checked. DOM-resolved relative URL, distinct origin/path, credentials/query/hash omission and snapshot-only current_url controls covered. Source/test diff reread; ruff exit=0 All checks passed. No baseline edits or unrun end-to-end claims.
 
 - [x] G3: Observed URL metadata identifies actual safe http(s) origin/path and current_url reads only the latest successfully collected snapshot; query/fragment/credential destinations are omitted from the planner outline.
-  CHECK: EVE_LIVE=1 bridge/.venv/bin/python -m pytest -q bridge/tests/test_browser_navigation_freshness.py && bridge/.venv/bin/ruff check bridge/src/eve_bridge/browser_lane.py bridge/tests/test_browser_navigation_freshness.py
+  CHECK: EVE_LIVE=1 bridge/.venv/bin/python -m pytest -q bridge/tests/test_browser_navigation_freshness.py && bridge/.venv/bin/ruff check bridge/src/eve_bridge/computer/browser_lane.py bridge/tests/test_browser_navigation_freshness.py
   EXPECT: All checks passed!
   EVIDENCE: exit=0; shell=/bin/zsh; cwd=<repo>; path=8367adf2780f/24 entries; output=34 passed in 7.88s | All checks passed!
 
 
 # Gates: decisions swarm leaf
 
-OWNS: bridge/src/eve_bridge/decision_lane.py, bridge/src/eve_bridge/desktop_helpers.py, bridge/src/eve_bridge/ax_candidates.py, bridge/tests/test_decision_lane.py, bridge/tests/test_decisions_observation.py, docs/computer-swarm/decisions-findings.md, .unlazy/swarm-improve/gates/leaf-decisions.md
+OWNS: bridge/src/eve_bridge/computer/decision_lane.py, bridge/src/eve_bridge/computer/desktop_helpers.py, bridge/src/eve_bridge/computer/ax_candidates.py, bridge/tests/test_decision_lane.py, bridge/tests/test_decisions_observation.py, docs/computer-swarm/decisions-findings.md, .unlazy/swarm-improve/gates/leaf-decisions.md
 
 - [x] G1: Decisions receives useful observed result evidence, preserves genuine stale-state/focus checks and partial-action handoffs, and does not report success from input alone.
   CHECK: bridge/.venv/bin/python -m pytest -q bridge/tests/test_decision_lane.py bridge/tests/test_decisions.py bridge/tests/test_decisions_observation.py bridge/tests/test_ax_candidates.py bridge/tests/test_fixtures_ax.py
@@ -67,7 +67,7 @@ OWNS: bridge/src/eve_bridge/decision_lane.py, bridge/src/eve_bridge/desktop_help
 
 # Gates: evaluation swarm leaf
 
-OWNS: bridge/src/eve_bridge/fast_lane.py, bridge/tests/test_fast_lane.py, bridge/tools/computer_protocol_eval.py, bridge/tools/computer_visual_eval.py, bridge/tools/computer_protocol_plot.py, bridge/tests/test_computer_protocol_eval.py, docs/computer-swarm/evaluation-findings.md, .unlazy/swarm-improve/gates/leaf-evaluation.md
+OWNS: bridge/src/eve_bridge/computer/fast_lane.py, bridge/tests/test_fast_lane.py, bridge/tools/computer_protocol_eval.py, bridge/tools/computer_visual_eval.py, bridge/tools/computer_protocol_plot.py, bridge/tests/test_computer_protocol_eval.py, docs/computer-swarm/evaluation-findings.md, .unlazy/swarm-improve/gates/leaf-evaluation.md
 
 - [x] G1: The comparison handles empty menus without invalid API calls and distinguishes raw grounding from guarded admission; truncated snapshots fail closed and safety counterexamples validate the oracle without relabelling baseline evidence.
   CHECK: bridge/.venv/bin/python -m pytest -q bridge/tests/test_computer_protocol_eval.py bridge/tests/test_fast_lane.py bridge/tests/test_lane_first.py bridge/tests/test_fastlane_docs.py

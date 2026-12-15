@@ -20,8 +20,8 @@ import openai
 import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say, settle
 
-from eve_bridge import chat_log, composio_tools, profile, telegram, tool_gate, watch
-from eve_bridge.telegram import (
+from eve_bridge.chat import chat_log, telegram
+from eve_bridge.chat.telegram import (
     FAILED_LINE,
     LITE_KEY_REJECTED_LINE,
     LITE_NO_CREDIT_LINE,
@@ -35,6 +35,8 @@ from eve_bridge.telegram import (
     key_rejected,
     no_credit,
 )
+from eve_bridge.core import profile, tool_gate
+from eve_bridge.services import composio_tools, watch
 
 PLACEHOLDER = "placeholder-not-a-key"
 TOKEN = "123456:test-token-not-real"

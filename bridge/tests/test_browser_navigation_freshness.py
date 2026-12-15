@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import browser_lane as bl
+from eve_bridge.computer import browser_lane as bl
 
 
 class NavigatingPage:

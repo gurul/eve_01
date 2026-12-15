@@ -12,7 +12,8 @@ from typing import Any
 import pytest
 from test_telegram import CFG, OWNER, STRANGER, FakeApi, FakeCreate, Rig, call, say, update
 
-from eve_bridge import america, telegram
+from eve_bridge.chat import telegram
+from eve_bridge.services import america
 
 QUESTION = "Where can I read the United States Code? This is U.S. federal."
 ARGS = {"question": "Where can I read the United States Code?", "jurisdiction": "U.S. federal"}

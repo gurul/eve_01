@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import profile
+from eve_bridge.core import profile
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 CANARY = "CANARY-NOT-A-KEY-7f3c"
@@ -29,7 +29,7 @@ BLOCKED = ("git", "clang", "xcrun", "osascript", "screencapture", "codex", "clau
 HARNESS = '''
 import json, logging, os, sys
 logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(name)s: %(message)s")
-from eve_bridge import profile
+from eve_bridge.core import profile
 
 RESULTS = {}
 HOME = os.environ["HOME"]
@@ -452,7 +452,7 @@ def test_the_log_names_programs_and_folders_never_values(box: dict[str, Path]) -
     '''
     out = run(box, body)
     assert out["results"]["git"]["ran"] is False and out["results"]["open"]["ran"] is False
-    lines = [line for line in out["log"].splitlines() if line.startswith("eve_bridge.profile")]
+    lines = [line for line in out["log"].splitlines() if line.startswith("eve_bridge.core.profile")]
     assert any("the program git" in line for line in lines) and any("~/Documents" in line for line in lines)
     assert CANARY not in out["log"] and str(box["home"]) not in out["log"]
     assert CANARY not in json.dumps(out["results"]) and str(box["home"]) not in json.dumps(out["results"])

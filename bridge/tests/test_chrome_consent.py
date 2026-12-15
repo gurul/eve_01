@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 
-from eve_bridge.chrome_consent import PRESS_TRIES, QUESTION, ConsentBroker
+from eve_bridge.computer.chrome_consent import PRESS_TRIES, QUESTION, ConsentBroker
 
 
 def rig(reply=None, *, showing_after: int = 0, never_shows: bool = False, no_telegram: bool = False,
@@ -67,7 +67,7 @@ def test_no_dialog_means_nothing_is_pressed_or_asked() -> None:
 
 
 def test_only_allow_and_cancel_can_be_pressed() -> None:
-    from eve_bridge.chrome_consent import press
+    from eve_bridge.computer.chrome_consent import press
 
     with pytest.raises(ValueError):
         asyncio.run(press("Turn off in settings"))
@@ -137,7 +137,7 @@ def test_the_dialog_is_found_in_whichever_chrome_shows_it(monkeypatch: pytest.Mo
     import subprocess
     from types import SimpleNamespace
 
-    from eve_bridge import chrome_consent
+    from eve_bridge.computer import chrome_consent
 
     heading = {"AXRole": "AXHeading", "AXTitle": chrome_consent.DIALOG_TEXT}
     allow = {"AXRole": "AXButton", "AXTitle": "Allow"}
@@ -151,7 +151,7 @@ def test_the_dialog_is_found_in_whichever_chrome_shows_it(monkeypatch: pytest.Mo
 
 
 def test_answered_at_the_mac_withdraws_the_phone_question() -> None:
-    from eve_bridge.chrome_consent import GONE_LINE
+    from eve_bridge.computer.chrome_consent import GONE_LINE
 
     b, pressed, told = _broker([True, True, False], slow_reply=True)     # the dialog vanishes while we wait
     assert asyncio.run(b.answer_own_connection()) == "answered_at_mac"
@@ -159,7 +159,7 @@ def test_answered_at_the_mac_withdraws_the_phone_question() -> None:
 
 
 def test_a_press_that_fails_while_the_dialog_is_still_up_says_why() -> None:
-    from eve_bridge.chrome_consent import PRESS_FAILED_LINE
+    from eve_bridge.computer.chrome_consent import PRESS_FAILED_LINE
 
     b, pressed, told = _broker([True], reply="yes", press_ok=False)
     assert asyncio.run(b.answer_own_connection()) == "press_failed"
@@ -193,7 +193,7 @@ def test_a_press_chrome_ignored_is_repeated_until_the_dialog_is_gone() -> None:
 
 
 def test_the_phone_wait_ends_before_the_connection_gives_up() -> None:
-    from eve_bridge import browser_lane, chrome_consent
+    from eve_bridge.computer import browser_lane, chrome_consent
 
     assert chrome_consent.ASK_TIMEOUT_SECS * 1000 < browser_lane.CONSENT_TIMEOUT_MS
 
@@ -286,7 +286,7 @@ def test_the_standing_yes_still_waits_for_chromes_own_dialog() -> None:
 @pytest.mark.parametrize("value,expect", [("allow", "allow"), (" Allow ", "allow"), ("ask", "ask"), ("", "ask"),
                                           ("yes", "ask"), (None, "ask")])
 def test_the_access_preference_is_allow_only_when_spelled_allow(value, expect) -> None:
-    from eve_bridge.chrome_consent import access_preference
+    from eve_bridge.computer.chrome_consent import access_preference
 
     env = {} if value is None else {"EVE_CHROME_ACCESS": value}
     assert access_preference(env) == expect

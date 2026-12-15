@@ -23,7 +23,8 @@ import types
 from pathlib import Path
 from unittest.mock import patch
 
-from eve_bridge import audit, jsonl_tailer
+from eve_bridge.coding import jsonl_tailer
+from eve_bridge.core import audit
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ._client import post, read_hook_input
+from ..hooks._client import post, read_hook_input
 
 
 def main() -> int:

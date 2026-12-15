@@ -8,7 +8,8 @@ adapts rather than copies, is the filter now.
 """
 from urllib.parse import urlsplit
 
-from .. import spend, tinyfish, watch
+from ..core import spend
+from ..services import tinyfish, watch
 
 RESULTS = 3
 TEXT_CHARS = 3000
@@ -18,7 +19,7 @@ def search_problems(topic, level):
     if not tinyfish.api_key():
         return [], ("TinyFish search is off. Add TINYFISH_API_KEY to ~/.config/eve-bridge/env and restart "
                     "to enable practice references.")
-    from ..web_reader import search_and_read
+    from ..computer.web_reader import search_and_read
 
     query = f"Practice problems and exercises: {str(topic)[:200]}. Level: {str(level)[:100]}"
     try:

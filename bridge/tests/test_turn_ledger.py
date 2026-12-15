@@ -11,7 +11,9 @@ from typing import Any
 import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, call, say
 
-from eve_bridge import spend, telegram, tool_gate, turn_ledger, websearch
+from eve_bridge.chat import telegram
+from eve_bridge.core import spend, tool_gate, turn_ledger
+from eve_bridge.services import websearch
 
 SENTINEL = "PURPLE-OTTER-4417"          # in the message, the tool's args, its result and the reply
 
@@ -325,7 +327,7 @@ def test_parse_day() -> None:
 
 
 def test_a_small_talk_turn_is_one_model_row_and_its_outcome(folder: Path) -> None:
-    from eve_bridge import small_talk
+    from eve_bridge.routing import small_talk
 
     async def lane(text: str, voice: str) -> small_talk.Answer:
         return small_talk.Answer(reply=f"hey {SENTINEL}", secs=0.4, model="anthropic/claude-haiku-4.5",

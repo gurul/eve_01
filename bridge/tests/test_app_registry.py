@@ -19,8 +19,11 @@ from typing import Any
 import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, say
 
-from eve_bridge import app_registry, link_chat, telegram, tool_gate
-from eve_bridge.app_registry import APPS
+from eve_bridge.apps import app_registry
+from eve_bridge.apps.app_registry import APPS
+from eve_bridge.chat import telegram
+from eve_bridge.core import tool_gate
+from eve_bridge.link import link_chat
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "bridge" / "src" / "eve_bridge"
@@ -201,7 +204,7 @@ def app_names(tools: list[dict[str, Any]]) -> list[str]:
 
 
 def voice_config(app_hubs: dict[str, Any]) -> dict[str, Any]:
-    from eve_bridge.voice_agent import VoiceConfig, session_config
+    from eve_bridge.voice.voice_agent import VoiceConfig, session_config
 
     return session_config(VoiceConfig(output="audio"), **app_hubs)["delegation"]["responses"]
 
@@ -233,7 +236,7 @@ def test_a_tool_reaches_its_apps_hub_or_its_off_reason() -> None:
 
     rig = Rig(FakeApi(), FakeCreate(), lights=Doing("lights"))
     assert asyncio.run(rig.inlet._tool("lights_set", {}, OWNER)) == {"ok": True, "by": "lights", "name": "lights_set"}
-    from eve_bridge import spotify
+    from eve_bridge.apps import spotify
 
     assert asyncio.run(rig.inlet._tool("spotify_control", {}, OWNER)) == {"ok": False, "reason": spotify.OFF_REASON}
 
@@ -289,7 +292,7 @@ def test_a_tv_command_with_the_tv_off_goes_to_the_brain(monkeypatch: pytest.Monk
     rig = Rig(FakeApi([update("turn on the tv")]), FakeCreate(say("ok")), **hubs("firetv"))
     run_rig(rig)
     assert rig.create.requests                                                   # a model turn, no "not set up" line
-    from eve_bridge import firetv
+    from eve_bridge.apps import firetv
 
     assert all(firetv.NOT_SET_UP_LINE not in text for _, text in rig.api.sent)
 
@@ -313,7 +316,7 @@ def test_the_panel_contract_example_passes_and_bad_controls_do_not() -> None:
 
 
 def test_the_mini_app_keeps_its_three_cards() -> None:
-    page = (SRC / "miniapp.py").read_text(encoding="utf-8")
+    page = (SRC / "link" / "miniapp.py").read_text(encoding="utf-8")
     assert all(f'"/api/{card}"' in page for card in ("lights", "spotify", "firetv"))
 
 
@@ -379,7 +382,7 @@ def test_a_scaffolded_app_passes_its_own_tests_and_registers(tmp_path: Path) -> 
                               cwd=tmp_path, capture_output=True, text=True, timeout=120)
         assert lint.returncode == 0, lint.stdout + lint.stderr
 
-    probe = subprocess.run([sys.executable, "-c", "from eve_bridge import app_registry as r; "
+    probe = subprocess.run([sys.executable, "-c", "from eve_bridge.apps import app_registry as r; "
                             "print(r.APPS[-1].slot, r.labels()[:4], r.check(r.APPS[-1]))"],
                            cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
     assert probe.stdout.split("\n")[0] == f"demo {TODAY_LABELS} []", probe.stdout + probe.stderr

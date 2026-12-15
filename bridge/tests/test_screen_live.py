@@ -15,8 +15,9 @@ from typing import Any, Optional
 import pytest
 from test_link_chat import FakeInlet, http, serve, store_at
 
-from eve_bridge import app_registry, link_chat, live_video, pika_rtc, screen_live
-from eve_bridge.screen_live import ScreenLive
+from eve_bridge.apps import app_registry, pika_rtc, screen_live
+from eve_bridge.apps.screen_live import ScreenLive
+from eve_bridge.link import link_chat, live_video
 
 STREAM = f"{link_chat.CONTROLS_PATH}/screen/stream"
 PANEL = f"{link_chat.CONTROLS_PATH}/screen"
@@ -442,8 +443,8 @@ def test_the_slot_has_routes_but_no_row_in_the_phones_apps_list(tmp_path: Path) 
 # ---- what the task is -----------------------------------------------------------------------------------------------
 
 def test_the_chat_says_browser_for_polar_desktop_for_any_other_body_and_nothing_with_no_task() -> None:
-    from eve_bridge.app_reflex import ReflexFirstAgent
-    from eve_bridge.telegram import TelegramInlet
+    from eve_bridge.chat.telegram import TelegramInlet
+    from eve_bridge.computer.app_reflex import ReflexFirstAgent
 
     def view(agent: Any, running: bool = True) -> str:
         return TelegramInlet.task_view(SimpleNamespace(task_running=running, _agent=agent))

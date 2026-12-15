@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import toolset_router as tr
+from eve_bridge.routing import toolset_router as tr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
@@ -115,7 +115,7 @@ def test_fit_counts_an_answer_slower_than_the_turn_budget_as_none() -> None:
 
 
 def test_the_fitted_gates_in_the_module_are_the_ones_the_eval_wrote() -> None:
-    written = json.loads((ROUTES / "toolset_gates.json").read_text(encoding="utf-8"))
+    written = json.loads(tr.GATES_FILE.read_text(encoding="utf-8"))
     assert written["gates"] == tr.GATES == tr.load_gates()
     assert set(tr.GATES) == set(tr.TOOLSETS) and all(g in tr.GRID for g in tr.GATES.values())
 
@@ -266,7 +266,7 @@ def test_the_eval_drops_a_cached_noul_for_a_toolset_that_no_longer_exists() -> N
 def test_a_router_that_answers_with_something_else_adds_nothing_and_the_keywords_stand() -> None:
     """Review, 2026-10-05: a router returning None made r.toolsets raise inside the turn's gather and the whole
     turn failed. Anything that is not a Route now counts as no answer."""
-    from eve_bridge import toolset_router as r
+    from eve_bridge.routing import toolset_router as r
 
     out = r.route_turn("whats on my calendar tmrw", "", lambda text, previous: None, timeout_s=1.0)
     assert out.jev == frozenset() and out.error == "not a route" and "calendar" in out.toolsets
@@ -281,6 +281,6 @@ def test_a_router_that_answers_with_something_else_adds_nothing_and_the_keywords
 ])
 def test_work_mail_and_calendar_open_the_workspace_where_composio_holds_them(text: str, opens: bool) -> None:
     """2026-10-05: the owner's work Gmail and calendar are Composio's (composio_tools.OTHER_ACCOUNT_TOOLKITS)."""
-    from eve_bridge import toolset_router as r
+    from eve_bridge.routing import toolset_router as r
 
     assert ("workspace" in r.keyword_toolsets(text)) is opens

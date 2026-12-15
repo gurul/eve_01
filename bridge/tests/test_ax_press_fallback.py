@@ -7,8 +7,8 @@ import json
 import pytest
 from test_desktop_helpers import Bench, _candidate
 
-from eve_bridge.ax_candidates import Snapshot, snapshot_from_raw
-from eve_bridge.desktop_helpers import _LaneAdapter
+from eve_bridge.computer.ax_candidates import Snapshot, snapshot_from_raw
+from eve_bridge.computer.desktop_helpers import _LaneAdapter
 
 REF = object()                                   # stands for the live AXUIElement
 

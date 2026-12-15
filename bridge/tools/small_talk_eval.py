@@ -36,7 +36,8 @@ from typing import Any, Optional
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from eve_bridge import openrouter, small_talk  # noqa: E402
+from eve_bridge.models import openrouter  # noqa: E402
+from eve_bridge.routing import small_talk  # noqa: E402
 
 # A fictional "How they like to talk" section as the dream writes it (records.render_profile): bullets under the
 # heading. The owner's real one, measured 2026-10-12, is 2 bullets and about 200 characters; this one is longer and

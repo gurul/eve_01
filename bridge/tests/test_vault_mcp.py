@@ -16,10 +16,10 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import codex_computer, vault_mcp
-from eve_bridge.vault import Keychain, Vault, totp
-from eve_bridge.vault_mcp import Server
-from eve_bridge.vault_native import Field
+from eve_bridge.computer import codex_computer, vault_mcp
+from eve_bridge.computer.vault import Keychain, Vault, totp
+from eve_bridge.computer.vault_mcp import Server
+from eve_bridge.computer.vault_native import Field
 
 
 class MemKeychain(Keychain):
@@ -178,7 +178,7 @@ def test_codex_threads_get_the_vault_server_only_when_the_vault_has_items(tmp_pa
     agent.vault.add("card", "Visa", {"number": CANARY["number"], "exp_month": "7", "exp_year": "2031", "cvc": "713"})
     full = agent._thread_params()
     server = full["config"]["mcp_servers"]["eve_vault"]
-    assert server["args"] == ["-I", "-m", "eve_bridge.vault_mcp"] and server["command"]
+    assert server["args"] == ["-I", "-m", "eve_bridge.computer.vault_mcp"] and server["command"]
     assert full["developerInstructions"].endswith(codex_computer.VAULT_INSTRUCTIONS)
     assert full["sandbox"] == "read-only" and full["approvalPolicy"] == "on-request"
     assert CANARY["number"] not in json.dumps(full)
@@ -242,7 +242,7 @@ def test_live_native_fill_sets_the_right_fields_with_the_browser_behind_and_unfo
     from AppKit import NSWorkspace
     from playwright.sync_api import sync_playwright
 
-    from eve_bridge.vault_native import NativeMac
+    from eve_bridge.computer.vault_native import NativeMac
 
     (tmp_path / "login.html").write_text(PAGE)
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(tmp_path))
@@ -308,7 +308,7 @@ def test_live_a_card_fills_a_payment_frame_from_another_host_inside_the_named_pa
 
     from playwright.sync_api import sync_playwright
 
-    from eve_bridge.vault_native import NativeMac
+    from eve_bridge.computer.vault_native import NativeMac
 
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(tmp_path))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)

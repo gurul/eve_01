@@ -104,7 +104,7 @@ went stale the instant it arrived — three times in one conversation (board eve
 ring, 2026-09-10). Every age check against a `dataPoll()` stamp now goes through
 `ticks::elapsedMs()` (`src/ticks.h`), which reads a stamp newer than `now` as age 0.
 
-## 3. The diary (`bridge/src/eve_bridge/diary.py`)
+## 3. The diary (`bridge/src/eve_bridge/memory/diary.py`)
 
 The old note was a caption: "a desk with a monitor and a keyboard", once per
 changed frame, with no memory. The diary gives the explorer both.

@@ -11,7 +11,7 @@ no longer any way for this code to leave a key down.
 
 from __future__ import annotations
 
-from eve_bridge.key_tap import KEY_RETURN, KeyTapper
+from eve_bridge.computer.key_tap import KEY_RETURN, KeyTapper
 
 
 class FakePoster:
@@ -41,7 +41,7 @@ def test_tap_refuses_unknown_key() -> None:
 
 
 def test_tap_next_prev_map_to_arrows() -> None:
-    from eve_bridge.key_tap import KEY_DOWN_ARROW, KEY_UP_ARROW
+    from eve_bridge.computer.key_tap import KEY_DOWN_ARROW, KEY_UP_ARROW
     k, p = _tapper()
     assert k.tap("next")
     assert k.tap("prev")
@@ -59,19 +59,19 @@ def test_tap_untrusted_posts_nothing() -> None:
 
 def test_no_poster_is_a_clean_noop(monkeypatch) -> None:
     """No Quartz (non-mac host, pyobjc missing): tap reports failure, never raises."""
-    import eve_bridge.key_tap as kt
+    import eve_bridge.computer.key_tap as kt
     monkeypatch.setattr(kt, "_quartz_poster", lambda: None)
     k = KeyTapper()
     assert not k.tap("enter")
 
 
 def test_enter_defaults_to_main_return() -> None:
-    from eve_bridge.key_tap import _enter_keycode
+    from eve_bridge.computer.key_tap import _enter_keycode
     assert _enter_keycode() == KEY_RETURN
 
 
 def test_enter_can_be_switched_to_keypad(monkeypatch) -> None:
-    from eve_bridge.key_tap import KEY_KEYPAD_ENTER, _enter_keycode
+    from eve_bridge.computer.key_tap import KEY_KEYPAD_ENTER, _enter_keycode
     monkeypatch.setenv("EVE_ENTER_KEY", "keypad")
     assert _enter_keycode() == KEY_KEYPAD_ENTER
 
@@ -83,7 +83,7 @@ def test_taps_use_the_null_event_source(monkeypatch) -> None:
     import sys
     import types
 
-    import eve_bridge.key_tap as kt
+    import eve_bridge.computer.key_tap as kt
 
     hid = object()
     sources: list[object] = []

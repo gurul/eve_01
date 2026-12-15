@@ -14,13 +14,13 @@ and it is on by default since its capture eval passed on 2026-09-29. The
 voice has only the self-context line. What is on, in shadow and off is in
 [one list](#on-shadow-and-off).
 
-Code: `bridge/src/eve_bridge/chief_card.py`, `chief_ledger.py`,
+Code: `bridge/src/eve_bridge/chief/chief_card.py`, `chief_ledger.py`,
 `chief_receipt.py`, `chief_desk.py`, `chief.py`, `chief_reflect.py` and
 `chief_replan.py`. Tests:
 `bridge/tests/test_chief_record.py`, `test_chief_receipt.py`,
 `test_chief_desk.py`, `test_chief.py`, `test_chief_reflect.py`,
 `test_chief_replan.py`, `test_telegram_chief.py`, `test_chief_eval.py` and
-`test_chief_lean.py`. The
+`test_chief_regressions.py`. The
 model: `verification/Eve/Chief.lean`.
 
 ## The card
@@ -503,7 +503,7 @@ one yes per act, the budget before each step, the push budget and quiet
 hours, no act run again after a restart without a new yes, no automatic
 retry of a one-way act, and at most 3 lessons a key.
 
-`bridge/tests/test_chief_lean.py` holds the Python to the model. It copies
+`bridge/tests/test_chief_regressions.py` holds the Python to the model. It copies
 the model's rules into Python, reads the constants from the `.lean` file,
 and first checks that the copy reproduces every worked trace Lean proved.
 Then 240 seeded traces drive the real chief with fakes: executor results of

@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import quick_answers as qa
-from eve_bridge.quick_answers import Ask, QuickAnswers, match
+from eve_bridge.routing import quick_answers as qa
+from eve_bridge.routing.quick_answers import Ask, QuickAnswers, match
 
 NOW = dt.datetime(2026, 9, 26, 16, 5, tzinfo=dt.timezone(dt.timedelta(hours=-7)))
 

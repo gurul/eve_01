@@ -11,7 +11,7 @@ Scope: Allow the owner to remember specific Computer Use grants, with matching a
   EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=5cdd84c66b04/21 entries; output=....................                                                     [100%] | 20 passed in 0.03s
 
 - [x] P3: Adapter and Telegram regression checks pass and changed code passes lint.
-  CHECK: bridge/.venv/bin/ruff check bridge/src/eve_bridge/codex_computer.py bridge/tests/test_codex_permissions.py && bridge/.venv/bin/python -m pytest -q -p no:cacheprovider bridge/tests/test_codex_computer.py bridge/tests/test_telegram.py bridge/tests/test_voice_agent.py bridge/tests/test_daemon_task_cancel.py
+  CHECK: bridge/.venv/bin/ruff check bridge/src/eve_bridge/computer/codex_computer.py bridge/tests/test_codex_permissions.py && bridge/.venv/bin/python -m pytest -q -p no:cacheprovider bridge/tests/test_codex_computer.py bridge/tests/test_telegram.py bridge/tests/test_voice_agent.py bridge/tests/test_daemon_task_cancel.py
   EXPECT: passed
   EVIDENCE: exit=0; shell=/bin/sh; cwd=<repo>; path=5cdd84c66b04/21 entries; output=..                                                                       [100%] | 146 passed in 24.88s
 

@@ -28,9 +28,9 @@ from test_chief import (
     make,
 )
 
-from eve_bridge import chief, chief_reflect
-from eve_bridge.chief_card import Card, Check, Phase, PhaseResult, Spent
-from eve_bridge.chief_reflect import Lesson, Memory, Reflector
+from eve_bridge.chief import chief, chief_reflect
+from eve_bridge.chief.chief_card import Card, Check, Phase, PhaseResult, Spent
+from eve_bridge.chief.chief_reflect import Lesson, Memory, Reflector
 
 FAILED_READ = {"ok": False, "reason": "no answer"}
 GOOD_READ = {"ok": True, "answer": "Desk A is $549.", "sources": [{"url": u} for u in LINKS], "cost_usd": 0.01}

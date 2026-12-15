@@ -10,8 +10,10 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import chief_reflect, watch, web_reader, websearch
-from eve_bridge.chief_card import Card, Phase, PhaseResult
+from eve_bridge.chief import chief_reflect
+from eve_bridge.chief.chief_card import Card, Phase, PhaseResult
+from eve_bridge.computer import web_reader
+from eve_bridge.services import watch, websearch
 
 
 def completion(data: Any) -> dict[str, Any]:

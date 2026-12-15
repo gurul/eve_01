@@ -13,10 +13,10 @@ from typing import Any, Callable, Optional
 
 import pytest
 
-from eve_bridge import memory as mem
-from eve_bridge.memory import Memory, enabled, forget_markdown, migrate
-from eve_bridge.recall import RecallConfig
-from eve_bridge.transcripts import FORGOTTEN, TranscriptConfig, Transcripts
+from eve_bridge.memory import memory as mem
+from eve_bridge.memory.memory import Memory, enabled, forget_markdown, migrate
+from eve_bridge.memory.recall import RecallConfig
+from eve_bridge.memory.transcripts import FORGOTTEN, TranscriptConfig, Transcripts
 
 TZ = datetime(2026, 9, 21, 12, 0).astimezone().tzinfo
 SENTINEL = "zebra-sentinel-7Q"
@@ -245,7 +245,7 @@ def test_memory_search_returns_three_dated_groups(tmp_path: Path, fake_records: 
 
 
 def test_hidden_words_leave_every_search_group_and_no_store_changes(tmp_path: Path) -> None:
-    from eve_bridge import records as real
+    from eve_bridge.memory import records as real
 
     index = FakeIndex([{"id": "m1", "text": f"Owner's cat is {SENTINEL}", "day": "2026-09-20", "channel": "voice"},
                        {"id": "m2", "text": f"{SENTINEL} likes the sofa", "day": "2026-09-19", "channel": "app"}])
@@ -458,7 +458,7 @@ def test_forget_apply_does_not_squash_when_nothing_was_forgotten(
 def test_forget_apply_is_not_ok_when_mem0_could_not_be_opened(
         tmp_path: Path, fake_records: FakeRecords) -> None:
     """mem0 in its retry window (or with no key) answered a forget with 0, and the index read as done."""
-    from eve_bridge.mem0_memory import Mem0Config, OwnerMemory
+    from eve_bridge.memory.mem0_memory import Mem0Config, OwnerMemory
 
     def broken(_c: Mem0Config) -> Any:
         raise ImportError("no mem0")

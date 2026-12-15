@@ -12,7 +12,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from eve_bridge import events, toolset_router, watch
+from eve_bridge.apps import events
+from eve_bridge.routing import toolset_router
+from eve_bridge.services import watch
 
 KEY = {"TICKETMASTER_API_KEY": "tm-test-key-value"}
 PACIFIC = ZoneInfo("America/Los_Angeles")       # a real zone: the query follows its daylight saving
@@ -282,7 +284,7 @@ def test_near_me_with_no_known_place_searches_everywhere_and_says_so() -> None:
 
 
 def test_here_is_the_phone_s_fresh_fix_else_the_weather_place_rounded(tmp_path: Any) -> None:
-    from eve_bridge import phone_location
+    from eve_bridge.apps import phone_location
 
     env = {"EVE_PHONE_LOCATION_FILE": str(tmp_path / "loc.json"), "EVE_WEATHER_LAT": "40.71277",
            "EVE_WEATHER_LON": "-74.00597"}

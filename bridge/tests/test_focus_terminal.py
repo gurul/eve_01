@@ -1,7 +1,7 @@
 import asyncio
 
-from eve_bridge import focus_terminal as ft
-from eve_bridge.focus_terminal import _DEFAULT_ACTIVATE_TARGETS, activate_targets
+from eve_bridge.coding import focus_terminal as ft
+from eve_bridge.coding.focus_terminal import _DEFAULT_ACTIVATE_TARGETS, activate_targets
 
 
 def test_default_targets_without_env(monkeypatch):

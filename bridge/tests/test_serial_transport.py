@@ -18,8 +18,8 @@ from typing import Any, Coroutine, TypeVar
 
 import pytest
 
-from eve_bridge import serial_transport
-from eve_bridge.serial_transport import EveSerial
+from eve_bridge.robot import serial_transport
+from eve_bridge.robot.serial_transport import EveSerial
 
 _T = TypeVar("_T")
 
@@ -495,7 +495,7 @@ class Lines:
 
 def _resets(states: list[tuple[bool, bool]]) -> list[bool]:
     """Each entry into RTS-high, DTR-low resets an ESP32-S3; True where DTR was high just before (the flashing mode)."""
-    return [prev[0] for prev, cur in zip(states, states[1:]) if cur == (False, True) and prev != cur]
+    return [prev[0] for prev, cur in zip(states, states[1:], strict=False) if cur == (False, True) and prev != cur]
 
 
 def test_the_reset_boots_the_sketch_not_the_flashing_mode(monkeypatch: pytest.MonkeyPatch) -> None:

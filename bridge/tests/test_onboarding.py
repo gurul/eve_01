@@ -24,9 +24,11 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from eve_bridge import onboarding, spend_sync, telegram
-from eve_bridge.envfile import load_env_file
-from eve_bridge.onboarding import (
+from eve_bridge.chat import telegram
+from eve_bridge.core import spend_sync
+from eve_bridge.core.envfile import load_env_file
+from eve_bridge.lite import onboarding
+from eve_bridge.lite.onboarding import (
     ComposioConnectLogin,
     OnboardingError,
     OpenRouterLogin,
@@ -836,7 +838,7 @@ def test_a_canary_key_shows_nowhere_but_the_env_file(tmp_path: Path, monkeypatch
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     caplog.set_level(logging.DEBUG)
     roots = [tmp_path, _test_dir]
-    logging.getLogger("eve_bridge.onboarding").debug("control %s", KEY)          # positive control: logs
+    logging.getLogger("eve_bridge.lite.onboarding").debug("control %s", KEY)          # positive control: logs
     (tmp_path / "control").write_text(KEY)                                          # positive control: files
     assert scan(KEY, caplog, roots) == {"logs": [f"control {KEY}"], "files": [tmp_path / "control"]}
     caplog.clear()
@@ -874,7 +876,7 @@ def test_canary_tokens_show_nowhere_but_the_token_file(tmp_path: Path, monkeypat
     monkeypatch.setattr(onboarding, "_hide", lambda *values: hidden.extend(values))
     caplog.set_level(logging.DEBUG)
     roots = [tmp_path, _test_dir]
-    logging.getLogger("eve_bridge.onboarding").debug("control %s %s", ACCESS, CLIENT_ID)
+    logging.getLogger("eve_bridge.lite.onboarding").debug("control %s %s", ACCESS, CLIENT_ID)
     assert scan(ACCESS, caplog, roots)["logs"] and scan(CLIENT_ID, caplog, roots)["logs"]     # positive control
     caplog.clear()
 

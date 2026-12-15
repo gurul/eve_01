@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from eve_bridge import _service_launchd
-from eve_bridge import notes_widget as nw
+from eve_bridge.core import _service_launchd
+from eve_bridge.robot import notes_widget as nw
 
 TODAY = date(2026, 9, 5)
 YESTERDAY = date(2026, 9, 4)
@@ -167,8 +167,8 @@ def test_a_forgotten_journal_line_is_never_shown():
 
 
 def test_the_stars_come_from_the_records_starred_page(tmp_path):
-    from eve_bridge import records
-    from eve_bridge.recall import RecallConfig
+    from eve_bridge.memory import records
+    from eve_bridge.memory.recall import RecallConfig
 
     assert nw.stars(tmp_path) == []
     cfg = RecallConfig(store=tmp_path, notes=tmp_path / "notes")

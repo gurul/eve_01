@@ -13,7 +13,7 @@ import sys
 
 import pytest
 
-from eve_bridge import _service_launchd, service
+from eve_bridge.core import _service_launchd, service
 
 
 def test_plist_parses_as_valid_plist():

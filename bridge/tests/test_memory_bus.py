@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import threading
 
-from eve_bridge.memory_bus import RECENT_PER_TOPIC, SERVICES, TOPICS, MemoryBus
+from eve_bridge.memory.memory_bus import RECENT_PER_TOPIC, SERVICES, TOPICS, MemoryBus
 
 
 def test_publish_reaches_exact_and_prefix_subscribers_only() -> None:

@@ -7,7 +7,7 @@ import json
 import tracemalloc
 from pathlib import Path
 
-from eve_bridge.audit import (
+from eve_bridge.core.audit import (
     AuditLog,
     default_path,
     format_entry,

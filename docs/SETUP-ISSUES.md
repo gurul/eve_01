@@ -29,7 +29,7 @@ there working-but-inert, which is the hardest possible thing to debug.
 service. On a USB-serial board the daemon scans Bluetooth forever:
 
 ```
-INFO eve_bridge.ble: no eve device found, retrying in 3.0s (miss #1)
+INFO eve_bridge.robot.ble: no eve device found, retrying in 3.0s (miss #1)
 ```
 
 The board is enumerated, powered, and healthy the entire time. Nothing indicates
@@ -39,7 +39,7 @@ the transport was chosen wrongly.
 time and default to serial; or refuse to install a BLE service when a known board
 is present on serial without an explicit `--transport ble`.
 
-**Owner:** `claude-pet` — `bridge/src/eve_bridge/_service_launchd.py:51-54`,
+**Owner:** `claude-pet` — `bridge/src/eve_bridge/core/_service_launchd.py:51-54`,
 `cli.py:39-52`
 
 ---

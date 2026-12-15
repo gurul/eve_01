@@ -10,8 +10,8 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge import obsbot, obsbot_usb
-from eve_bridge.obsbot import G, Obsbot, T, decode, encode
+from eve_bridge.apps import obsbot, obsbot_usb
+from eve_bridge.apps.obsbot import G, Obsbot, T, decode, encode
 
 
 class FakeUsb:

@@ -23,7 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 os.environ.setdefault("EVE_ENV_FILE", "/nonexistent-env-file")
 os.environ.pop("EVE_PROFILE", None)
 
-from eve_bridge import link_chat, telegram  # noqa: E402
+from eve_bridge.chat import telegram  # noqa: E402
+from eve_bridge.link import link_chat
 
 OPENUI, JSON = "openui", "json-render"
 

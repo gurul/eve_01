@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import obsbot_usb
-from eve_bridge.obsbot_usb import UsbCamera
+from eve_bridge.apps import obsbot_usb
+from eve_bridge.apps.obsbot_usb import UsbCamera
 
 
 class Helper:
