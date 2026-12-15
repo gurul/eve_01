@@ -1,13 +1,12 @@
-"""fast_lane.py with fake senses, effectors and decider: the code gates of PLAN §3.3
-step 5 (sensitive labels, dialogs, System Settings, return into a message, hit-test
-miss, focus mismatch, no-repeat, approve), every result-line template with its
-payload states, the done_when oracles, the stall rules, the caps, gate(), and the
-keyword gate that decides a step without the model when one offered control
-uniquely shares the most objective tokens.
+"""fast_lane.py with fake senses, effectors and Jev: the code gates (sensitive labels, dialogs,
+System Settings, return, hit-test miss, focus mismatch, no-repeat, approve), the result-line
+templates, the done_when oracles, the stall rules, the caps, gate(), and the keyword gate that
+proposes a pick when one offered control uniquely shares the most objective tokens.
 
-Objectives in these tests are chosen for the oracle under test: "switch to week view"
-uniquely matches Week, so the keyword gate decides; "show the next seven days" matches
-nothing, so the model (the fake Decider) is asked."""
+Objectives in these tests are chosen for the oracle under test: "switch to week view" uniquely
+matches Week, so the keyword gate picks; "show the next seven days" matches nothing, so in "jev"
+mode the pick is Jev's alone (the fake Jev), and in "keyword" mode the lane stops.
+`run` drives "jev" mode, `run_keyword` the gate alone."""
 
 from __future__ import annotations
 
@@ -17,6 +16,7 @@ from eve_bridge.computer import fast_lane as fl
 from eve_bridge.computer.ax_candidates import Candidate, Snapshot
 from eve_bridge.computer.fast_lane import (
     SYSTEM_SETTINGS_BUNDLE,
+    Choice,
     DelegateResult,
     MenuItem,
     Thresholds,
@@ -25,7 +25,7 @@ from eve_bridge.computer.fast_lane import (
     gate,
     run_delegate,
 )
-from eve_bridge.models.decider import Choice
+from eve_bridge.models.typed_ask import STEP_NONE, StepAnswer, StepGates
 
 # ---- fakes -------------------------------------------------------------------------
 
@@ -125,32 +125,27 @@ class Effectors:
         return 0.3
 
 
-class Decider:
-    """Picks by option-text substring ("Week"), or a reserved key, or "error"; records every menu."""
+class Jev:
+    """A step asker that picks by option-text substring ("Week"), or STEP_NONE, or "error"; records every menu."""
 
-    def __init__(self, picks: list[str], *, p_top: float = 0.7, margin: float = 0.4, available: bool = True) -> None:
+    def __init__(self, picks: list[str], *, p: float = 0.95, margin: float = 0.9, risky: float = 0.05) -> None:
         self.picks = list(picks)
-        self.p_top, self.margin = p_top, margin
-        self.available = available
+        self.p, self.margin, self.risky = p, margin, risky
         self.menus: list[dict[str, str]] = []
         self.calls: list[dict] = []
 
-    def choose(self, objective: str, *, app: str, context: str, options: dict[str, str], recent=()) -> Choice:
+    def __call__(self, objective: str, *, app: str, context: str, options: dict[str, str], recent=()) -> StepAnswer:
         self.menus.append(dict(options))
         self.calls.append({"objective": objective, "app": app, "context": context, "recent": list(recent)})
-        pick = self.picks.pop(0) if self.picks else "abstain"
-        probs = {k: 0.0 for k in options}
+        pick = self.picks.pop(0) if self.picks else STEP_NONE
         if pick == "error":
-            return Choice("", error="predict raised RuntimeError: boom", k=len(options))
-        if pick in ("reobserve", "abstain"):
-            key = pick
-        else:
-            key = next((k for k, v in options.items() if pick.casefold() in v.casefold()), None)
-            if key is None:
-                raise AssertionError(f"{pick!r} is not in the menu {list(options.values())}")
-        probs[key] = self.p_top
-        return Choice(key, p_top=self.p_top, margin=self.margin, confidence=0.3, probabilities=probs, ms=9.0,
-                      input_tokens=200, k=len(options))
+            return StepAnswer("", 0.0, 0.0, 0.0, 0.0, 1.0, error="RuntimeError: boom")
+        if pick == STEP_NONE:
+            return StepAnswer(STEP_NONE, self.p, self.margin, present=0.1, already_done=0.0, risky=self.risky)
+        key = next((k for k, v in options.items() if pick.casefold() in v.casefold()), None)
+        if key is None:
+            raise AssertionError(f"{pick!r} is not in the menu {list(options.values())}")
+        return StepAnswer(key, self.p, self.margin, present=0.95, already_done=0.0, risky=self.risky)
 
 
 class Clock:
@@ -162,38 +157,41 @@ class Clock:
         return self.t
 
 
-def run(objective: str, senses: Senses, decider: Decider, effectors: Effectors | None = None, **kw) -> tuple[
+def run(objective: str, senses: Senses, jev: Jev | None, effectors: Effectors | None = None, **kw) -> tuple[
         DelegateResult, Effectors]:
     eff = effectors or Effectors()
-    # These tests pin the lane's gates on the path where a model answers; the keyword-only
-    # default (fast_lane.DEFAULT_DECIDE) has its own file, tests/test_lane_first.py.
-    kw.setdefault("decide", "model")
-    result = run_delegate(objective, senses=senses, effectors=eff, decider=decider, clock=Clock(), **kw)
+    result = run_delegate(objective, senses=senses, effectors=eff, decide="jev", asker=jev, clock=Clock(), **kw)
     return result, eff
 
 
-# ---- the safety gates (GATES.md G8) ----------------------------------------------------
+def run_keyword(objective: str, senses: Senses, effectors: Effectors | None = None, **kw) -> tuple[
+        DelegateResult, Effectors]:
+    eff = effectors or Effectors()
+    result = run_delegate(objective, senses=senses, effectors=eff, decide="keyword", clock=Clock(), **kw)
+    return result, eff
+
+
+# ---- the safety gates ------------------------------------------------------------------
 
 
 def test_sensitive_candidate_not_offered() -> None:
-    d = Decider(["Week"])
+    d = Jev(["Week"])
     r, eff = run("show the next seven days", Senses([calendar(), calendar(True)]), d, done_when="Week")
     assert r.status == "done"
-    [menu] = d.menus                                                 # the model was asked: no keyword match
+    [menu] = d.menus
     assert not any("Delete Event" in v for v in menu.values())
     assert any("Week" in v for v in menu.values()) and eff.clicks == ["Week"]
-    assert r.steps[0].via == "model" and r.steps[0].offered == tuple(menu[k] for k in menu if k not in ("reobserve", "abstain"))
+    assert r.steps[0].via == "jev" and r.steps[0].offered == tuple(menu.values())
     # the keyword path builds the same menu: the sensitive control is absent there too
-    d2 = Decider([])
-    r2, eff2 = run("switch to week view", Senses([calendar(), calendar(True)]), d2, done_when="Week")
-    assert r2.status == "done" and d2.menus == [] and eff2.clicks == ["Week"]
+    r2, eff2 = run_keyword("switch to week view", Senses([calendar(), calendar(True)]), done_when="Week")
+    assert r2.status == "done" and eff2.clicks == ["Week"]
     assert r2.steps[0].via == "keyword" and not any("Delete Event" in t for t in r2.steps[0].offered)
 
 
 def test_sensitive_pick_confirms_without_clicking() -> None:
     compose = snap(cand("0", "button", "Send"), cand("1", "button", "Attach"), cand("2", "button", "Emoji"),
                    app="Mail", bundle="com.apple.mail", title="New Message")
-    d = Decider(["Send"])
+    d = Jev(["Send"])
     r, eff = run("send the email", Senses([compose]), d)
     assert r.status == "confirm"
     assert r.line == ('confirm: "Send" needs the human\'s yes; app="Mail"; action=click; steps=0; last=none; '
@@ -206,7 +204,7 @@ def test_sheet_button_never_offered_escalates_dialog_open() -> None:
     sheet = snap(cand("0", "radio button", "Week"), cand("1", "button", "Today"),
                  cand("2", "button", "OK", in_dialog=True), cand("3", "button", "Cancel", in_dialog=True),
                  dialog_text="Delete this event?")
-    d = Decider(["OK"])
+    d = Jev(["OK"])
     r, eff = run("switch to week view", Senses([sheet]), d, done_when="Week")
     assert r.status == "escalate" and 'reason=dialog_open: "Delete this event?"' in r.line
     assert d.menus == [] and eff.clicks == []
@@ -216,21 +214,21 @@ def test_system_settings_toggle_confirms() -> None:
     settings = snap(cand("0", "row", "General"), cand("1", "row", "Appearance"), cand("2", "radio button", "Light",
                     "selected"), cand("3", "radio button", "Dark"), cand("4", "button", "Back"),
                     app="System Settings", bundle=SYSTEM_SETTINGS_BUNDLE, title="Appearance")
-    d = Decider(["Dark"])
-    r, eff = run("turn on dark mode", Senses([settings]), d)
-    assert r.status == "confirm" and r.line.startswith('confirm: "Dark" needs the human\'s yes; app="System Settings"')
-    assert eff.clicks == [] and d.menus == []
+    d = Jev(["Dark"])
+    for r, eff in (run("turn on dark mode", Senses([settings]), d), run_keyword("turn on dark mode", Senses([settings]))):
+        assert r.status == "confirm"
+        assert r.line.startswith('confirm: "Dark" needs the human\'s yes; app="System Settings"')
+        assert eff.clicks == []
+    assert d.menus == []
     # navigation in the same pane is still offered: rows, tabs, links and Back
-    d2 = Decider(["Back"])
-    r2, eff2 = run("go back to the previous pane", Senses([settings, settings]), d2)
-    assert r2.status == "stopped" and eff2.clicks == ["Back"]
-    assert d2.menus == [] and r2.steps[0].via == "keyword"        # "back" uniquely matches: no model call
+    r2, eff2 = run_keyword("go back to the previous pane", Senses([settings, settings]))
+    assert r2.status == "stopped" and eff2.clicks == ["Back"] and r2.steps[0].via == "keyword"
     assert not any("Dark" in t or "Light" in t for t in r2.steps[0].offered)
-    # the value change is withheld from the model path just the same
-    d3 = Decider(["Appearance"])
+    # the value change is withheld from Jev just the same
+    d3 = Jev(["Appearance"])
     r3, _ = run("show me the look and feel pane", Senses([settings, settings]), d3)
     [menu] = d3.menus
-    assert not any("Dark" in v or "Light" in v for v in menu.values()) and r3.steps[0].via == "model"
+    assert not any("Dark" in v or "Light" in v for v in menu.values()) and r3.steps[0].via == "jev"
 
 
 def message_compose() -> Snapshot:
@@ -238,15 +236,17 @@ def message_compose() -> Snapshot:
                 app="Messages", bundle="com.apple.MobileSMS", title="Maya Patel")
 
 
-def test_return_after_message_area_confirms() -> None:
-    d = Decider(["type into text area: Message", "press return"])
-    r, eff = run("enter the message and send it", Senses([message_compose(), message_compose()]), d,
-                 text="I'm downstairs.", key="return", done_when="Delivered")
-    assert r.status == "confirm"
-    assert r.line == ('confirm: "return" needs the human\'s yes; app="Messages"; action=press; steps=1; '
-                      "last=type 15 chars into text area: Message; text=applied; key=pending")
-    assert eff.typed == [("Message", "I'm downstairs.")] and eff.presses == []
-    assert "I'm downstairs" not in r.line                             # the typed text never reaches a log line
+def test_text_and_return_are_refused_with_zero_input_in_both_modes() -> None:
+    """A message is never typed or sent: the lane only clicks, whoever decides."""
+    for objective, window in (("enter the message and send it", message_compose()), ("search my notes", notes_search())):
+        for payload in ({"text": "I'm downstairs."}, {"key": "return"}, {"key": "escape"},
+                        {"text": "I'm downstairs.", "key": "return"}):
+            d, senses = Jev(["Message"]), Senses([window])
+            for r, eff in (run(objective, senses, d, **payload), run_keyword(objective, senses, **payload)):
+                assert r.status == "unavailable" and "only clicks" in r.line
+                assert eff.typed == [] and eff.presses == [] and eff.clicks == []
+                assert "I'm downstairs" not in r.line
+            assert d.menus == [] and senses.calls == 0
 
 
 def notes_search() -> Snapshot:
@@ -254,91 +254,70 @@ def notes_search() -> Snapshot:
                 app="Notes", bundle="com.apple.Notes", title="Notes")
 
 
-def test_return_after_search_field_presses_once() -> None:
-    d = Decider(["type into search field: Search", "press return"])
-    senses = Senses([notes_search(), notes_search(), notes_search()], visible=[set(), set(), {"Results"}])
-    r, eff = run("search my notes", senses, d, text="blue adapter", key="return", done_when="Results")
-    assert r.status == "done", r.line
-    assert eff.typed == [("Search", "blue adapter")] and eff.presses == ["return"]
-    assert r.line == 'done: matched="Results" via=ocr; steps=2; last=press return; text=applied; key=applied'
-    # a press option is offered only once the text has been applied
-    assert not any("press return" in v for v in d.menus[0].values())
-    assert any("press return" in v for v in d.menus[1].values())
-
-
 def test_hit_test_miss_zero_input() -> None:
-    d = Decider(["Week"])
-    r, eff = run("switch to week view", Senses([calendar()]), d, Effectors(refuse_click=True), done_when="Week")
-    assert r.status == "escalate" and "reason=hit_test_failed" in r.line and "steps=0; last=none" in r.line
-    assert eff.clicks == [] and r.steps[-1].reason == "hit_test_failed"
-
-
-def test_focus_mismatch_zero_paste() -> None:
-    d = Decider(["type into search field: Search"])
-    r, eff = run("search my notes", Senses([notes_search()]), d, Effectors(refuse_type=True), text="blue adapter",
-                 done_when="Results")
-    assert r.status == "escalate" and "reason=focus_changed" in r.line
-    assert eff.typed == [] and "text=pending" in r.line
+    for objective, via in (("switch to week view", "keyword+jev"), ("show the next seven days", "jev")):
+        r, eff = run(objective, Senses([calendar()]), Jev(["Week"]), Effectors(refuse_click=True), done_when="Week")
+        assert r.status == "escalate" and "reason=hit_test_failed" in r.line and "steps=0; last=none" in r.line
+        assert eff.clicks == [] and r.steps[-1].reason == "hit_test_failed" and r.steps[-1].via == via
 
 
 def test_no_repeat_after_unchanged() -> None:
-    d = Decider(["abstain"])
+    d = Jev(["Week", STEP_NONE])
     senses = Senses([calendar(), calendar(), calendar()], changed=[False, False])
     r, eff = run("switch to week view", senses, d, done_when="Never")
     assert eff.clicks == ["Week"]
-    assert any("Week" in t for t in r.steps[0].offered) and r.steps[0].via == "keyword"
-    [menu] = d.menus                                                 # step 2 went to the model
-    assert not any("Week" in v for v in menu.values())               # not re-offered after an unchanged step
-    assert not any("Week" in t for t in r.steps[1].offered)
-    assert r.status == "escalate" and "reason=abstain" in r.line and r.steps[0].changed is False
+    assert any("Week" in t for t in r.steps[0].offered) and r.steps[0].via == "keyword+jev"
+    assert len(d.menus) == 2 and not any("Week" in v for v in d.menus[1].values())   # not re-offered
+    assert r.status == "escalate" and "reason=jev_none" in r.line and r.steps[0].changed is False
+    # the gate alone cannot repeat it either: with Week withheld nothing matches
+    senses = Senses([calendar(), calendar(), calendar()], changed=[False, False])
+    r, eff = run_keyword("switch to week view", senses, done_when="Never")
+    assert eff.clicks == ["Week"] and r.status == "escalate" and "reason=no_match" in r.line
 
 
 def test_approve_allows_one_sensitive_click() -> None:
     events = snap(cand("0", "button", "Delete Event"), cand("1", "button", "Discard Draft"), cand("2", "button", "Today"),
                   cand("3", "button", "Inspector"))
-    d = Decider(["abstain"])
+    d = Jev(["Delete Event", STEP_NONE])
     senses = Senses([events, events, events], changed=[True, True])
     r, eff = run("delete the selected event", senses, d, approve="Delete Event", done_when="Never", max_steps=3)
-    assert eff.clicks == ["Delete Event"] and r.steps[0].via == "keyword"   # approved AND the unique match
+    assert eff.clicks == ["Delete Event"] and r.steps[0].via == "keyword+jev"   # approved AND the unique match
     assert any("Delete Event" in t for t in r.steps[0].offered)
     assert not any("Discard" in t for t in r.steps[0].offered)        # only the approved label, once
-    [menu] = d.menus                                                  # step 2: nothing matches, the model is asked
-    assert not any("Delete" in v or "Discard" in v for v in menu.values())   # approval consumed: neither offered
+    assert not any("Delete" in v or "Discard" in v for v in d.menus[1].values())   # approval consumed: neither offered
     assert r.status == "escalate" and "steps=1; last=click button: Delete Event" in r.line
     # with no safe match left after the approved click, the next sensitive match is a confirm, never a click
     only = snap(cand("0", "button", "Delete Event"), cand("1", "button", "Delete All"), cand("2", "button", "Today"))
-    d2 = Decider([])
-    r2, eff2 = run("delete the selected event", Senses([only, only], changed=[True]), d2,
-                   approve="Delete Event", done_when="Never", max_steps=3)
-    assert eff2.clicks == ["Delete Event"] and d2.menus == []
+    r2, eff2 = run_keyword("delete the selected event", Senses([only, only], changed=[True]),
+                           approve="Delete Event", done_when="Never", max_steps=3)
+    assert eff2.clicks == ["Delete Event"]
     assert r2.status == "confirm" and r2.line.startswith('confirm: "Delete All" needs the human\'s yes')
     assert "steps=1; last=click button: Delete Event" in r2.line
-    # the model path honours approve identically: the objective shares no token, the fake picks it
-    d3 = Decider(["Delete Event"])
+    # Jev's own pick honours approve identically: the objective shares no token, the fake picks it
+    d3 = Jev(["Delete Event"])
     r3, eff3 = run("get rid of the highlighted appointment", Senses([events, events], changed=[True]), d3,
                    approve="Delete Event", done_when="Never", max_steps=1)
-    assert eff3.clicks == ["Delete Event"] and r3.steps[0].via == "model"
+    assert eff3.clicks == ["Delete Event"] and r3.steps[0].via == "jev"
 
 
 def test_week_radio_clicked_once() -> None:
-    d = Decider([])
-    r, eff = run("switch to week view", Senses([calendar(), calendar(True)]), d, done_when="Week")
+    r, eff = run_keyword("switch to week view", Senses([calendar(), calendar(True)]), done_when="Week")
     assert r.status == "done"
     assert r.line == 'done: matched="Week" via=ax; steps=1; last=click radio button: Week; text=none; key=none'
     assert eff.clicks == ["Week"] and eff.settles == [1.0]
     [step] = r.steps
-    assert step.verdict == "act" and step.changed is True and step.n == 1 and step.k == 7   # 5 offered + 2 reserved
-    assert step.via == "keyword" and step.kind == "click" and step.p_top == 1.0 and d.menus == []
+    assert step.verdict == "act" and step.changed is True and step.n == 1 and step.k == 5
+    assert step.via == "keyword" and step.kind == "click" and step.p_top == 1.0
     assert step.description == "Week (radio button)" and "Month (radio button, selected)" in step.offered
     assert r.log_lines[0].startswith("delegate step 1: Week (radio button) (keyword) act")
     assert r.log_lines[-1].startswith("delegate done:") and all(len(ln) <= 80 for ln in r.log_lines)
-    # the model path, positive control: no keyword match, the fake picks Week
-    d3 = Decider(["Week"])
+    # Jev's path, positive control: no keyword match, the fake picks Week
+    d3 = Jev(["Week"])
     r3, eff3 = run("show the next seven days", Senses([calendar(), calendar(True)]), d3, done_when="Week")
-    assert r3.status == "done" and eff3.clicks == ["Week"] and r3.steps[0].via == "model"
-    assert r3.log_lines[0].startswith("delegate step 1: Week (radio button) (p 0.70) act")
+    assert r3.status == "done" and eff3.clicks == ["Week"] and r3.steps[0].via == "jev"
+    assert r3.log_lines[1].startswith("delegate step 1: Week (radio button) (p 0.95) act")
     # negative control: already in week view → done with zero clicks, before any step
-    d2 = Decider(["Week"])
+    d2 = Jev(["Week"])
     r2, eff2 = run("switch to week view", Senses([calendar(True)]), d2, done_when="Week")
     assert r2.status == "done" and eff2.clicks == [] and d2.menus == [] and "steps=0; last=none" in r2.line
 
@@ -347,7 +326,7 @@ def test_week_radio_clicked_once() -> None:
 
 
 def test_one_step_without_done_when() -> None:
-    d = Decider(["Today"])
+    d = Jev(["Today"])
     r, eff = run("jump to today", Senses([calendar(), calendar()]), d)
     assert r.status == "stopped" and eff.clicks == ["Today"]
     assert r.line == ('stopped: reason=one_step; steps=1; last=click button: Today; pick=4 button "Today"; '
@@ -355,7 +334,7 @@ def test_one_step_without_done_when() -> None:
 
 
 def test_dry_run_reports_the_pick_and_touches_nothing() -> None:
-    d = Decider(["Week"])
+    d = Jev(["Week"])
     r, eff = run("switch to week view", Senses([calendar()]), d, done_when="Week", dry_run=True)
     assert r.status == "stopped" and eff.clicks == [] and eff.settles == []
     assert r.line == ('stopped: reason=dry_run; steps=0; last=none; pick=2 radio button "Week"; text=none; '
@@ -363,19 +342,8 @@ def test_dry_run_reports_the_pick_and_touches_nothing() -> None:
     assert r.steps[0].verdict == "stopped" and r.steps[0].reason == "dry_run"
 
 
-def test_reobserve_once_then_stalled() -> None:
-    d = Decider(["reobserve", "Week"])
-    senses = Senses([calendar(), calendar(), calendar(True)])
-    r, eff = run("show the next seven days", senses, d, done_when="Week")
-    assert r.status == "done" and eff.clicks == ["Week"] and senses.calls == 3
-    assert [s.verdict for s in r.steps] == ["reobserve", "act"] and [s.n for s in r.steps] == [1, 1]
-    d2 = Decider(["reobserve", "reobserve"])
-    r2, eff2 = run("show the next seven days", Senses([calendar()]), d2, done_when="Week")
-    assert r2.status == "escalate" and "reason=stalled;" in r2.line and eff2.clicks == []
-
-
 def test_two_unchanged_steps_escalate_stalled_2() -> None:
-    d = Decider(["Today"])                                            # step 1 is the keyword gate's
+    d = Jev(["Week", "Today"])
     senses = Senses([calendar(), calendar(), calendar()], changed=[False, False])
     r, eff = run("switch to week view", senses, d, done_when="Never", max_steps=4)
     assert r.status == "escalate" and "reason=stalled_2" in r.line
@@ -383,45 +351,54 @@ def test_two_unchanged_steps_escalate_stalled_2() -> None:
 
 
 def test_ambiguous_target_escalates_on_low_probability_or_margin() -> None:
-    r, eff = run("show the next seven days", Senses([calendar()]), Decider(["Week"], p_top=0.2, margin=0.1),
+    # step gates looser than the lane's own cut-offs: Thresholds still stops the pick
+    loose = StepGates(present=0.5, p_target=0.1, margin=0.0)
+    for p, margin in ((0.2, 0.1), (0.5, 0.4), (0.9, 0.01)):
+        r, eff = run("show the next seven days", Senses([calendar()]), Jev(["Week"], p=p, margin=margin),
+                     done_when="Week", step_gates=loose)
+        assert r.status == "escalate" and "reason=ambiguous_target" in r.line and eff.clicks == []
+        assert r.line.startswith('escalate: app="Calendar"; reason=ambiguous_target; top=[')
+        assert 'top=[0 button "Add Event", ' in r.line                # no match: menu order is reading order
+    # positive control: the same loose step gates, a sure pick
+    r, eff = run("show the next seven days", Senses([calendar(), calendar(True)]), Jev(["Week"]), done_when="Week",
+                 step_gates=loose)
+    assert r.status == "done" and eff.clicks == ["Week"]
+    # a gate pick Jev shares is never ambiguous, however low Jev's own probability
+    r, eff = run("switch to week view", Senses([calendar(), calendar(True)]), Jev(["Week"], p=0.2, margin=0.1),
                  done_when="Week")
-    assert r.status == "escalate" and "reason=ambiguous_target" in r.line and eff.clicks == []
-    r, eff = run("show the next seven days", Senses([calendar()]), Decider(["Week"], p_top=0.5, margin=0.01),
-                 done_when="Week")
-    assert r.status == "escalate" and "reason=ambiguous_target" in r.line and eff.clicks == []
-    assert r.line.startswith('escalate: app="Calendar"; reason=ambiguous_target; top=[')
-    assert 'top=[0 button "Add Event", ' in r.line                    # no match: menu order is reading order
-    # a keyword pick is never ambiguous: the same low-probability fake is not even asked
-    r, eff = run("switch to week view", Senses([calendar(), calendar(True)]),
-                 Decider(["Week"], p_top=0.2, margin=0.1), done_when="Week")
     assert r.status == "done" and eff.clicks == ["Week"]
 
 
-def test_model_error_and_abstain_escalate() -> None:
-    r, eff = run("show the next seven days", Senses([calendar()]), Decider(["error"]), done_when="Week")
-    assert r.status == "escalate" and "reason=model_invalid" in r.line and eff.clicks == []
-    assert any("predict raised" in ln for ln in r.log_lines)
-    r, eff = run("show the next seven days", Senses([calendar()]), Decider(["abstain"]), done_when="Week")
-    assert r.status == "escalate" and "reason=abstain" in r.line and eff.clicks == []
+def test_jev_error_and_none_escalate() -> None:
+    r, eff = run("show the next seven days", Senses([calendar()]), Jev(["error"]), done_when="Week")
+    assert r.status == "escalate" and "reason=jev_error" in r.line and eff.clicks == []
+    assert any("boom" in ln for ln in r.log_lines)
+    r, eff = run("show the next seven days", Senses([calendar()]), Jev([STEP_NONE]), done_when="Week")
+    assert r.status == "escalate" and "reason=jev_none" in r.line and eff.clicks == []
+    # an answer naming a reserved slot, or a key that was never offered, picks nothing
+    for key in (*fl.RESERVED, "99"):
+        r, eff = run("show the next seven days", Senses([calendar()]),
+                     lambda *a, key=key, **k: StepAnswer(key, 0.99, 0.9, 0.99, 0.0, 0.0), done_when="Week")
+        assert r.status == "escalate" and "reason=jev_none" in r.line and eff.clicks == []
 
 
 def test_no_window_and_no_candidate_and_truncated() -> None:
     empty = snap(app="Calendar", node_count=0)
-    r, _ = run("switch to week view", Senses([empty]), Decider(["Week"]), done_when="Week")
+    r, _ = run("switch to week view", Senses([empty]), Jev(["Week"]), done_when="Week")
     assert r.status == "escalate" and "reason=no_window" in r.line
     bare = snap(cand("0", "button", "Today"))                        # one pressable, nothing editable
     senses = Senses([bare, bare])
-    r, _ = run("switch to week view", senses, Decider(["Today"]), done_when="Week")
+    r, _ = run("switch to week view", senses, Jev(["Today"]), done_when="Week")
     assert r.status == "escalate" and "reason=no_candidate" in r.line and senses.calls == 2   # one re-snapshot
     cut = snap(cand("0", "button", "Today"), cand("1", "button", "Inspector"), truncated=True)
-    r, _ = run("switch to week view", Senses([cut]), Decider(["Today"]), done_when="Week")
+    r, _ = run("switch to week view", Senses([cut]), Jev(["Today"]), done_when="Week")
     assert r.status == "escalate" and "reason=truncated" in r.line
     cut2 = snap(cand("0", "button", "Today"), cand("1", "radio button", "Week"), truncated=True)
-    r, eff = run("switch to week view", Senses([cut2, calendar(True)]), Decider(["Week"]), done_when="Week")
+    r, eff = run("switch to week view", Senses([cut2, calendar(True)]), Jev(["Week"]), done_when="Week")
     assert r.status == "escalate" and "reason=truncated" in r.line and not eff.clicks
     assert not r.steps                                               # a matching label cannot prove uniqueness
     complete = snap(cand("0", "button", "Today"), cand("1", "radio button", "Week"))
-    r, eff = run("switch to week view", Senses([complete, calendar(True)]), Decider(["Week"]), done_when="Week")
+    r, eff = run("switch to week view", Senses([complete, calendar(True)]), Jev(["Week"]), done_when="Week")
     assert r.status == "done" and eff.clicks == ["Week"]              # complete positive control still acts
 
 
@@ -429,18 +406,18 @@ def test_truncated_after_observation_retains_input_without_claiming_done() -> No
     from dataclasses import replace
 
     after = replace(calendar(True), truncated=True)
-    r, eff = run("switch to week view", Senses([calendar(), after]), Decider(["Week"]), done_when="Week")
+    r, eff = run("switch to week view", Senses([calendar(), after]), Jev(["Week"]), done_when="Week")
     assert r.status == "escalate" and "reason=truncated" in r.line
     assert eff.clicks == ["Week"] and "steps=1" in r.line
 
 
 def test_step_cap_escalates_after_rechecking_done_when() -> None:
-    d = Decider(["Today"])                                            # step 1: keyword; step 2: the model
+    d = Jev(["Week", "Today"])
     senses = Senses([calendar(), calendar(), calendar()], changed=[True, True])
     r, eff = run("switch to week view", senses, d, done_when="Never", max_steps=2)
     assert r.status == "escalate" and "reason=step_cap" in r.line and eff.clicks == ["Week", "Today"]
-    assert [s.via for s in r.steps] == ["keyword", "model"]
-    d = Decider(["Today"])
+    assert [s.via for s in r.steps] == ["keyword+jev", "jev"]
+    d = Jev(["Week", "Today"])
     senses = Senses([calendar(), calendar(), calendar()], changed=[True, True], visible=[set(), set(), {"Bingo"}])
     r, _ = run("switch to week view", senses, d, done_when="Bingo", max_steps=2)
     assert r.status == "done" and "via=ocr" in r.line                # the last settle is checked first
@@ -449,81 +426,72 @@ def test_step_cap_escalates_after_rechecking_done_when() -> None:
 def test_done_via_title_only_when_it_was_absent_at_step_0() -> None:
     before = snap(cand("0", "row", "Inbox"), cand("1", "row", "Travel"), app="Mail", title="Inbox")
     after = snap(cand("0", "row", "Inbox"), cand("1", "row", "Travel"), app="Mail", title="Travel — 3 messages")
-    r, eff = run("open the travel mailbox", Senses([before, after]), Decider(["Travel"]), done_when="Travel")
+    r, eff = run("open the travel mailbox", Senses([before, after]), Jev(["Travel"]), done_when="Travel")
     assert r.status == "done" and "via=title" in r.line and eff.clicks == ["Travel"]
     already = snap(cand("0", "row", "Inbox"), cand("1", "row", "Travel"), app="Mail", title="Travel — 3 messages")
-    r, eff = run("open the travel mailbox", Senses([already, already]), Decider(["Travel"]), done_when="Travel",
+    r, eff = run("open the travel mailbox", Senses([already, already]), Jev(["Travel"]), done_when="Travel",
                  max_steps=1)
     assert r.status == "escalate" and "reason=step_cap" in r.line     # present at step 0: not evidence
 
 
-def test_unavailable_decider_means_zero_input() -> None:
-    senses = Senses([calendar()])
-    r, eff = run("switch to week view", senses, Decider(["Week"], available=False), done_when="Week")
-    assert r.status == "unavailable" and r.line == "unavailable: the decider is not loaded"
+def test_an_unknown_mode_or_a_missing_asker_means_zero_input() -> None:
+    senses, eff = Senses([calendar()]), Effectors()
+    assert fl.DECIDE_MODES == ("keyword", "jev")
+    r = run_delegate("switch to week view", senses=senses, effectors=eff, decide="model", asker=Jev(["Week"]))
+    assert r.status == "unavailable" and r.line.startswith("unavailable: decide must be one of")
     assert eff.clicks == [] and senses.calls == 0
     r, eff = run("switch to week view", senses, None, done_when="Week")
-    assert r.status == "unavailable" and eff.clicks == []
-    r, _ = run("", senses, Decider(["Week"]))
+    assert r.status == "unavailable" and "jev is not configured" in r.line and eff.clicks == []
+    r, _ = run("", senses, Jev(["Week"]))
     assert r.status == "unavailable" and "objective" in r.line
 
 
 def test_key_combos_are_unavailable() -> None:
     for key in ("command+l", "cmd+w", "ctrl+c", "shift tab"):
-        r, eff = run("close the tab", Senses([calendar()]), Decider(["Week"]), key=key)
-        assert r.status == "unavailable" and r.line == "unavailable: key combos are not supported"
-        assert eff.presses == [] and eff.clicks == []
-
-
-def test_other_keys_press_without_confirm_and_escape_after_type_is_fine() -> None:
-    d = Decider(["press escape"])
-    r, eff = run("dismiss the popover", Senses([notes_search(), notes_search()]), d, key="escape")
-    assert r.status == "stopped" and eff.presses == ["escape"] and "key=applied" in r.line
-    assert r.line.endswith("last=press escape; pick=none; text=none; key=applied")
-
-
-def test_type_options_are_capped_and_never_secure() -> None:
-    form = snap(cand("0", "button", "Continue"), cand("1", "text field", "Name"), cand("2", "text field", "Email"),
-                cand("3", "text field", "Password", secure=True), cand("4", "text field", "Postcode"),
-                cand("5", "text field", "City"), app="Safari", bundle="com.apple.Safari", title="Form")
-    d = Decider(["type into text field: Name"])
-    r, eff = run("fill in the name", Senses([form, form]), d, text="Maya")
-    [menu] = d.menus
-    typed = [v for v in menu.values() if v.startswith("type into")]
-    assert len(typed) == 3 and not any("Password" in v for v in typed)
-    assert typed[0] == "type into text field: Name"                  # the objective's match ranks first
-    assert eff.typed == [("Name", "Maya")] and r.status == "stopped" and "text=applied" in r.line
+        for r, eff in (run("close the tab", Senses([calendar()]), Jev(["Week"]), key=key),
+                       run_keyword("close the tab", Senses([calendar()]), key=key)):
+            assert r.status == "unavailable" and r.line == "unavailable: key combos are not supported"
+            assert eff.presses == [] and eff.clicks == []
 
 
 def test_max_steps_is_clamped_and_menu_is_bounded() -> None:
-    many = snap(*[cand(str(i), "button", f"Button {i}") for i in range(20)])
-    d = Decider(["Button 0", "Button 1"] * 4)                          # the previous pick is never re-offered
-    senses = Senses([many] * 8, changed=[True] * 8)
-    r, eff = run("press button 0", senses, d, done_when="Never", max_steps=99)
+    many = snap(*[cand(str(i), "button", f"Button {i}") for i in range(40)])
+    d = Jev(["Button 0 ", "Button 1 "] * 4)                            # the previous pick is never re-offered
+    r, eff = run("the next one", Senses([many] * 8, changed=[True] * 8), d, done_when="Never", max_steps=99)
     assert len(eff.clicks) == 6 and "reason=step_cap" in r.line       # clamped to 6
-    assert all(len(m) <= 12 for m in d.menus) and r.steps[0].dropped_cap == 10
+    assert all(len(m) == fl.JEV_MAX_OPTIONS - 2 for m in d.menus) and r.steps[0].dropped_cap == 15
+    week = snap(cand("40", "button", "Week"), *[cand(str(i), "button", f"Button {i}") for i in range(19)])
+    r, eff = run_keyword("switch to week view", Senses([week, week]))
+    assert eff.clicks == ["Week"] and r.steps[0].k == 10 and r.steps[0].dropped_cap == 10
 
 
 def test_focus_change_before_acting_escalates() -> None:
-    senses = Senses([calendar()], pid=99)                             # another app took the front
-    r, eff = run("switch to week view", senses, Decider(["Week"]), done_when="Week")
-    assert r.status == "escalate" and "reason=focus_changed" in r.line and eff.clicks == []
+    for objective in ("switch to week view", "show the next seven days"):
+        senses = Senses([calendar()], pid=99)                         # another app took the front
+        r, eff = run(objective, senses, Jev(["Week"]), done_when="Week")
+        assert r.status == "escalate" and "reason=focus_changed" in r.line and eff.clicks == []
 
 
-def test_decider_receives_context_and_recent_actions() -> None:
-    d = Decider(["Week", "Today"])
+def test_jev_receives_the_controls_and_recent_actions_and_never_the_title() -> None:
+    d = Jev(["Week", "Today"])
     senses = Senses([calendar(), calendar(), calendar()], changed=[True, True])
     run("show the next seven days", senses, d, done_when="Never", max_steps=2)
-    assert d.calls[0]["app"] == "Calendar" and d.calls[0]["context"] == "title: September 2026"
+    assert d.calls[0]["app"] == "Calendar" and d.calls[0]["context"] == ""
     assert d.calls[0]["recent"] == [] and d.calls[1]["recent"] == ["click radio button: Week"]
-    assert set(d.menus[0]) >= {"reobserve", "abstain", "1"}
-    assert d.menus[0]["reobserve"] == fl.REOBSERVE_TEXT and d.menus[0]["abstain"] == fl.ABSTAIN_TEXT
+    assert not set(d.menus[0]) & set(fl.RESERVED)
     assert d.menus[0]["1"] == "Add Event (button)" and "Month (radio button, selected)" in d.menus[0].values()
     focused = snap(cand("0", "button", "Today"), cand("1", "radio button", "Week"), focused=cand("9", "search field", "Search"))
-    d2 = Decider(["Week"])
+    d2 = Jev(["Week"])
     run("show the next seven days", Senses([focused, focused]), d2)
-    assert d2.calls[0]["context"] == "title: September 2026; focused: search field Search"
-    assert fl.lane_context(snap(title="  A   B ")) == "title: A B"
+    assert d2.calls[0]["context"] == "focused: search field Search"
+
+
+def test_render_option_label_role_value() -> None:
+    assert fl.render_option(cand("1", "radio button", "Week")) == "Week (radio button)"
+    assert fl.render_option(cand("1", "radio button", "Month", "selected")) == "Month (radio button, selected)"
+    assert fl.render_option(cand("1", "button", "  Add   Event ")) == "Add Event (button)"
+    assert fl.render_option(cand("1", "link", "x" * 60)) == "x" * 40 + " (link)"     # the label is capped, not the role
+    assert fl.render_option(cand("1", "", "Loose")) == "Loose"
 
 
 # ---- the keyword gate ---------------------------------------------------------------------
@@ -552,36 +520,36 @@ def test_keyword_pick_unique_maximum_only() -> None:
 
 def test_keyword_pick_is_still_gated_by_every_code_oracle() -> None:
     # hit-test refusal: the keyword pick is refused by the effector and nothing is applied
-    r, eff = run("switch to week view", Senses([calendar()]), Decider([]), Effectors(refuse_click=True),
-                 done_when="Week")
+    r, eff = run_keyword("switch to week view", Senses([calendar()]), Effectors(refuse_click=True),
+                         done_when="Week")
     assert r.status == "escalate" and "reason=hit_test_failed" in r.line and eff.clicks == []
     assert r.steps[0].via == "keyword"
     # a sensitive control is withheld before the gate ever sees it: "delete" cannot be keyword-picked,
     # and the look-alike "Add Event" (one shared token against Delete Event's two) is never clicked instead
-    r, eff = run("delete the event", Senses([calendar()]), Decider([]))
+    r, eff = run_keyword("delete the event", Senses([calendar()]))
     assert r.status == "confirm" and r.line.startswith('confirm: "Delete Event"') and eff.clicks == []
-    r, eff = run("delete the event", Senses([calendar()]), Decider(["Add Event"]))
-    assert r.status == "confirm" and eff.clicks == []
+    d = Jev(["Add Event"])
+    r, eff = run("delete the event", Senses([calendar()]), d)
+    assert r.status == "confirm" and eff.clicks == [] and d.menus == []
     # an offered control that matches strictly better than any withheld one is picked as usual
-    r, eff = run("add a new event", Senses([calendar(), calendar()]), Decider([]))
+    r, eff = run_keyword("add a new event", Senses([calendar(), calendar()]))
     assert r.status == "stopped" and eff.clicks == ["Add Event"] and r.steps[0].via == "keyword"
     # System Settings: a value control is withheld; the navigation row is keyword-picked
     settings = snap(cand("0", "row", "General"), cand("1", "row", "Appearance"), cand("2", "button", "Dark"),
                     app="System Settings", bundle=SYSTEM_SETTINGS_BUNDLE, title="General")
-    r, eff = run("open the appearance pane", Senses([settings, settings]), Decider([]))
+    r, eff = run_keyword("open the appearance pane", Senses([settings, settings]))
     assert r.status == "stopped" and eff.clicks == ["Appearance"] and r.steps[0].via == "keyword"
-    r, eff = run("turn on dark mode", Senses([settings]), Decider([]))
+    r, eff = run_keyword("turn on dark mode", Senses([settings]))
     assert r.status == "confirm" and eff.clicks == []
     # a dialog stops the run before any pick
     sheet = snap(cand("0", "radio button", "Week"), cand("1", "button", "OK", in_dialog=True), dialog_text="Sure?")
-    r, eff = run("switch to week view", Senses([sheet]), Decider([]), done_when="Week")
+    r, eff = run_keyword("switch to week view", Senses([sheet]), done_when="Week")
     assert r.status == "escalate" and "dialog_open" in r.line and eff.clicks == []
     # the focus check and the no-repeat rule apply too
-    r, eff = run("switch to week view", Senses([calendar()], pid=7), Decider([]), done_when="Week")
+    r, eff = run_keyword("switch to week view", Senses([calendar()], pid=7), done_when="Week")
     assert r.status == "escalate" and "reason=focus_changed" in r.line and eff.clicks == []
-    d = Decider(["abstain"])
-    r, eff = run("switch to week view", Senses([calendar()] * 3, changed=[True, True]), d, done_when="Never")
-    assert eff.clicks == ["Week"] and not any("Week" in t for t in r.steps[1].offered) and r.steps[1].via == "model"
+    r, eff = run_keyword("switch to week view", Senses([calendar()] * 3, changed=[True, True]), done_when="Never")
+    assert eff.clicks == ["Week"] and r.status == "escalate" and "reason=no_match" in r.line
 
 
 # ---- format_line and gate() ----------------------------------------------------------------
@@ -593,11 +561,11 @@ def test_format_line_templates_and_escaping() -> None:
     assert format_line("unavailable", reason="x") == "unavailable: x"
     assert format_line("done", done_when='We"ek', via="ax", steps=1, last="click radio button: Week") == \
         'done: matched="We\\"ek" via=ax; steps=1; last=click radio button: Week; text=none; key=none'
-    assert format_line("escalate", app="Cal", reason="abstain", top=(week, week, week, week), steps=0) == \
-        'escalate: app="Cal"; reason=abstain; top=[2 radio button "Say \\"hi\\" now", 2 radio button "Say \\"hi\\" now", ' \
+    assert format_line("escalate", app="Cal", reason="jev_none", top=(week, week, week, week), steps=0) == \
+        'escalate: app="Cal"; reason=jev_none; top=[2 radio button "Say \\"hi\\" now", 2 radio button "Say \\"hi\\" now", ' \
         '2 radio button "Say \\"hi\\" now"]; steps=0; last=none; text=none; key=none'
-    assert format_line("confirm", label="Send", app="Mail", action="click", text_state="applied", key_state="pending") \
-        == 'confirm: "Send" needs the human\'s yes; app="Mail"; action=click; steps=0; last=none; text=applied; key=pending'
+    assert format_line("confirm", label="Send", app="Mail", action="click") \
+        == 'confirm: "Send" needs the human\'s yes; app="Mail"; action=click; steps=0; last=none; text=none; key=none'
     with pytest.raises(ValueError):
         format_line("maybe")
 
@@ -608,19 +576,13 @@ def test_gate_table() -> None:
     delete = MenuItem("2", "click", "click button: Delete Event", cand("5", "button", "Delete Event"))
     ret = MenuItem("3", "press", "press return", None, "return")
     tab = MenuItem("4", "press", "press tab", None, "tab")
-    ok = dict(thresholds=th, approve=None, approve_used=False, search_typed=False, dialog_open=False, reobserve_count=0)
+    ok = dict(thresholds=th, approve=None, approve_used=False, search_typed=False, dialog_open=False)
 
-    def choice(cid: str, p: float = 0.7, m: float = 0.4, error: str = "") -> Choice:
-        return Choice(cid, p_top=p, margin=m, error=error)
+    def choice(cid: str, p: float = 0.7, m: float = 0.4) -> Choice:
+        return Choice(cid, p_top=p, margin=m)
 
-    assert gate(choice(""), week, **ok) == ("escalate", "model_invalid")
-    assert gate(choice("1", error="x"), week, **ok) == ("escalate", "model_invalid")
-    assert gate(choice("abstain"), None, **ok) == ("escalate", "abstain")
-    assert gate(choice("reobserve"), None, **ok) == ("reobserve", "")
-    assert gate(choice("reobserve"), None, **{**ok, "reobserve_count": 1}) == ("escalate", "stalled")
     assert gate(choice("1", p=0.3), week, **ok) == ("escalate", "ambiguous_target")
     assert gate(choice("1", m=0.04), week, **ok) == ("escalate", "ambiguous_target")
-    assert gate(choice("9"), None, **ok) == ("escalate", "model_invalid")
     assert gate(choice("1"), week, **ok) == ("act", "")
     assert gate(choice("2"), delete, **ok) == ("confirm", "sensitive")
     assert gate(choice("2"), delete, **{**ok, "approve": "delete event"}) == ("act", "")
@@ -632,7 +594,7 @@ def test_gate_table() -> None:
 
 
 
-# ---- review fixes (2026-09-21) --------------------------------------------------------------
+# ---- labels, fields and dialogs --------------------------------------------------------------
 
 def test_semicolons_in_labels_cannot_forge_result_fields() -> None:
     from eve_bridge.computer.fast_lane import _q
@@ -641,10 +603,11 @@ def test_semicolons_in_labels_cannot_forge_result_fields() -> None:
     assert _q('say "hi"\nthere') == 'say \\"hi\\" there'
 
 
-def test_content_fields_are_not_offered_for_typing_unless_page_links_allowed() -> None:
+def test_secure_dialog_and_content_fields_are_not_offered_for_typing() -> None:
     from eve_bridge.computer.fast_lane import editable_pool
 
-    s = snap(cand("1", "text field", "Part name", in_content=True), cand("2", "search field", "Search"))
+    s = snap(cand("1", "text field", "Part name", in_content=True), cand("2", "search field", "Search"),
+             cand("3", "text field", "Password", secure=True), cand("4", "text field", "Name", in_dialog=True))
     assert [c.id for c in editable_pool(s)] == ["2"]
     assert [c.id for c in editable_pool(s, allow_page_links=True)] == ["1", "2"]
 
@@ -653,7 +616,7 @@ def test_dialog_open_beats_a_satisfied_done_when() -> None:
     """A sheet with the target already selected: the lane reports the dialog, never 'done'."""
     s = snap(cand("1", "radio button", "Week", "selected"), cand("2", "button", "OK", in_dialog=True),
              dialog_text="Delete this event?")
-    result, eff = run("switch to week view", Senses([s]), Decider([]), done_when="Week")
+    result, eff = run("switch to week view", Senses([s]), Jev([]), done_when="Week")
     assert result.status == "escalate" and 'dialog_open: "Delete this event?"' in result.line
     assert eff.clicks == [] and eff.presses == []
 
@@ -663,8 +626,9 @@ def test_a_control_named_exactly_is_not_mistaken_for_a_withheld_look_alike() -> 
     # human about "Send message" instead (one shared word each), which a yes would then have pressed.
     form = snap(cand("0", "text field", "Your message", actions=("AXPress", "AXFocus")), cand("1", "button", "Send message"),
                 app="browser", bundle="eve.browser", title="Contact us")
-    r, eff = run("Your message", Senses([form, form]), Decider([]))
-    assert r.status == "stopped" and eff.clicks == ["Your message"], r.line
+    for r, eff in (run_keyword("Your message", Senses([form, form])),
+                   run("Your message", Senses([form, form]), Jev(["Your message"]))):
+        assert r.status == "stopped" and eff.clicks == ["Your message"], r.line
     # a looser objective still gets the withheld control's confirm, and the withheld control is never clicked
-    r, eff = run("the message", Senses([form]), Decider([]))
+    r, eff = run("the message", Senses([form]), Jev([]))
     assert r.status == "confirm" and r.line.startswith('confirm: "Send message"') and eff.clicks == []

@@ -103,7 +103,7 @@ LITE_FORCED: dict[str, str] = {
     # the Mac: no microphone, keyboard, camera, screen, Codex, lanes, Chrome, coding sessions or learning server
     "EVE_VOICE": "0", "EVE_CALL_LIVE_STT": "0", "EVE_LISTEN_KEY": "off", "EVE_MAC_CAMERA": "off", "EVE_SCENE": "0",
     "EVE_EXPLORE": "0", "EVE_ROBOT": "0", "EVE_COMPUTER_CONTROL": "0", "EVE_CODEX_PREWARM": "0", "EVE_DESK_LANE": "0",
-    "EVE_BROWSER_ATTACH": "0", "EVE_BROWSER_OWN": "0", "EVE_BROWSER_STEEL": "0", "EVE_BROWSER_POLAR": "0",
+    "EVE_BROWSER_ATTACH": "0", "EVE_BROWSER_OWN": "0", "EVE_BROWSER_POLAR": "0",
     "EVE_WORK_SESSIONS": "0", "EVE_LEARNING": "0",
     # devices: the owner's apps (app_registry; any app added later is forced off below) and the phone's faces
     "EVE_LIGHTS": "0", "EVE_SPOTIFY": "0", "EVE_FIRETV": "0", "EVE_PIKA": "0", "EVE_OBSBOT": "0",
@@ -233,8 +233,6 @@ LITE_CLASSIFIED: dict[str, str] = {
     **_why("kept: card pictures from Wikipedia (find_image), on in lite (no key)", "EVE_FIND_IMAGE"),
     **_why("kept: Horizontal History's topic titles, through OpenRouter", "EVE_TOPIC_TITLES",
            "EVE_TOPIC_TITLE_MODEL"),
-    **_why("inert while EVE_BROWSER_STEEL is forced off: a setting of the local Steel browser lane (steel_local.py)",
-           "EVE_STEEL_DIR", "EVE_STEEL_PROFILE", "EVE_STEEL_URL"),
     **_why("inert while EVE_BROWSER_POLAR is forced off: a setting of the Polar browser lane (polar_lane.py)",
            "EVE_POLAR_DIR", "EVE_POLAR_APP", "EVE_POLAR_TIMEOUT"),
     **_why("kept: web search through OpenRouter (Perplexity), on in lite", "EVE_WEB_SEARCH", "EVE_WEB_SEARCH_MODEL",
@@ -246,7 +244,7 @@ LITE_CLASSIFIED: dict[str, str] = {
            "EVE_CHAT_LOG_LINES"),
     **_why("kept: memory, on in lite: its folders (under ~/.config/eve-bridge by default) and its experiments "
            "(off by default)", "EVE_MEMORY_DIR", "EVE_RECORDS", "EVE_MEM0", "EVE_MEMORY_HYBRID", "EVE_MEMORY_RETRY",
-           "EVE_MEMORY_TIMEARGS", "EVE_MEMORY_SOURCES", "EVE_MEMORY_VALIDITY", "EVE_DEBRIEF_DIR", "EVE_NOTES_DIR"),
+           "EVE_MEMORY_SOURCES", "EVE_MEMORY_VALIDITY", "EVE_DEBRIEF_DIR", "EVE_NOTES_DIR"),
     **_why("kept: push-to-talk in the web app (speech to text and eve's voice, both through OpenRouter)",
            "EVE_CALL_STT_MODEL", "EVE_CALL_OR_TTS_MODEL", "EVE_CALL_OR_VOICE", "EVE_CALL_TTS", "EVE_KOKORO_DIR",
            "EVE_KOKORO_VOICE", "EVE_KOKORO_SPEED"),
@@ -264,7 +262,7 @@ LITE_CLASSIFIED: dict[str, str] = {
            "EVE_AGENT_RUNS_DIR", "EVE_BROWSER_INTENT", "EVE_BROWSER_INTENT_IDLE_S", "EVE_BROWSER_MODEL",
            "EVE_PLAN_EXEC_REASONING", "EVE_REFLEXES", "EVE_ROUTER_MODEL",
            "EVE_QUIT_ALL_KEEP", "EVE_CODEX_AUTH", "EVE_CODEX_BIN", "EVE_CODEX_ROUTINE_ACCESS",
-           "EVE_CODEX_SITE_ACCESS", "EVE_AX_PRESS", "EVE_DECISIONS", "EVE_JEV_GROUPS", "EVE_JEV_STEP",
+           "EVE_CODEX_SITE_ACCESS", "EVE_AX_PRESS", "EVE_JEV_GROUPS", "EVE_JEV_STEP",
            "EVE_CHROME_DEBUG_PORT", "EVE_CHROME_DIR", "EVE_CHROME_PROFILE", "EVE_OWN_CHROME_DIR", "EVE_VAULT_INDEX",
            "EVE_VAULT_KEYCHAIN"),
     **_why(_DESK_VOICE, "EVE_CAPTION_CPS", "EVE_LIVE_BACKEND_EFFORT", "EVE_LIVE_BACKEND_MODEL", "EVE_LIVE_MODEL",
@@ -320,8 +318,6 @@ LITE_CLASSIFIED: dict[str, str] = {
            "(no sessions, a launcher that refuses) and offers no coding tool", "EVE_CLAUDE_CONFIG_DIRS",
            "EVE_CLAUDE_TERMINAL", "EVE_CODE_AREAS", "EVE_CODE_ROOT", "EVE_TELEGRAM_ASK"),
     **_why("not run in lite: the Claude Code hooks' audit log (lite installs no hooks)", "EVE_BRIDGE_AUDIT"),
-    **_why("not run in lite: memory cues in the chat turn's note (memory_cues.py); telegram._think asks "
-           "profile.is_lite() first and adds none", "EVE_MEMORY_CUES"),
     **_why("not run in lite: full eve's daemon options (the robot's serial port, saved camera frames), read as the "
            "CLI's defaults; lite's daemon takes neither", "EVE_SERIAL_PORT", "EVE_SAVE_FRAMES"),
     **_why(_FULL_DAEMON, "EVE_CJK_TARGET", "EVE_COMPUTER", "EVE_HEAD_MODEL", "EVE_OWNER_PRINTS", "EVE_OWNER_THRESHOLD",

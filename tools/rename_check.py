@@ -23,10 +23,10 @@ FROZEN = {
     "bridge/tests/fixtures/chief/replan_holdout.json",
     "bridge/tests/fixtures/grade_holdout.json",
     "bridge/tests/fixtures/memory_eval/questions.json",
-    "docs/computer-protocol-eval/browser/runs-gpt-6-astra.jsonl",
-    "docs/computer-protocol-eval/browser/runs-gpt-6-luna.jsonl",
-    "docs/computer-protocol-eval/browser/runs-gpt-6-sol.jsonl",
-    "docs/computer-protocol-eval/visual.json",
+    "docs/history/computer-protocol-eval/browser/runs-gpt-6-astra.jsonl",
+    "docs/history/computer-protocol-eval/browser/runs-gpt-6-luna.jsonl",
+    "docs/history/computer-protocol-eval/browser/runs-gpt-6-sol.jsonl",
+    "docs/history/computer-protocol-eval/visual.json",
 }
 # The chat bundle carries ci-info's list of CI vendors; one of them is a CI service that shares the old name.
 KEPT = re.compile(r"PlistBu" + r"ddy|claude-desktop-bu" + r"ddy"

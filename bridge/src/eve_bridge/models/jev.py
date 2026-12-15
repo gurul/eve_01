@@ -1,15 +1,13 @@
-"""TypeSafe's Jev behind decider.Decider's `predict(state, questions)` seam.
+"""TypeSafe's Jev: a hosted typed-decision model behind `predict(state, questions)`.
 
-`decider.Decider` is written against the System One signature, and Jev speaks that
-signature over HTTP: `{"model", "state", "questions"}` in, `{"answers": {qid: {...}}}`
-out, each `choice` answer carrying `choice` + `probabilities` + `confidence`. That is
-the envelope `Decider._parse_choice` already parses, so this module is a transport, not
-a translation — `predict` hands the decoded body straight back.
+Jev speaks the System One signature over HTTP: `{"model", "state", "questions"}` in,
+`{"answers": {qid: {...}}}` out, each `choice` answer carrying `choice` + `probabilities` +
+`confidence`. This module is a transport, not a translation: `predict` hands the decoded body
+straight back, and each caller reads its own answers (typed_ask.py and the routers).
 
 The shape is taken from browser-use/jev-ultrafast (MIT, `jev_ultrafast/model.py`), which
 posts to the same service: `state` may be a dict, `criteria` values may be dicts, and
-`answers` is keyed by the question id the caller chose. Its `validate_choice` is the same
-set of assertions `_parse_choice` makes, so an answer that passes there passes here.
+`answers` is keyed by the question id the caller chose.
 
 TWO ROUTES, one envelope:
   "typesafe"   POST https://api.typesafe.ai/v1/systemone      Bearer TYPESAFE_API_KEY
@@ -17,14 +15,8 @@ TWO ROUTES, one envelope:
 The first is the one jev-ultrafast exercises and the default here. The second is alpha;
 it answers in the same envelope and is the route this Mac runs (2026-09-21: the head
 classifier, the request router, and tools/jev_step_eval.py's 155 four-question requests
-with 26 options each, 234 ms p50). A different envelope would read as `error`, never a
+with 26 options each, 234 ms p50). A different envelope would read as an error, never a
 wrong click.
-
-WHAT THIS CHANGES ABOUT THE BUDGET: `Decider` trims the tail of the option list before
-predict to fit a small decision head (its default is 256 tokens). Jev takes 32k. The
-budgets below are set past any real AX menu, so `trim_options` never drops an option and
-`overflow` never fires — the two numbers fast_lane.py gates on stay about the model, not
-about the wrapper.
 
 WHAT IT COSTS: Jev is a network call; TypeSafe publish 70-500 ms, this Mac measures 234 ms
 p50, and jev-ultrafast's 7.07 s is one whole 11-action browser task (about 0.64 s an
@@ -43,7 +35,6 @@ from __future__ import annotations
 import json
 import logging
 import math
-import os
 import threading
 import time
 import urllib.error
@@ -51,7 +42,6 @@ import urllib.request
 from typing import Any, Callable, Mapping, Optional
 
 from ..core import pricing, spend
-from ..models.decider import WARMUP_CONTEXT, WARMUP_OBJECTIVE, WARMUP_OPTIONS, Decider
 
 ROUTES = {
     "typesafe": ("https://api.typesafe.ai/v1/systemone", "TYPESAFE_API_KEY", "jev-latest"),
@@ -59,14 +49,12 @@ ROUTES = {
 }
 DEFAULT_ROUTE = "typesafe"
 DEFAULT_TIMEOUT_S = 3.0        # a click-path budget, not jev-ultrafast's 25 s browser budget
-MAX_LEN = 32000                # Jev 1.13 context, per OpenRouter's /models endpoint (2026-09-21)
-HEAD_MAX_LEN = 30000           # past any real AX menu: trim_options must never drop an option
 RETRY_STATUS = frozenset({429, 500, 502, 503, 529})
 RETRIES = 2                    # jev-ultrafast retries twice with 0.5 s * 2**n; one click step affords less
 
 
 class JevError(RuntimeError):
-    """One line, no traceback: `Decider.choose` turns this into `Choice.error`."""
+    """One line, no traceback: each asker turns this into an abstention."""
 
 
 class Meter:
@@ -162,7 +150,7 @@ def make_predict(
     """A `predict(state, questions)` that posts one decision request and returns the body.
 
     `opener` takes urllib's `(request, timeout=...)` so the tests run without a socket.
-    Raises JevError on anything that is not a decoded JSON object; `Decider` catches it.
+    Raises JevError on anything that is not a decoded JSON object; the asker catches it.
     """
     send = opener or urllib.request.urlopen
 
@@ -202,14 +190,13 @@ def make_predict(
 
 
 def normalize(payload: dict[str, Any], questions: Mapping[str, Any]) -> dict[str, Any]:
-    """The body as `Decider` reads it: `{"answers": {qid: answer}, "usage": {...}}`.
+    """The body as the askers read it: `{"answers": {qid: answer}, "usage": {...}}`.
 
     TypeSafe's own service already answers in that envelope (jev_ultrafast/model.py reads
     `result["answers"][qid]`), and so does OpenRouter's /api/alpha/decisions (the route this
     Mac runs), so the common path returns `payload` untouched. The one shape worth accepting
     beside it is the answers keyed at the top level. Anything else is passed through unchanged
-    and fails in `_parse_choice` as "predict returned no answer", which the lane reads as
-    unavailable — a wrong envelope must never become a click.
+    and holds no answer the asker can read, so it abstains — a wrong envelope must never become a click.
     """
     if isinstance(payload.get("answers"), dict):
         return payload
@@ -218,36 +205,3 @@ def normalize(payload: dict[str, Any], questions: Mapping[str, Any]) -> dict[str
         rest = {k: v for k, v in payload.items() if k not in keys}
         return {**rest, "answers": {k: payload[k] for k in keys}}
     return payload
-
-
-def load(
-    *,
-    env: Optional[Mapping[str, str]] = None,
-    style: str = "jev",
-    route: str = "",
-    timeout_s: float = 0.0,
-    opener: Optional[Callable[..., Any]] = None,
-) -> Decider:
-    """A `Decider` backed by Jev, warmed up once so `available` means a real answer came back.
-
-    The warm-up menu is decider.WARMUP_OPTIONS; any failure is a RuntimeError with one line.
-    """
-    t0 = time.perf_counter()
-    source = env if env is not None else os.environ
-    seconds = timeout_s or timeout_from_env(source)
-    try:
-        url, key, model = route_config(source, route)
-    except JevError as e:
-        raise RuntimeError(str(e)) from None
-    decider = Decider(
-        make_predict(url, key, model, timeout_s=seconds, opener=opener),
-        max_len=MAX_LEN, head_max_len=HEAD_MAX_LEN, style=style,
-    )
-    decider.load_ms = (time.perf_counter() - t0) * 1000.0
-    t1 = time.perf_counter()
-    warm = decider.choose(WARMUP_OBJECTIVE, app="Calendar", context=WARMUP_CONTEXT, options=WARMUP_OPTIONS)
-    decider.warm_ms = (time.perf_counter() - t1) * 1000.0
-    if warm.error:
-        raise RuntimeError(f"jev warm-up predict failed: {warm.error}")
-    decider.available = True
-    return decider

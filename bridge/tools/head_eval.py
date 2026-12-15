@@ -3,7 +3,7 @@
 
 Today "hey eve, look left" goes voice → gpt-6-astra backend → `move_head(yaw, pitch, relative)`:
 about 3.2 s from the end of the words to the head moving (daemon log, 2026-09-20 16:42). The pose
-is a closed set, so this asks two cheaper deciders the same question on the same utterances
+is a closed set, so this scores two cheaper ways to pick it on the same utterances
 (tests/fixtures/routes/head_moves.json, written by an author who saw no code):
 
     rule   a keyword parser, microseconds, nothing leaves the Mac
@@ -11,16 +11,15 @@ is a closed set, so this asks two cheaper deciders the same question on the same
 
     .venv/bin/python tools/head_eval.py                 # the rule
     .venv/bin/python tools/head_eval.py --model jev      # asked in its own idiom (typed_ask.py), cut-offs fitted
-    .venv/bin/python tools/head_eval.py --model jev --uniform    # the contrast: one 16-option question, p ≥ 0.80
 
-A native arm is scored honestly: the utterances are split in two by position (even = calibration, odd =
+Jev is scored honestly: the utterances are split in two by position (even = calibration, odd =
 test); the model's cut-offs are fitted on the calibration half (typed_ask.fit_gates, zero false moves
 allowed) and every number printed as "test" comes from the half the cut-offs never saw.
 
 Two numbers matter. `false moves`: a "none" utterance ("scroll down", "look up the weather", "I feel
 down today") that got a pose — the head twitching at ordinary speech is the failure nobody forgives.
-`pose accuracy`: of the real pose commands, how many got exactly the right pose. A model acts only
-at p ≥ 0.80; below that it abstains, and an abstention is "none" (the backend then decides as today).
+`pose accuracy`: of the real pose commands, how many got exactly the right pose. Below its cut-offs
+Jev abstains, and an abstention is "none" (the backend then decides as today).
 """
 
 from __future__ import annotations
@@ -32,30 +31,11 @@ import statistics
 import sys
 import time
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 DATA = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "routes" / "head_moves.json"
-ACT_AT = 0.80
-OPTIONS = {
-    "left": "turn the robot's head to its left",
-    "right": "turn the robot's head to its right",
-    "up": "tilt the robot's head up",
-    "down": "tilt the robot's head down",
-    "center": "face the owner again, look straight ahead",
-    "far_left": "turn the head all the way to the left, as far as it goes",
-    "far_right": "turn the head all the way to the right, as far as it goes",
-    "bit_left": "nudge the head a little more to the left",
-    "bit_right": "nudge the head a little more to the right",
-    "bit_up": "nudge the head a little more up",
-    "bit_down": "nudge the head a little more down",
-    "desk": "look down at the desk or the table",
-    "ceiling": "look straight up at the ceiling",
-    "none": "not a request to move the robot's head: a computer request, a question, or just talk",
-    "reobserve": "the words are unclear",
-    "abstain": "none of these",
-}
 
 HEAD_VERB = re.compile(r"\b(look|turn|face|tilt|pan|swivel|rotate|point|nod|head|eyes|gaze|glance|peek|swing)\b")
 NOT_HEAD = re.compile(
@@ -105,24 +85,6 @@ def raw_predict():
     return jev.make_predict(url, key, model, timeout_s=8.0)
 
 
-def load_uniform() -> Callable[[str], tuple[str, float, float]]:
-    """The contrast arm: the same 16-option question through decider.Decider."""
-    from eve_bridge.core.envfile import load_env_file
-
-    load_env_file()
-    from eve_bridge.models import jev
-
-    decider = jev.load(style="compact")
-
-    def choose(text: str) -> tuple[str, float, float]:
-        t0 = time.perf_counter()
-        c = decider.choose("what head movement is the robot being asked for?", app="eve",
-                           context=f"the owner said: {text}", options=OPTIONS)
-        return (c.id or "abstain"), float(c.p_top), (time.perf_counter() - t0) * 1000.0
-
-    return choose
-
-
 def report(title: str, cases: list[dict], got: list[str], ms: list[float], show: bool, conf: Optional[list[float]] = None) -> None:
     poses = [(c, g) for c, g in zip(cases, got, strict=True) if c["label"] != "none"]
     nones = [(c, g) for c, g in zip(cases, got, strict=True) if c["label"] == "none"]
@@ -151,7 +113,6 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     p = argparse.ArgumentParser(prog="head_eval", description=__doc__.split("\n\n")[0])
     p.add_argument("--model", choices=("jev",))
-    p.add_argument("--uniform", action="store_true", help="the one-size-fits-all contrast arm")
     p.add_argument("--data", default=str(DATA))
     p.add_argument("--show", action="store_true", help="print every miss")
     args = p.parse_args(argv)
@@ -161,11 +122,6 @@ def main(argv: Optional[list[str]] = None) -> int:
         got = [rule(c["text"]) for c in cases]
         each = (time.perf_counter() - t0) * 1000.0 / len(cases)
         report("rule (keywords, untuned)", cases, got, [each] * len(cases), args.show)
-    elif args.uniform:
-        choose = load_uniform()
-        out = [choose(c["text"]) for c in cases]
-        got = [k if conf >= ACT_AT and k not in ("reobserve", "abstain") else "none" for k, conf, _ in out]
-        report(f"{args.model}, UNIFORM (one 16-option question, p ≥ {ACT_AT:.2f})", cases, got, [m for *_, m in out], args.show)
     else:
         predict = raw_predict()
         answers = [ta.ask_jev_head(predict, c["text"], time.perf_counter) for c in cases]

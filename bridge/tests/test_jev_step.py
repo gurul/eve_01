@@ -109,14 +109,14 @@ def test_jev_mode_presses_the_gate_pick_when_jev_agrees() -> None:
     eff = Effectors()
     asker = asker_saying("Week")
     r = run_delegate("switch to week view", senses=Senses([calendar(), calendar(True)]), effectors=eff,
-                     decider=None, decide="jev", asker=asker, clock=Clock())
+                     decide="jev", asker=asker, clock=Clock())
     assert eff.clicks == ["Week"] and r.steps[-1].via == "keyword+jev", r.line
     assert len(asker.seen) == 1
 
 
 def test_jev_mode_refuses_a_gate_pick_jev_does_not_share() -> None:
     eff = Effectors()
-    r = run_delegate("switch to week view", senses=Senses([calendar()]), effectors=eff, decider=None,
+    r = run_delegate("switch to week view", senses=Senses([calendar()]), effectors=eff,
                      decide="jev", asker=asker_saying("none"), clock=Clock())
     assert r.status == "escalate" and "reason=jev_veto" in r.line and eff.clicks == [], r.line
 
@@ -125,30 +125,30 @@ def test_jev_mode_decides_a_step_the_gate_cannot() -> None:
     # "show the next seven days" shares no word with "Week": the keyword gate says no_match, Jev says Week.
     eff = Effectors()
     r = run_delegate("show the next seven days", senses=Senses([calendar(), calendar(True)]), effectors=eff,
-                     decider=None, decide="jev", asker=asker_saying("Week"), clock=Clock())
+                     decide="jev", asker=asker_saying("Week"), clock=Clock())
     assert eff.clicks == ["Week"] and r.steps[-1].via == "jev" and r.steps[-1].p_top >= 0.9, r.line
 
 
 def test_jev_mode_presses_nothing_on_a_weak_or_failed_answer() -> None:
     eff = Effectors()
-    weak = run_delegate("show the next seven days", senses=Senses([calendar()]), effectors=eff, decider=None,
+    weak = run_delegate("show the next seven days", senses=Senses([calendar()]), effectors=eff,
                         decide="jev", asker=asker_saying("Week", p=0.6), clock=Clock())
     assert weak.status == "escalate" and "reason=jev_none" in weak.line and eff.clicks == [], weak.line
 
     def dead(step: str, **k: Any) -> ta.StepAnswer:
         return ta.StepAnswer("", 0.0, 0.0, 0.0, 0.0, 1.0, error="HTTP 503")
 
-    failed = run_delegate("switch to week view", senses=Senses([calendar()]), effectors=eff, decider=None,
+    failed = run_delegate("switch to week view", senses=Senses([calendar()]), effectors=eff,
                           decide="jev", asker=dead, clock=Clock())
     assert failed.status == "escalate" and "reason=jev_error" in failed.line and eff.clicks == [], failed.line
-    missing = run_delegate("switch to week view", senses=Senses([calendar()]), effectors=eff, decider=None,
+    missing = run_delegate("switch to week view", senses=Senses([calendar()]), effectors=eff,
                            decide="jev", clock=Clock())
     assert missing.status == "unavailable" and "jev is not configured" in missing.line
 
 
 def test_jev_mode_a_risky_step_confirms_and_clicks_nothing() -> None:
     eff = Effectors()
-    r = run_delegate("switch to week view", senses=Senses([calendar()]), effectors=eff, decider=None,
+    r = run_delegate("switch to week view", senses=Senses([calendar()]), effectors=eff,
                      decide="jev", asker=asker_saying("Week", risky=0.8), clock=Clock())
     assert r.status == "confirm" and '"Week"' in r.line and eff.clicks == [], r.line
 
@@ -158,7 +158,7 @@ def test_jev_mode_never_offers_a_sensitive_control_and_the_code_gate_still_confi
     window = snap(cand("1", "button", "Delete Event"), cand("2", "button", "Add Event"), cand("3", "button", "Today"))
     eff = Effectors()
     asker = asker_saying("Add")
-    r = run_delegate("delete the event", senses=Senses([window]), effectors=eff, decider=None, decide="jev",
+    r = run_delegate("delete the event", senses=Senses([window]), effectors=eff, decide="jev",
                      asker=asker, clock=Clock())
     assert r.status == "confirm" and "Delete Event" in r.line and eff.clicks == [] and asker.seen == [], r.line
 
@@ -166,7 +166,7 @@ def test_jev_mode_never_offers_a_sensitive_control_and_the_code_gate_still_confi
 def test_jev_mode_offers_the_wider_menu() -> None:
     many = snap(*[cand(str(i), "button", f"Item {i}", frame=(10, 10 + 30 * i, 80, 24)) for i in range(1, 41)])
     asker = asker_saying("Item 7 ")
-    run_delegate("the seventh thing", senses=Senses([many, many]), effectors=Effectors(), decider=None,
+    run_delegate("the seventh thing", senses=Senses([many, many]), effectors=Effectors(),
                  decide="jev", asker=asker, clock=Clock())
     offered = [k for k in asker.seen[0]["questions"]["target"]["criteria"] if k != ta.STEP_NONE]
     assert len(offered) == JEV_MAX_OPTIONS - 2

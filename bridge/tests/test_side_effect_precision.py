@@ -139,9 +139,8 @@ def test_gate_asks_for_an_href_only_account_link() -> None:
     c = hn_page().get("2")
     assert c is not None
     item = MenuItem("1", "click", "link: vote arrow", c, href=VOTE)
-    choice = Choice("1", p_top=1.0, margin=1.0, confidence=1.0, probabilities={"1": 1.0}, k=1)
-    kw = dict(thresholds=Thresholds(), approve=None, approve_used=False, search_typed=False, dialog_open=False,
-              reobserve_count=0)
+    choice = Choice("1", p_top=1.0, margin=1.0, confidence=1.0)
+    kw = dict(thresholds=Thresholds(), approve=None, approve_used=False, search_typed=False, dialog_open=False)
     assert gate(choice, item, **kw) == ("confirm", "sensitive")
     assert gate(choice, MenuItem("1", "click", "link: vote arrow", c), **kw) == ("act", "")   # no href, no tell
     assert gate(choice, item, **{**kw, "approve": "vote arrow"}) == ("act", "")              # the human's yes
@@ -181,13 +180,13 @@ class _Effectors:
 
 def test_the_lane_confirms_an_href_only_vote_link_instead_of_clicking_it() -> None:
     eff = _Effectors()
-    r = run_delegate("click the vote arrow", senses=_Senses(hn_page()), effectors=eff, decider=None,
+    r = run_delegate("click the vote arrow", senses=_Senses(hn_page()), effectors=eff,
                      decide="keyword", allow_page_links=True)
     assert r.status == "confirm" and r.line.startswith('confirm: "vote arrow"'), r.line
     assert eff.clicks == []
     # the same page, a reading link: clicked as before
     eff = _Effectors()
-    r = run_delegate("open the comments", senses=_Senses(hn_page()), effectors=eff, decider=None, decide="keyword",
+    r = run_delegate("open the comments", senses=_Senses(hn_page()), effectors=eff, decide="keyword",
                      allow_page_links=True)
     assert eff.clicks == ["12 comments"], r.line
 

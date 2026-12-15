@@ -6,8 +6,8 @@
     .venv/bin/python tools/jev_step_eval.py --fixtures tests/fixtures/ax --replay a.json    # rescore, no network
     .venv/bin/python tools/jev_step_eval.py --fixtures tests/fixtures/ax --check-default    # the ship decision
 
-tools/fastlane_eval.py measured laya (the lane's local model until 2026-09-24) and the keyword gate on
-these fixtures and never Jev, so until this tool there was no number anywhere for Jev picking a native control. It asks typed_ask.ask_jev_step — the
+tools/fastlane_eval.py scores the keyword router on these fixtures; this tool scores Jev picking a control on
+them. It asks typed_ask.ask_jev_step — the
 target choice over the lane's own menu plus an explicit "none", and the absolute nouls beside it, in one
 request — for every case, fits the cut-offs on `select` with zero wrong presses allowed, and scores
 `holdout` three ways: the keyword gate alone (today's click path), Jev alone, and the gate first with Jev
@@ -41,7 +41,6 @@ import fastlane_eval as fe  # noqa: E402
 
 from eve_bridge.computer.fast_lane import jev_context  # noqa: E402
 from eve_bridge.models import typed_ask as ta  # noqa: E402
-from eve_bridge.models.decider import RESERVED  # noqa: E402
 
 # The bar, fixed before the first run (2026-09-21). On an unread set: the gate-then-Jev path must press
 # nothing wrong, must decide at least 10 points more of the cases than the gate alone, and Jev's own
@@ -69,17 +68,16 @@ def ask_case(predict: ta.Predict, fixture: fe.Fixture, case: dict[str, Any], men
     typed_ask.ask_jev_step_grouped (a menu past 25 in groups, then a final), as EVE_JEV_GROUPS=1 does."""
     goal = str(case["goal"])
     options, by_id, _dropped = fe.build_menu(fixture.snapshot, goal, max_out=menu)
-    real = {k: v for k, v in options.items() if k not in RESERVED}
     gate = fe.gate_pick(goal, options, by_id) if by_id else ""
-    if real:
+    if options:
         ask = ta.ask_jev_step_grouped if grouped else ta.ask_jev_step
         a = ask(predict, goal, app=fixture.snapshot.app, context=jev_context(fixture.snapshot),
-                options=real, clock=time.perf_counter)
+                options=options, clock=time.perf_counter)
     else:
         a = ta.StepAnswer("", 0.0, 0.0, 0.0, 0.0, 0.0, error="no candidates offered")
     return {"set": fixture.set_name, "fixture": fixture.name, "app": fixture.app, "goal": goal,
             "expected": expected_of(case), "overlap": bool(case.get("overlap", True)),
-            "distractor": bool(case.get("distractor")), "offered": expected_of(case) in real,
+            "distractor": bool(case.get("distractor")), "offered": expected_of(case) in options,
             "gate": gate, "answer": asdict(a)}
 
 

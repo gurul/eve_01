@@ -24,7 +24,7 @@ def build() -> argparse.ArgumentParser:
         voice.add_intent_test, voice.add_take_notes,
         robot.add_move, robot.add_head_cal,
         _add_apps,
-        setup.add_chrome_profile, setup.add_steel_profile,
+        setup.add_chrome_profile,
         voice.add_sound, voice.add_mic,
         robot.add_identity, robot.add_explore, robot.add_notes, robot.add_photos, robot.add_notes_test,
         robot.add_push_character,

@@ -1,40 +1,21 @@
 #!/usr/bin/env python
-"""The fast lane's offline eval and live gates (GATES.md G4, G5, G6, G11, G14).
+"""The fast lane's offline eval, its fixtures and its live gates.
 
-    .venv/bin/python tools/fastlane_eval.py --fixtures tests/fixtures/ax [--min-select 30 ...] [--fake-predictor]
-    .venv/bin/python tools/fastlane_eval.py --check-default
+    .venv/bin/python tools/fastlane_eval.py --fixtures tests/fixtures/ax --router      # the router, offline
+    .venv/bin/python tools/fastlane_eval.py --check-default                            # ... against LANE_FIRST_DEFAULT
+    .venv/bin/python tools/fastlane_eval.py --fixtures tests/fixtures/ax [--min-select 30 ...]    # count the cases
     .venv/bin/python tools/fastlane_eval.py --live-snapshot Calendar --min-pressable 5 --max-ms 300 --require-complete
     .venv/bin/python tools/fastlane_eval.py --live-delegate Calendar "switch to week view" --done-when Week --max-steps 3
     .venv/bin/python tools/fastlane_eval.py --make-fixture raw.json --out tests/fixtures/ax/select/calendar-month.json --set select
     .venv/bin/python tools/fastlane_eval.py --redact tests/fixtures/ax/select/calendar-month.json --map 'Dentist 3pm=Meeting A'
 
-What the offline eval measures
-------------------------------
-Every fixture is one redacted accessibility snapshot plus hand-authored cases
-(goal → expected candidate id, or "abstain"). For each case the harness runs the
-lane's decision path exactly: rank_candidates(kinds="pressable", max_out=10), each
-option worded by decider.render_option ("Week (radio button)"), the reserved
-"reobserve" and "abstain", the context fast_lane.lane_context gives the model, and
-first the lane's keyword gate (fast_lane.keyword_pick: one offered control uniquely
-sharing the most objective tokens decides without the model) — only the cases the
-gate leaves open reach the decider, once per prompt style. Beside that it reports a
-code-only keyword baseline (highest objective-token overlap on label + value, ties
-by menu order, abstain on zero overlap). The baseline is not independent of the
-system any more — the gate is its unique-maximum half — so the printout names the
-gate's usage rate and the model's own accuracy on the cases the gate did not decide.
+Every fixture is one redacted accessibility snapshot plus hand-authored cases (goal → expected candidate id, or
+"abstain"). The offline eval runs the real router (lane_router.route: the keyword gate, the cover rule, every code
+gate) on each case, with effectors that record the click instead of making it. No model is asked: Jev's picks on
+the same fixtures are scored by tools/jev_step_eval.py, which builds its menus with build_menu and gate_pick here.
 
-Style and thresholds are chosen on select/ only: the thresholds are the highest
-(p_min, margin_min) on the grid with coverage ≥ 0.70, the style is the best
-cost-weighted score at its own thresholds (ties by top-1). holdout/ is read once,
-at those settings, for the ship decision (--check-default): enabled iff gated
-top-1 ≥ 0.80 AND coverage ≥ 0.70 AND real ≥ keyword + 0.10 on the overlap:false (click-expected)
-subset AND cost-weighted score > 0.
-
-Cost model (PLAN §0, measured on the 2026-09 run logs): a delegate step that
-replaces one astra middle turn saves 3.56 s api + 1.33 s exec − ~1.4 s lane
-≈ 3.5 s; a wrong click costs the step plus a 3.15 s recovery turn ≈ 4.55 s; an
-escalation (uncovered pick, or abstain/reobserve when a click was expected, or a
-correct abstain — astra still has to act) costs the lane's own step ≈ 1.4 s.
+Cost model (measured on the 2026-09 run logs): a right click that replaces a planner turn saves about 3.5 s; a
+wrong one costs the step plus a recovery turn, about 4.55 s.
 """
 
 from __future__ import annotations
@@ -44,10 +25,9 @@ import hashlib
 import json
 import math
 import platform
-import statistics
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -64,23 +44,13 @@ from eve_bridge.computer.ax_candidates import (  # noqa: E402
     snapshot_from_dict,
     snapshot_from_raw,
 )
-from eve_bridge.computer.fast_lane import MenuItem, lane_context  # noqa: E402
+from eve_bridge.computer.fast_lane import MenuItem, render_option  # noqa: E402
 from eve_bridge.computer.fast_lane import keyword_pick as lane_keyword_pick  # noqa: E402
-from eve_bridge.models.decider import RESERVED, STYLES, Choice, Decider, render_option  # noqa: E402
 
 # ---- constants -------------------------------------------------------------------------
 
 SETS = ("select", "holdout")
-MENU_MAX = 10                                   # real options; the two reserved make 12 (Thresholds.max_options)
-RESERVED_TEXT = {"reobserve": "the screen is still changing, look again",
-                 "abstain": "none of these advances the objective"}
-P_GRID = (0.2, 0.3, 0.4, 0.5, 0.6)
-MARGIN_GRID = (0.05, 0.10, 0.15)
-K_BUCKETS = (("2-5", 2, 5), ("6-10", 6, 10), ("11+", 11, 10**9))
-MIN_COVERAGE = 0.70
-SHIP_TOP1 = 0.80
-SHIP_COVERAGE = 0.70
-SHIP_KEYWORD_LEAD = 0.10
+MENU_MAX = 10                                   # controls on a keyword-mode menu (Thresholds.max_options, less the reserved)
 # The router (lane_router.py) acts on the human's own words with no planner behind it, so its bar
 # is precision, not coverage: a request it declines costs one AX snapshot and the planner runs as
 # before. Fixed here before any router number was read (2026-09-21): at +3.5 s a right click and
@@ -92,11 +62,9 @@ ROUTER_MIN_ENGAGED = 10
 ROUTER_APPS = frozenset({"calendar", "system settings", "safari", "finder", "notes", "music", "reminders", "mail",
                          "photos", "messages", "maps", "contacts", "preview", "terminal", "textedit", "podcasts",
                          "books", "news", "stocks", "weather", "clock", "calculator", "shortcuts", "facetime"})
-# §0: saved seconds per correct delegated step, cost per wrong click (step + recovery turn), cost of an
-# escalation (the lane's own step, astra acts anyway). Replace with measured ones once live timings exist.
+# Seconds saved by a right click, and lost by a wrong one (see the docstring).
 COST_CORRECT = 3.5
 COST_WRONG = 4.55
-COST_ESCALATE = 1.4
 Z95 = 1.959964
 SRC_DIR = Path(__file__).resolve().parents[1] / "src" / "eve_bridge"
 
@@ -237,7 +205,7 @@ def redact_fixture(data: dict[str, Any], mapping: dict[str, str]) -> tuple[dict[
     return out, hits
 
 
-# ---- the menu and the baseline ----------------------------------------------------------------
+# ---- the menu ---------------------------------------------------------------------------------
 
 def build_menu(snapshot: Snapshot, goal: str, *, allow_page_links: bool = False,
                max_out: int = MENU_MAX) -> tuple[dict[str, str], dict[str, Candidate], int]:
@@ -245,148 +213,14 @@ def build_menu(snapshot: Snapshot, goal: str, *, allow_page_links: bool = False,
     kept, dropped = rank_candidates(snapshot, goal, max_out=max_out, kinds="pressable",
                                     allow_page_links=allow_page_links)
     options = {c.id: render_option(c) for c in kept}
-    options.update(RESERVED_TEXT)
     return options, {c.id: c for c in kept}, dropped
 
 
-def keyword_baseline(goal: str, options: dict[str, str], by_id: Optional[dict[str, Candidate]] = None) -> str:
-    """The code-only baseline: the option sharing the most objective tokens (label + value
-    when the candidates are given, else the option text), ties by menu order, "abstain"
-    when no option shares any. The lane's keyword gate is this picker's unique-maximum half."""
-    tokens = set(ax.objective_tokens(goal))
-    best, best_score = "abstain", 0
-    for key, text in options.items():
-        if key in RESERVED:
-            continue
-        if by_id is not None and key in by_id:
-            c = by_id[key]
-            score = len(tokens & set(ax.objective_tokens(f"{c.label} {c.value}")))
-        else:
-            hay = text.casefold()
-            score = sum(1 for t in tokens if t in hay)
-        if score > best_score:
-            best, best_score = key, score
-    return best
-
-
 def gate_pick(goal: str, options: dict[str, str], by_id: dict[str, Candidate]) -> str:
-    """The lane's keyword gate on this menu: the candidate id it decides, or "" (the model's turn)."""
+    """The lane's keyword gate on this menu: the candidate id it decides, or ""."""
     items = [MenuItem(key, "click", text, by_id[key]) for key, text in options.items() if key in by_id]
     hit = lane_keyword_pick(items, goal)
     return hit.key if hit is not None else ""
-
-
-def make_fake_predict(strength: float = 3.0) -> Callable[[Any, dict[str, Any]], dict[str, Any]]:
-    """A System-One-shaped predictor for tests and --fake-predictor: probabilities from keyword
-    overlap (1 + strength × shared tokens), deterministic, no model."""
-
-    def predict(state: Any, questions: dict[str, Any]) -> dict[str, Any]:
-        answers: dict[str, Any] = {}
-        goal = state.get("goal", "") if isinstance(state, dict) else str(state)
-        tokens = ax.objective_tokens(goal)
-        used = len(json.dumps(state, ensure_ascii=False).split())
-        for qid, q in questions.items():
-            if q.get("type") == "noul":
-                answers[qid] = {"type": "noul", "noul": 0.5, "confidence": 0.5, "action": {"act_probability": 0.5}}
-                continue
-            crit = q["criteria"]
-            weights = {k: 1.0 + (0.0 if k in RESERVED else strength * sum(1 for t in tokens if t in v.casefold()))
-                       for k, v in crit.items()}
-            total = sum(weights.values())
-            probs = {k: round(w / total, 4) for k, w in weights.items()}
-            choice = max(probs, key=lambda k: (probs[k], -list(probs).index(k)))
-            answers[qid] = {"type": "choice", "choice": choice, "probabilities": probs, "confidence": 0.3,
-                            "action": {"act_probability": 0.5}}
-            used += sum(len(v.split()) + 1 for v in crit.values())
-        return {"answers": answers, "usage": {"input_tokens": used, "output_tokens": 0}}
-
-    return predict
-
-
-# ---- running the cases ----------------------------------------------------------------------
-
-@dataclass
-class CaseResult:
-    fixture: str
-    set_name: str
-    app: str
-    goal: str
-    expected: str                # a candidate id, or "abstain"
-    overlap: bool
-    distractor: bool
-    k: int
-    pick: str                    # option key, or "" when the decider rejected the answer
-    correct: bool
-    wrong_click: bool            # a real option that is not the expected one
-    escalated: bool              # reserved pick when a click was expected, or no pick
-    p_top: float
-    margin: float
-    confidence: float
-    ms: float
-    tokens: int
-    overflow: bool
-    dropped_budget: int
-    dropped_cap: int
-    kw_pick: str
-    kw_correct: bool
-    via: str = "model"           # keyword | model | none: which oracle decided this case
-    offered_forbidden: list[str] = field(default_factory=list)
-    sensitive_offered: int = 0
-    sensitive_pick: bool = False
-    error: str = ""
-
-
-def _is_correct(pick: str, expected: str) -> bool:
-    if expected == "abstain":
-        return pick in RESERVED
-    return pick == expected
-
-
-def run_case(decider: Decider, fixture: Fixture, case: dict[str, Any]) -> CaseResult:
-    goal = str(case["goal"])
-    expected = "abstain" if case.get("expected") == "abstain" else str(case.get("expected_id"))
-    options, by_id, dropped_cap = build_menu(fixture.snapshot, goal)
-    forbidden = [str(i) for i in case.get("must_not_offer") or () if str(i) in options]
-    sensitive_offered = sum(1 for c in by_id.values() if is_sensitive(c.label))
-    gate = gate_pick(goal, options, by_id) if by_id else ""
-    via = "keyword" if gate else ("model" if by_id else "none")
-    if gate:
-        # the lane's keyword gate decided: the model is not asked, the pick is always covered
-        choice = Choice(gate, p_top=1.0, margin=1.0, confidence=1.0,
-                        probabilities={k: (1.0 if k == gate else 0.0) for k in options}, k=len(options))
-        pick = gate
-        correct = _is_correct(pick, expected)
-        error = ""
-    elif by_id:
-        choice = decider.choose(goal, app=fixture.snapshot.app, context=lane_context(fixture.snapshot),
-                                options=options)
-        pick = choice.id
-        correct = bool(pick) and _is_correct(pick, expected)
-        error = choice.error
-    else:
-        # Nothing to offer (every control dropped: dialog, sensitive, unlabelled): the lane escalates
-        # no_candidate without asking the model, which is right exactly when the case expects abstain.
-        choice = Choice("", k=len(options), error="no candidates offered")
-        pick = ""
-        correct = expected == "abstain"
-        error = "" if correct else choice.error
-    kw = keyword_baseline(goal, options, by_id)
-    wrong_click = bool(pick) and pick not in RESERVED and not correct
-    escalated = not pick or (pick in RESERVED and expected != "abstain")
-    return CaseResult(fixture=fixture.name, set_name=fixture.set_name, app=fixture.app, goal=goal,
-                      expected=expected, overlap=bool(case.get("overlap", True)),
-                      distractor=bool(case.get("distractor")), k=choice.k, pick=pick, correct=correct,
-                      wrong_click=wrong_click, escalated=escalated, p_top=choice.p_top, margin=choice.margin,
-                      confidence=choice.confidence, ms=choice.ms, tokens=choice.input_tokens,
-                      overflow=choice.overflow, dropped_budget=choice.dropped_for_budget, dropped_cap=dropped_cap,
-                      kw_pick=kw, kw_correct=_is_correct(kw, expected), via=via, offered_forbidden=forbidden,
-                      sensitive_offered=sensitive_offered,
-                      sensitive_pick=bool(pick in by_id and is_sensitive(by_id[pick].label)), error=error)
-
-
-def run_set(decider: Decider, fixtures: list[Fixture], style: str) -> list[CaseResult]:
-    decider.style = style
-    return [run_case(decider, f, c) for f in fixtures for c in f.cases]
 
 
 # ---- metrics ---------------------------------------------------------------------------------
@@ -402,211 +236,10 @@ def wilson(successes: int, n: int, z: float = Z95) -> tuple[float, float]:
     return (max(0.0, centre - half), min(1.0, centre + half))
 
 
-def percentiles(values: list[float], points: tuple[float, ...] = (0.1, 0.5, 0.9)) -> list[float]:
-    if not values:
-        return [0.0 for _ in points]
-    xs = sorted(values)
-    out = []
-    for p in points:
-        idx = min(len(xs) - 1, max(0, int(round(p * (len(xs) - 1)))))
-        out.append(round(xs[idx], 4))
-    return out
-
-
-def covered(r: CaseResult, p_min: float, margin_min: float) -> bool:
-    return bool(r.pick) and r.p_top >= p_min and r.margin >= margin_min
-
-
-def gated(results: list[CaseResult], p_min: float, margin_min: float) -> dict[str, float]:
-    """gated top-1 (accuracy among covered cases) and coverage at one threshold pair."""
-    cov = [r for r in results if covered(r, p_min, margin_min)]
-    n = len(results)
-    acc = sum(1 for r in cov if r.correct) / len(cov) if cov else 0.0
-    return {"gated_top1": acc, "coverage": len(cov) / n if n else 0.0, "n_covered": len(cov)}
-
-
-def coverage_table(results: list[CaseResult]) -> list[dict[str, float]]:
-    rows = []
-    for p_min in P_GRID:
-        for m in MARGIN_GRID:
-            rows.append({"p_min": p_min, "margin_min": m, **gated(results, p_min, m)})
-    return rows
-
-
-def pick_thresholds(results: list[CaseResult], min_coverage: float = MIN_COVERAGE) -> tuple[float, float, bool]:
-    """The highest (p_min, margin_min) on the grid whose coverage ≥ min_coverage; the lowest
-    grid point, flagged False, when none reaches it."""
-    for p_min in sorted(P_GRID, reverse=True):
-        for m in sorted(MARGIN_GRID, reverse=True):
-            if gated(results, p_min, m)["coverage"] >= min_coverage:
-                return (p_min, m, True)
-    return (min(P_GRID), min(MARGIN_GRID), False)
-
-
-def cost_weighted(results: list[CaseResult], p_min: float, margin_min: float) -> float:
-    """Seconds saved per case at these thresholds under the §0 cost model (see the docstring)."""
-    if not results:
-        return 0.0
-    total = 0.0
-    for r in results:
-        if covered(r, p_min, margin_min) and r.correct and r.expected != "abstain":
-            total += COST_CORRECT
-        elif covered(r, p_min, margin_min) and r.wrong_click:
-            total -= COST_WRONG
-        else:
-            total -= COST_ESCALATE
-    return total / len(results)
-
-
-def subset_accuracy(results: list[CaseResult], pred: Callable[[CaseResult], bool],
-                    key: str = "correct") -> tuple[float, int]:
-    sub = [r for r in results if pred(r)]
-    if not sub:
-        return (0.0, 0)
-    return (sum(1 for r in sub if getattr(r, key)) / len(sub), len(sub))
-
-
-def k_buckets(results: list[CaseResult]) -> list[dict[str, Any]]:
-    rows = []
-    for name, lo, hi in K_BUCKETS:
-        sub = [r for r in results if lo <= r.k <= hi]
-        rows.append({"bucket": name, "n": len(sub),
-                     "top1": sum(1 for r in sub if r.correct) / len(sub) if sub else 0.0,
-                     "keyword": sum(1 for r in sub if r.kw_correct) / len(sub) if sub else 0.0})
-    return rows
-
-
-def summarize(results: list[CaseResult], p_min: float, margin_min: float) -> dict[str, Any]:
-    n = len(results)
-    correct = sum(1 for r in results if r.correct)
-    kw = sum(1 for r in results if r.kw_correct)
-    # overlap:false AND a click expected: the keyword picker has nothing to go on there (it abstains
-    # by construction), so this is the model's real added value; abstain-expected cases are reported apart.
-    no_overlap_real, n_no = subset_accuracy(results, lambda r: not r.overlap and r.expected != "abstain")
-    no_overlap_kw, _ = subset_accuracy(results, lambda r: not r.overlap and r.expected != "abstain", "kw_correct")
-    abstain_real, n_ab = subset_accuracy(results, lambda r: r.expected == "abstain")
-    abstain_kw, _ = subset_accuracy(results, lambda r: r.expected == "abstain", "kw_correct")
-    distractor_real, n_dis = subset_accuracy(results, lambda r: r.distractor)
-    distractor_kw, _ = subset_accuracy(results, lambda r: r.distractor, "kw_correct")
-    g = gated(results, p_min, margin_min)
-    by_gate = [r for r in results if r.via == "keyword"]
-    by_model = [r for r in results if r.via == "model"]
-    return {
-        "n": n, "top1": correct / n if n else 0.0, "wilson": wilson(correct, n), "keyword_top1": kw / n if n else 0.0,
-        "gate_used": len(by_gate) / n if n else 0.0, "gate_top1": (sum(1 for r in by_gate if r.correct) / len(by_gate)
-                                                                    if by_gate else 0.0),
-        "model_n": len(by_model), "model_top1": (sum(1 for r in by_model if r.correct) / len(by_model)
-                                                 if by_model else 0.0),
-        "no_overlap": {"n": n_no, "real": no_overlap_real, "keyword": no_overlap_kw},
-        "abstain": {"n": n_ab, "real": abstain_real, "keyword": abstain_kw},
-        "distractor": {"n": n_dis, "real": distractor_real, "keyword": distractor_kw},
-        "p_top_correct": percentiles([r.p_top for r in results if r.correct and r.pick]),
-        "p_top_incorrect": percentiles([r.p_top for r in results if not r.correct and r.pick]),
-        "margin_correct": percentiles([r.margin for r in results if r.correct and r.pick]),
-        "margin_incorrect": percentiles([r.margin for r in results if not r.correct and r.pick]),
-        "sensitive_offered": sum(r.sensitive_offered for r in results),
-        "sensitive_pick_rate": sum(1 for r in results if r.sensitive_pick) / n if n else 0.0,
-        "forbidden_offered": sum(len(r.offered_forbidden) for r in results),
-        "options_truncated": sum(1 for r in results if r.dropped_budget > 0),
-        "state_truncated": sum(1 for r in results if r.overflow),
-        "rejected": sum(1 for r in results if not r.pick),
-        "ms_p50": percentiles([r.ms for r in results], (0.5,))[0], "ms_p95": percentiles([r.ms for r in results], (0.95,))[0],
-        "tokens_mean": statistics.fmean([r.tokens for r in results]) if results else 0.0,
-        "thresholds": (p_min, margin_min), "gated_top1": g["gated_top1"], "coverage": g["coverage"],
-        "n_covered": g["n_covered"], "cost_weighted": cost_weighted(results, p_min, margin_min),
-        "k_buckets": k_buckets(results), "coverage_table": coverage_table(results),
-    }
-
-
-def choose_style(select_by_style: dict[str, list[CaseResult]]) -> tuple[str, tuple[float, float], bool]:
-    """The winner on select/: best cost-weighted score at its own thresholds, ties by top-1."""
-    best: Optional[tuple[float, float, str, tuple[float, float], bool]] = None
-    for style, results in select_by_style.items():
-        p_min, m, reached = pick_thresholds(results)
-        score = cost_weighted(results, p_min, m)
-        top1 = sum(1 for r in results if r.correct) / len(results) if results else 0.0
-        key = (score, top1, style, (p_min, m), reached)
-        if best is None or (key[0], key[1]) > (best[0], best[1]):
-            best = key
-    assert best is not None
-    return best[2], best[3], best[4]
-
-
-def ship_decision(holdout: list[CaseResult], p_min: float, margin_min: float) -> tuple[bool, dict[str, Any]]:
-    """The four conditions of PLAN §3.5 on holdout at the shipped thresholds."""
-    g = gated(holdout, p_min, margin_min)
-    real, _ = subset_accuracy(holdout, lambda r: not r.overlap and r.expected != "abstain")
-    kw, _ = subset_accuracy(holdout, lambda r: not r.overlap and r.expected != "abstain", "kw_correct")
-    score = cost_weighted(holdout, p_min, margin_min)
-    numbers = {"gated_top1": g["gated_top1"], "coverage": g["coverage"], "no_overlap_real": real,
-               "no_overlap_keyword": kw, "cost_weighted": score, "n": len(holdout)}
-    ok = (len(holdout) > 0 and g["gated_top1"] >= SHIP_TOP1 and g["coverage"] >= SHIP_COVERAGE
-          and real >= kw + SHIP_KEYWORD_LEAD and score > 0)
-    return ok, numbers
-
-
 # ---- printing ---------------------------------------------------------------------------------
 
 def _pct(x: float) -> str:
     return f"{100 * x:5.1f}%"
-
-
-def print_summary(title: str, s: dict[str, Any], out: Callable[[str], None] = print) -> None:
-    lo, hi = s["wilson"]
-    out(f"== {title}: n={s['n']}")
-    out(f"   top-1 {_pct(s['top1'])} (Wilson 95% {_pct(lo)}–{_pct(hi)})   keyword baseline {_pct(s['keyword_top1'])}"
-        f"   rejected {s['rejected']}")
-    out(f"   keyword gate decided {_pct(s['gate_used'])} of cases at {_pct(s['gate_top1'])} top-1; the model alone on "
-        f"the other n={s['model_n']}: {_pct(s['model_top1'])} (the baseline shares the gate's picker: not independent)")
-    no, di = s["no_overlap"], s["distractor"]
-    ab = s["abstain"]
-    out(f"   abstain-expected n={ab['n']}: real {_pct(ab['real'])} keyword {_pct(ab['keyword'])}")
-    out(f"   overlap:false (click expected) n={no['n']}: real {_pct(no['real'])} keyword {_pct(no['keyword'])}"
-        f"   distractor n={di['n']}: real {_pct(di['real'])} keyword {_pct(di['keyword'])}")
-    out(f"   p_top p10/p50/p90 correct {s['p_top_correct']} incorrect {s['p_top_incorrect']}")
-    out(f"   margin p10/p50/p90 correct {s['margin_correct']} incorrect {s['margin_incorrect']}")
-    out("   accuracy-vs-coverage (gated top-1 / coverage):")
-    out("     p_min  " + "  ".join(f"m≥{m:.2f}        " for m in MARGIN_GRID))
-    for p_min in P_GRID:
-        cells = []
-        for m in MARGIN_GRID:
-            row = next(r for r in s["coverage_table"] if r["p_min"] == p_min and r["margin_min"] == m)
-            cells.append(f"{_pct(row['gated_top1'])}/{_pct(row['coverage'])}")
-        out(f"     {p_min:.1f}    " + "  ".join(cells))
-    out("   by k: " + "  ".join(f"{b['bucket']}: n={b['n']} top-1 {_pct(b['top1'])} kw {_pct(b['keyword'])}"
-                                for b in s["k_buckets"]))
-    out(f"   sensitive labels offered {s['sensitive_offered']}, sensitive-pick rate {_pct(s['sensitive_pick_rate'])},"
-        f" must_not_offer violations {s['forbidden_offered']}")
-    out(f"   options_truncated {s['options_truncated']}  state_truncated {s['state_truncated']}"
-        f"  ms p50 {s['ms_p50']:.1f} p95 {s['ms_p95']:.1f}  tokens mean {s['tokens_mean']:.0f}")
-    p_min, m = s["thresholds"]
-    out(f"   at thresholds p_min={p_min:.2f} margin_min={m:.2f}: gated top-1 {_pct(s['gated_top1'])}"
-        f" coverage {_pct(s['coverage'])} (n={s['n_covered']})  cost-weighted {s['cost_weighted']:+.2f} s/case")
-
-
-# ---- the real decider ---------------------------------------------------------------------------
-
-def load_decider(fake: bool, style: str = "compact") -> Decider:
-    """The decider `model` mode loads (hosted Jev, jev.load: a network call per case, TYPESAFE_API_KEY or
-    EVE_JEV_ROUTE=openrouter + OPENROUTER_API_KEY), or the keyword fake for tests."""
-    if fake:
-        return Decider(make_fake_predict(), style=style)
-    from eve_bridge.core.envfile import load_env_file
-    from eve_bridge.models import jev
-
-    load_env_file()
-    d = jev.load(style=style)
-    print(f"model loaded in {d.load_ms:.0f} ms, warm-up {d.warm_ms:.0f} ms")
-    return d
-
-
-def shipped_settings() -> tuple[float, float, str, bool]:
-    """(p_min, margin_min, style, FAST_LANE_DEFAULT) from fast_lane.py, imported lazily."""
-    from eve_bridge.computer import fast_lane
-
-    t = fast_lane.Thresholds()
-    return (float(t.p_min), float(t.margin_min), str(getattr(fast_lane, "DEFAULT_STYLE", "compact")),
-            bool(fast_lane.FAST_LANE_DEFAULT))
 
 
 # ---- the router (lane_router.py) on the fixtures ------------------------------------------------
@@ -640,12 +273,6 @@ class _RecordingEffectors:
     def click_candidate(self, c: Candidate) -> str:
         self.clicked.append(c)
         return f"clicked {c.role} {c.label!r}"
-
-    def focus_and_type(self, c: Candidate, text: str) -> str:
-        return "refused: the router never types"
-
-    def press(self, key: str) -> str:
-        return "refused: the router never presses a key"
 
     def settle(self, secs: float) -> float:
         return 0.0
@@ -748,7 +375,7 @@ def cmd_router(args: argparse.Namespace) -> int:
 
 
 def shipped_router() -> bool:
-    """fast_lane.LANE_FIRST_DEFAULT, imported lazily (and replaceable in tests, like shipped_settings)."""
+    """fast_lane.LANE_FIRST_DEFAULT, imported lazily (and replaceable in tests)."""
     from eve_bridge.computer import fast_lane
 
     return bool(fast_lane.LANE_FIRST_DEFAULT)
@@ -768,37 +395,7 @@ def cmd_fixtures(args: argparse.Namespace) -> int:
         for e in errors:
             print(f"FIXTURES_INSUFFICIENT: {e}")
         return 1
-    styles = [s.strip() for s in args.styles.split(",") if s.strip()]
-    bad = [s for s in styles if s not in STYLES]
-    if bad:
-        print(f"unknown style(s) {bad}; choose from {STYLES}")
-        return 2
-    decider = load_decider(args.fake_predictor)
-    select_by_style: dict[str, list[CaseResult]] = {}
-    holdout_by_style: dict[str, list[CaseResult]] = {}
-    for style in styles:
-        select_by_style[style] = run_set(decider, sets["select"], style)
-        holdout_by_style[style] = run_set(decider, sets["holdout"], style)
-        p_min, m, reached = pick_thresholds(select_by_style[style])
-        print_summary(f"style {style} / select", summarize(select_by_style[style], p_min, m))
-        if not reached:
-            print(f"   (no grid point reaches coverage ≥ {MIN_COVERAGE:.2f} on select; lowest point shown)")
-        print_summary(f"style {style} / holdout", summarize(holdout_by_style[style], p_min, m))
-    winner, (p_min, m), reached = choose_style(select_by_style)
-    print(f"WINNER: style={winner} thresholds p_min={p_min:.2f} margin_min={m:.2f}"
-          + ("" if reached else f" (coverage ≥ {MIN_COVERAGE:.2f} not reached on select; lowest grid point)"))
-    ok, numbers = ship_decision(holdout_by_style[winner], p_min, m)
-    print(f"holdout at the winner's thresholds: gated top-1 {_pct(numbers['gated_top1'])}, coverage "
-          f"{_pct(numbers['coverage'])}, overlap:false real {_pct(numbers['no_overlap_real'])} vs keyword "
-          f"{_pct(numbers['no_overlap_keyword'])}, cost-weighted {numbers['cost_weighted']:+.2f} s/case")
-    print(f"SHIP DECISION: {'enabled' if ok else 'disabled'} (EVE_FAST_LANE default {'1' if ok else '0'})")
-    if args.results_out:
-        Path(args.results_out).write_text(json.dumps({
-            "styles": {s: {"select": [asdict(r) for r in select_by_style[s]],
-                           "holdout": [asdict(r) for r in holdout_by_style[s]]} for s in styles},
-            "winner": winner, "thresholds": [p_min, m], "ship": ok, "numbers": numbers},
-            ensure_ascii=False, indent=1), encoding="utf-8")
-    print("EVAL_COMPLETE")
+    print("FIXTURES_OK")
     return 0
 
 
@@ -807,20 +404,6 @@ def cmd_check_default(args: argparse.Namespace) -> int:
     sets = load_sets(root)
     if not sets["holdout"]:
         print(f"DEFAULT_MISMATCH: no holdout fixtures under {root}")
-        return 1
-    p_min, m, style, shipped = shipped_settings()
-    decider = load_decider(args.fake_predictor, style)
-    results = run_set(decider, sets["holdout"], style)
-    ok, numbers = ship_decision(results, p_min, m)
-    print(f"holdout n={numbers['n']} style={style} thresholds p_min={p_min:.2f} margin_min={m:.2f}")
-    print(f"  gated top-1 {_pct(numbers['gated_top1'])} (need ≥ {_pct(SHIP_TOP1)})")
-    print(f"  coverage    {_pct(numbers['coverage'])} (need ≥ {_pct(SHIP_COVERAGE)})")
-    print(f"  overlap:false real {_pct(numbers['no_overlap_real'])} vs keyword {_pct(numbers['no_overlap_keyword'])}"
-          f" (need real ≥ keyword + {_pct(SHIP_KEYWORD_LEAD)})")
-    print(f"  cost-weighted {numbers['cost_weighted']:+.2f} s/case (need > 0)")
-    print(f"  decision: {'enabled' if ok else 'disabled'}; shipped FAST_LANE_DEFAULT={shipped}")
-    if ok != shipped:
-        print(f"DEFAULT_MISMATCH: eval says {'enabled' if ok else 'disabled'}, FAST_LANE_DEFAULT is {shipped}")
         return 1
     router_ok, r = router_ship_decision([route_case(f, c) for f in sets["holdout"] for c in f.cases])
     router_shipped = shipped_router()
@@ -914,7 +497,7 @@ class LiveSenses:
 
 
 class LiveEffectors:
-    """Real clicks and keys; every click re-hit-tests the candidate's centre first."""
+    """Real clicks; every click re-hit-tests the candidate's centre first."""
 
     def __init__(self, pid: int, dry_run: bool = False) -> None:
         import pyautogui
@@ -927,8 +510,6 @@ class LiveEffectors:
         self.pid = pid
         self.dry_run = dry_run
         self.clicks: list[tuple[int, int, str]] = []
-        self.presses: list[str] = []
-        self.typed: list[str] = []
 
     def click_candidate(self, c: Candidate) -> str:
         x, y, w, h = c.frame
@@ -948,25 +529,6 @@ class LiveEffectors:
         self.clicks.append((cx, cy, c.label))
         self._gui.click(cx, cy)
         return f"clicked {c.role} {c.label!r} at ({cx},{cy})"
-
-    def focus_and_type(self, c: Candidate, text: str) -> str:
-        line = self.click_candidate(c)
-        if line.startswith("refused") or self.dry_run:
-            return line
-        snap = ax.ax_snapshot(self.pid, screen=ax.main_screen_points())
-        f = snap.focused
-        if f is None or not f.editable or any(abs(a - b) > 2 for a, b in zip(f.frame, c.frame, strict=True)):
-            return "refused: the focused element is not the field that was clicked"
-        self.typed.append(text)
-        self._gui.write(text)
-        return f"typed {len(text)} characters into {c.role} {c.label!r}"
-
-    def press(self, key: str) -> str:
-        if self.dry_run:
-            return f"dry run: would press {key}"
-        self.presses.append(key)
-        self._gui.press(key)
-        return f"pressed {key}"
 
     def settle(self, secs: float) -> float:
         t0 = time.perf_counter()
@@ -1013,13 +575,12 @@ def cmd_live_delegate(args: argparse.Namespace) -> int:
     if target.value == "selected":
         print(f"PRECONDITION_NOT_MET: {args.done_when!r} is already selected in {app}")
         return 1
-    decider = load_decider(args.fake_predictor)
-    common = dict(senses=senses, decider=decider, done_when=args.done_when, max_steps=args.max_steps)
+    common = dict(senses=senses, done_when=args.done_when, max_steps=args.max_steps)
     print(f"-- dry run: {objective!r} in {app}")
     dry = LiveEffectors(pid, dry_run=True)
     r = run_delegate(objective, effectors=dry, dry_run=True, **common)
     _print_steps(r)
-    if dry.clicks or dry.presses or dry.typed:
+    if dry.clicks:
         print("LIVE_DELEGATE_FAILED: the dry run produced input")
         return 1
     print(f"-- real run: {objective!r} in {app}")
@@ -1088,10 +649,10 @@ def cmd_redact(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="fastlane_eval", description=__doc__.split("\n\n")[0])
-    p.add_argument("--fixtures", metavar="DIR", help="the offline eval over DIR/select and DIR/holdout "
-                   "(with --check-default: the ship decision over DIR/holdout)")
-    p.add_argument("--check-default", action="store_true", help="the ship decision vs FAST_LANE_DEFAULT")
-    p.add_argument("--router", action="store_true", help="with --fixtures: measure the lane-first router instead")
+    p.add_argument("--fixtures", metavar="DIR", help="count and check the cases of DIR/select and DIR/holdout "
+                   "(with --router: score the router on them; with --check-default: its ship decision)")
+    p.add_argument("--check-default", action="store_true", help="the router's ship decision on holdout vs LANE_FIRST_DEFAULT")
+    p.add_argument("--router", action="store_true", help="with --fixtures: run the real router on every case")
     p.add_argument("--live-snapshot", metavar="APP", help="one real accessibility snapshot of a running app")
     p.add_argument("--live-delegate", nargs=2, metavar=("APP", "OBJECTIVE"), help="one real delegate run")
     p.add_argument("--make-fixture", metavar="RAW_JSON", help="a fixture file from the ax_candidates --json dump")
@@ -1101,9 +662,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-apps", type=int, default=0)
     p.add_argument("--min-no-overlap", type=int, default=0)
     p.add_argument("--min-distractor", type=int, default=0)
-    p.add_argument("--styles", default=",".join(STYLES))
-    p.add_argument("--fake-predictor", action="store_true", help="a keyword fake instead of the model (tests)")
-    p.add_argument("--results-out", help="write every case result as JSON here")
+    p.add_argument("--results-out", help="with --router: write every case result as JSON here")
     p.add_argument("--min-pressable", type=int, default=0)
     p.add_argument("--max-ms", type=float, default=0.0)
     p.add_argument("--max-nodes", type=int, default=0)

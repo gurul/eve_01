@@ -1,8 +1,7 @@
 """The desk lane's senses and effectors on the real desktop (desk_lane.py, in front of Codex).
 
-`Helpers` holds the backends and runs one request: `lane_first` (lane_router.route, keyword-decided clicks) or
-`decisions_first` (the opt-in visual loop, decision_lane.py). `_LaneAdapter` is fast_lane's senses and effectors
-protocol over it.
+`Helpers` holds the backends and runs one request: `lane_first` (lane_router.route, keyword-decided clicks).
+`_LaneAdapter` is fast_lane's senses and effectors protocol over it.
 
 Perception is local, so it costs 0.04–0.31 s instead of a model turn (measured 2026-09-06 on a 3024x1964 display):
 
@@ -501,16 +500,6 @@ class Helpers:
             self.log(line)
         return result.to_dict()
 
-    def decisions_first(self, goal: str, client: Any, dry_run: bool = False) -> dict[str, Any]:
-        """The opt-in visual loop, using the same hit-test and AXPress effectors as the keyword lane."""
-        from ..computer.decision_lane import route
-
-        adapter = _LaneAdapter(self, None)
-        result = route(goal, senses=adapter, effectors=adapter, client=client, dry_run=dry_run)
-        for line in result.log_lines:
-            self.log(line)
-        return result.to_dict()
-
     # -- internals --
     def _thumb_scale(self, frame: Frame) -> float:
         """Points per thumb pixel (2.0 on a 2x Retina frame)."""
@@ -530,15 +519,6 @@ class Helpers:
     def _size(self) -> tuple[int, int]:
         w, h = self.gui.size()
         return int(w), int(h)
-
-    def _points(self, frame: Frame) -> Any:
-        from PIL import Image
-
-        img = frame.pil()
-        size = self._size()
-        if tuple(img.size) != size:
-            img = img.resize(size, Image.Resampling.LANCZOS)
-        return img
 
 
 # ---- the fast lane's senses and effectors ---------------------------------------------------
@@ -602,27 +582,6 @@ class _LaneAdapter:
         self._snapshot: Any = None
 
     # -- senses --
-    def observe(self) -> tuple[Any, Any]:
-        """Capture AX and screen together, returning a detached image in screen points.
-
-        The loop reobserves both before acting: neither half is assumed atomic with the other.
-        """
-        snap = self.snapshot()
-        frame = self.h._frame
-        if frame is None:
-            raise RuntimeError("no screen frame")
-        return snap, self.h._points(frame).copy()
-
-    @staticmethod
-    def image_matches(before: Any, after: Any) -> bool:
-        """Any pixel change below the macOS menu bar invalidates a pending visual decision."""
-        from PIL import ImageChops
-
-        if before.size != after.size or before.height <= 32:
-            return False
-        box = (0, 32, before.width, before.height)
-        return ImageChops.difference(before.convert("RGB").crop(box), after.convert("RGB").crop(box)).getbbox() is None
-
     def snapshot(self) -> Any:
         from ..computer.ax_candidates import ax_snapshot
 

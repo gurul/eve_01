@@ -42,7 +42,7 @@ remove the probe.
 
 ## Not covered
 
-- Only the browser lane (`browser_lane.py`, Steel or Chrome) runs the probe. Codex's
+- Only the browser lane (`browser_lane.py`) runs the probe. Codex's
   own browser does not. A WebMCP call from Codex still asks first
   (`test_codex_permissions.py`).
 - Chromium without WebMCP enabled has no `document.modelContext`, so every page

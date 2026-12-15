@@ -181,7 +181,7 @@ RECENT_CONVERSATION = _tool(
 TOOLS = (MEMORY_SEARCH, MEMORY_READ, FORGET_PREVIEW, FORGET_APPLY)
 VOICE_TOOLS = TOOLS + (RECENT_CONVERSATION,)
 
-# memory_search as the three search switches shape it (memory_index.py). Each sentence states what is true with
+# memory_search as the two search switches shape it (memory_index.py). Each sentence states what is true with
 # its switch on; with every switch off this is MEMORY_SEARCH, word for word. Fixed for the process, so the tool
 # list stays a stable, cached prefix.
 _SEARCH_OPENING = MEMORY_SEARCH["description"].split(" Every word of the query")[0]
@@ -189,29 +189,20 @@ _SEARCH_KEYWORD = (" Every word of the query must be in a 'said' line, so use fe
                    "quotes to find it as written.")
 _SEARCH_RANKED = (" The 'said' lines come best match first, ranked by meaning and by the words they share with "
                   "the query, so name the thing itself: the person, the place or the object.")
-_SEARCH_TIME = (" When the question names a time (yesterday, last week, in May, two weeks ago, a date), pass it as "
-                "from and to.")
 _SEARCH_RETRY = (" When a search finds nothing, search once more with other words (a synonym, or the one most "
                  "telling word) before you say it is not in your memory.")
 _SEARCH_CAP = " A turn has at most three memory calls."     # only where code enforces it: the Telegram brain
-_TIME_ARG = ("A day as year-month-day, or the owner's own words for the time, like yesterday, last week, in May "
-             "or two weeks ago. Null for no limit.")
 
 
-def memory_search_tool(hybrid: bool = False, timeargs: bool = False, retry: bool = False, *,
+def memory_search_tool(hybrid: bool = False, retry: bool = False, *,
                        capped: bool = True) -> dict[str, Any]:
     """The memory_search schema for these switches. All off: MEMORY_SEARCH itself. `capped`: the caller counts
     memory calls per turn (the Telegram brain does; voice does not), so the description may say so."""
-    if not (hybrid or timeargs or retry):
+    if not (hybrid or retry):
         return MEMORY_SEARCH
     text = _SEARCH_OPENING + (_SEARCH_RANKED if hybrid else _SEARCH_KEYWORD)
-    text += _SEARCH_TIME if timeargs else ""
     text += (_SEARCH_RETRY + (_SEARCH_CAP if capped else "")) if retry else ""
-    props = dict(MEMORY_SEARCH["parameters"]["properties"])
-    if timeargs:
-        props["from"] = {"type": ["string", "null"], "description": "The first day to search. " + _TIME_ARG}
-        props["to"] = {"type": ["string", "null"], "description": "The last day to search. " + _TIME_ARG}
-    return _tool("memory_search", text, props)
+    return _tool("memory_search", text, dict(MEMORY_SEARCH["parameters"]["properties"]))
 
 
 # ---- markdown line removal (archive and meeting notes) --------------------------------------------
@@ -315,7 +306,6 @@ class Memory:
         self.chat_log: Optional[Any] = None
         # The search switches (memory_index.py), read once: the tool schemas must not change mid-process.
         self.hybrid = memory_index.switch("hybrid")
-        self.timeargs = memory_index.switch("timeargs")
         self.retry = memory_index.switch("retry")
         self.ranked: Optional[memory_index.MemoryIndex] = None
         if self.hybrid:
@@ -362,13 +352,6 @@ class Memory:
             log.warning("memory: today block unavailable (%s)", type(e).__name__)
             return ""
 
-    def cues(self, message: str) -> str:
-        """The memory cue block for the owner's newest message (memory_cues.py: matched by code, no model call),
-        "" when nothing matches or on any failure. The chat brain asks only with EVE_MEMORY_CUES on."""
-        from . import memory_cues
-
-        return memory_cues.block(self, message)
-
     def star(self, text: str) -> Optional[str]:
         """The owner said "remember that": into starred.md, on the profile from the next message."""
         try:
@@ -413,7 +396,7 @@ class Memory:
 
     def tools(self, *, voice: bool = False) -> list[dict[str, Any]]:
         """The memory tools, strict schemas, stable order. Copies: a caller may annotate its own."""
-        search = memory_search_tool(self.hybrid, self.timeargs, self.retry, capped=not voice)
+        search = memory_search_tool(self.hybrid, self.retry, capped=not voice)
         tools = [search, *(VOICE_TOOLS if voice else TOOLS)[1:]]
         return json.loads(json.dumps(tools))
 
@@ -424,9 +407,6 @@ class Memory:
         args = args if isinstance(args, dict) else {}
         try:
             if name == "memory_search":
-                if self.timeargs:
-                    return self.search(str(args.get("query") or ""), args.get("days_back"),
-                                       date_from=args.get("from"), date_to=args.get("to"))
                 return self.search(str(args.get("query") or ""), args.get("days_back"))
             if name == "memory_read":
                 return self.read(str(args.get("ref") or ""))
@@ -441,14 +421,10 @@ class Memory:
             return {"ok": False, "reason": "memory is unavailable right now"}
         return {"ok": False, "reason": f"unknown tool {name!r}"}
 
-    def search(self, query: str, days_back: Any = None, *, date_from: Any = None,
-               date_to: Any = None) -> dict[str, Any]:
+    def search(self, query: str, days_back: Any = None) -> dict[str, Any]:
         """Three dated groups: record lines, recalled meanings, and the words said.
 
-        With EVE_MEMORY_TIMEARGS, `date_from`/`date_to` (a day, or words like "last week") limit the words
-        said to a range (memory_index.resolve_args). Without the ranked index a range that finds nothing is read again
-        with half the telling words ("fewer_words"); still nothing, it is widened once ("widened"). With
-        EVE_MEMORY_RETRY, words said that find nothing are searched again by code over a year (and, without
+        With EVE_MEMORY_RETRY, words said that find nothing are searched again by code over a year (and, without
         the ranked index, with half the words), and the result says to search once more with other words."""
         started = time.monotonic()
         if match(query) is None:
@@ -476,29 +452,12 @@ class Memory:
             out["hits"] = list(got.get("hits") or [])
         except Exception as e:  # noqa: BLE001
             log.warning("memory: records search failed (%s)", type(e).__name__)
-        rng = None
-        if self.timeargs and (date_from is not None or date_to is not None):
-            rng, unread = memory_index.resolve_args(date_from, date_to, self.transcripts.now())
-            if unread:
-                out["time_note"] = "a time could not be read as a date; searched without it"
-            if rng is not None:
-                out["range"] = {"from": rng[0].isoformat(), "to": rng[1].isoformat()}
-        said = self._said(query, days, rng)
-        if rng is not None and not said.get("hits") and not said.get("ranked"):
-            # Inside a named time, half the telling words are enough: the range already keeps it narrow.
-            said = self._said(query, days, rng, loose=True)
-            if said.get("hits"):
-                out["fewer_words"] = True
-        if rng is not None and not said.get("hits"):
-            today = memory_index.owner_day(self.transcripts.now())
-            rng = memory_index.widen(rng, today)
-            said = self._said(query, days, rng, loose=not said.get("ranked"))
-            out["widened"] = {"from": rng[0].isoformat(), "to": rng[1].isoformat()}
+        said = self._said(query, days)
         if self.retry and not said.get("hits"):
             wide = max(days, RETRY_DAYS_BACK)
-            said = self._said(query, wide, None)
+            said = self._said(query, wide)
             if not said.get("hits") and not said.get("ranked"):
-                said = self._said(query, wide, None, loose=True)
+                said = self._said(query, wide, loose=True)
             out["searched_again"] = f"the last {wide} days" + ("" if said.get("ranked") else ", with fewer words")
         hide = self._hidden_match()
         out["said"] = [h for h in said.get("hits") or []
@@ -525,11 +484,8 @@ class Memory:
                  len(out["recalled"]), len(out["said"]), (time.monotonic() - started) * 1000)
         return out
 
-    def _said(self, query: str, days: int, rng: Any, *, loose: bool = False) -> dict[str, Any]:
+    def _said(self, query: str, days: int, *, loose: bool = False) -> dict[str, Any]:
         try:
-            if rng is not None:
-                return self.transcripts.search(query, days_back=days, since=rng[0].isoformat(),
-                                               until=rng[1].isoformat(), loose=loose)
             return self.transcripts.search(query, days_back=days, loose=loose)
         except Exception as e:  # noqa: BLE001
             log.warning("memory: transcript search failed (%s)", type(e).__name__)

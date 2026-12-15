@@ -45,12 +45,16 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 @pytest.fixture(autouse=True)
 def _library_log_levels_per_test():
     """A test that runs a daemon's command quiets these for the whole process (commands/daemon.py, lite.py); the next
-    test that listens for their lines must still hear them."""
-    loggers = [logging.getLogger(name) for name in ("httpx", "httpx2", "httpcore", "watchfiles.main")]
-    levels = [logger.level for logger in loggers]
+    test that listens for their lines must still hear them. Opened before the test as well as put back after it: a
+    module's fixture (test_owner_golden) runs the daemon's set-up before this one saves the levels."""
+    for name in ("httpx", "httpx2", "httpcore"):
+        logging.getLogger(name).setLevel(logging.NOTSET)
+    watch = logging.getLogger("watchfiles.main")
+    level = watch.level
     yield
-    for logger, level in zip(loggers, levels, strict=True):
-        logger.setLevel(level)
+    for name in ("httpx", "httpx2", "httpcore"):
+        logging.getLogger(name).setLevel(logging.NOTSET)
+    watch.setLevel(level)
 
 
 @pytest.fixture(autouse=True)

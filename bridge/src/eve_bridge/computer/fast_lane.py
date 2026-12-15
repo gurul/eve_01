@@ -2,9 +2,9 @@
 
 `run_delegate(objective, ...)` is one run: the browser and the desk lane call it one step at a time. Per
 step it takes an accessibility snapshot (ax_candidates), builds a bounded menu in
-code, picks the option that advances the objective (the keyword gate in code, or a
-typed-decision model — see `decide` below), gates the answer in code, acts through injected effectors, settles, and
-checks `done_when`. The model only ranks: every judgement that can cost the human
+code, picks the option that advances the objective (the keyword gate in code, and Jev in
+"jev" mode — see `decide` below), gates the answer in code, acts through injected effectors, settles, and
+checks `done_when`. Jev only ranks: every judgement that can cost the human
 something — sensitive labels, dialogs, System Settings values, return into a message,
 a hit-test miss, a focus change, a repeat, a stall — is a code oracle here, and the
 lane can only ADD stops to the ask-the-human contract, never remove one.
@@ -13,16 +13,11 @@ Measured cost floor of a step on this Mac (PLAN §0): AX snapshot 0.04-0.43 s, a
 decide well under a millisecond (a hosted Jev answer ~240 ms p50), hit-test ≤ 24 ms, settle 0.33-1.0 s — against a replaced planner turn of
 3.56 s API + 1.3 s exec. The honest promise is fewer failed-click recovery turns first.
 
-The decide step is two oracles in order. First the keyword gate (`keyword_pick`): when
-exactly one offered click option shares the most objective tokens (label + value, via
-ax_candidates.objective_tokens) and that count is above zero, it is the pick and the
-model is not asked — on the select fixtures this code-only rule is 0.90 precise at 0.66
-coverage, better than the model on its own. Otherwise the model ranks the menu, with each
-click option worded by decider.render_option ("Week (radio button)") and a context of the
-window title (and the focused control): the wording and the context the select fixtures
-scored best (decider.py has the numbers). Every gate after the pick (sensitive, dialog, System Settings, return, repeat,
-hit-test) applies to a keyword pick exactly as to a model pick; Step.via says which one
-decided.
+The pick starts with the keyword gate (`keyword_verdict`): when exactly one offered click option shares
+the most objective tokens (label + value, via ax_candidates.objective_tokens) and that count is above
+zero, it is the gate's pick — 0.90 precise at 0.66 coverage on the select fixtures. Each option is worded
+by `render_option` ("Week (radio button)"). Every gate after the pick (sensitive, dialog, System Settings,
+repeat, hit-test) applies to a keyword pick exactly as to Jev's; Step.via says which one decided.
 
 Senses protocol (the adapter lives in desktop_helpers._LaneAdapter; browser_lane._Page is the browser's):
 
@@ -36,31 +31,28 @@ Effectors protocol:
 
     click_candidate(c) -> str         re-hit-tests the centre; a sentence starting "refused:" means
                                       the element is gone, in another app, or its title differs
-    focus_and_type(c, text) -> str    click, then paste only if the focused element is c; "refused:" otherwise
-    press(key) -> str                 one key, never a combo
     settle(secs) -> float             wait for the screen to stop changing, up to secs; returns the wait
 
-Result line (exact templates; values single-line, quotes escaped; the payload states are
-none | pending | applied and a step applies its payload at most once):
+Result line (exact templates; values single-line, quotes escaped; the lane only clicks, so `text` and
+`key` always read none):
 
-    done: matched="{done_when}" via={ax|ocr|title}; steps={n}; last={action}; text={state}; key={state}
-    stopped: reason={one_step|dry_run}; steps={n}; last={action}; pick={id role "label"}; text=…; key=…
-    escalate: app="{app}"; reason={no_window|no_candidate|dialog_open|truncated|model_invalid|abstain|
-              stalled|stalled_2|ambiguous_target|no_match|uncovered|hit_test_failed|focus_changed|
-              step_cap|jev_error|jev_veto|jev_none}; top=[…≤3]; steps={n}; last={action}; text=…; key=…
-    confirm: "{label}" needs the human's yes; app="{app}"; action={click|type|press}; steps={n};
-             last={action}; text=…; key=…
+    done: matched="{done_when}" via={ax|ocr|title}; steps={n}; last={action}; text=none; key=none
+    stopped: reason={one_step|dry_run}; steps={n}; last={action}; pick={id role "label"}; text=none; key=none
+    escalate: app="{app}"; reason={no_window|no_candidate|dialog_open|truncated|stalled_2|
+              ambiguous_target|no_match|uncovered|hit_test_failed|focus_changed|
+              step_cap|jev_error|jev_veto|jev_none}; top=[…≤3]; steps={n}; last={action}; text=none; key=none
+    confirm: "{label}" needs the human's yes; app="{app}"; action=click; steps={n};
+             last={action}; text=none; key=none
     unavailable: {reason}
 
 `last` is the last APPLIED input or none; `steps` counts steps that applied input; a
 confirm guarantees the blocked action did not run; unavailable guarantees zero input.
 
 Who decides is `decide` (DECIDE_MODES, default "keyword"): the keyword gate alone, where a tie
-escalates `ambiguous_target` and zero shared words escalates `no_match`, and no model is loaded
-or asked; "model", the gate first and the decider (decider.Decider over hosted Jev, jev.py) on
-the rest; or "jev", the gate proposes and Jev's step asker can refuse (run_delegate). Keyword mode clicks only: a
-call with `text` or `key` answers unavailable, because the gate has never been measured on
-which field to type into.
+escalates `ambiguous_target` and zero shared words escalates `no_match`, and no model is asked; or
+"jev", where the gate proposes and Jev's step asker can refuse (run_delegate). The lane clicks only: a
+call with `text` or `key` answers unavailable, because the gate has never been measured on which field
+to type into.
 
 `run_script(objectives, …)` is what the router (lane_router.py) calls with the human's own clauses and
 `require_cover`: an ordered list of objectives, one keyword-decided click each, a fresh snapshot per step, stopping
@@ -78,33 +70,22 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass, field, replace
-from typing import Any, Callable, Optional, Sequence
+from typing import Any, Callable, Collection, Optional, Sequence
 
 from ..computer.ax_candidates import (
     Candidate,
     Snapshot,
-    describe,
     needs_confirmation,
     objective_tokens,
     pressable,
     rank_candidates,
 )
-from ..models.decider import RESERVED, Choice, render_option
 from ..models.typed_ask import JEV_STEP_GATES, StepAnswer, StepGates
 
-# Whether `model` mode may pick clicks. The holdout eval (tools/fastlane_eval.py
-# --check-default, gate G6) decides it: enabled only if gated top-1 ≥ 0.80, coverage ≥ 0.70,
-# real ≥ keyword + 0.10 on overlap:false cases and the cost-weighted score > 0. The last run
-# (holdout, 82 cases, 2026-09-21) was of a local checkpoint since removed from the lane: gated
-# top-1 72.3%, coverage 79.3% — two of the four conditions failed, so the lane ships off. The
-# keyword gate alone decided 54.9% of holdout at 88.9%.
-FAST_LANE_DEFAULT: bool = False
-# Who decides a step. "keyword": the keyword gate alone — a tie or zero shared words escalates,
-# no model is asked or loaded. "model": the gate first, the decider on the rest (only
-# tools/fastlane_eval.py runs it). "jev": the gate proposes and Jev's step asker can refuse. Sliced by
-# decision path on holdout (2026-09-21): keyword picks 88.9% right (n=45) against 29.7% for the model
-# picks of that run, so the default keeps any model out of the click path.
-DECIDE_MODES = ("keyword", "model", "jev")
+# Who decides a step. "keyword": the keyword gate alone — a tie or zero shared words escalates, no
+# model is asked. "jev": the gate proposes and Jev's step asker can refuse. The gate's picks were 88.9%
+# right on holdout (n=45, 2026-09-21).
+DECIDE_MODES = ("keyword", "jev")
 DEFAULT_DECIDE = "keyword"
 # Whether the router (lane_router.py) may run before Codex; desk_lane.py's EVE_DESK_LANE turns it off. tools/fastlane_eval.py --router runs the real router over the fixtures and
 # --check-default asserts this constant equals its decision. The bar was fixed before the first
@@ -118,9 +99,12 @@ DEFAULT_DECIDE = "keyword"
 LANE_FIRST_DEFAULT: bool = True
 MAX_SCRIPT_STEPS = 6
 # "jev" mode's menu. Jev reads 255 options, and on select the right control is on a 25-menu in 60 of 69
-# cases against 58 on the 10-menu `model` mode offers (tools/jev_step_eval.py, 2026-09-21).
-JEV_MAX_OPTIONS = 27               # 25 real options + the two reserved
-DEFAULT_STYLE = "jev"              # how `model` mode words its question: the style Jev scored best with (jev.py)
+# cases against 58 on a 10-menu (tools/jev_step_eval.py, 2026-09-21).
+JEV_MAX_OPTIONS = 27               # 25 controls + the reserved slots
+# Keys no control may carry, and the slots a menu's max_options sets aside for them: an answer with one of
+# these names picks nothing.
+RESERVED = ("reobserve", "abstain")
+OPTION_LABEL_CHARS = 40
 SYSTEM_SETTINGS_BUNDLE = "com.apple.systempreferences"
 SYSTEM_SETTINGS_NAV_ROLES = frozenset({"row", "cell", "tab", "link"})
 # In System Settings every `button` looks alike to the Accessibility tree: "Dark" (a value) and
@@ -136,9 +120,6 @@ SYSTEM_SETTINGS_PANE_BUTTONS = frozenset(name.casefold() for name in (
     "AutoFill & Passwords", "Date & Time", "Language & Region", "Sharing", "Startup Disk", "Time Machine"))
 SEARCH_FIELD_WORDS = re.compile(r"\b(search|address|url|go to)\b", re.IGNORECASE)
 RETURN_KEYS = frozenset({"return", "enter"})
-REOBSERVE_TEXT = "the screen is still changing, look again"
-ABSTAIN_TEXT = "none of these advances the objective"
-MAX_TYPE_OPTIONS = 3
 MAX_TOP = 3
 MAX_LOG_CHARS = 80
 MAX_RECENT = 3
@@ -147,13 +128,12 @@ STATUSES = ("done", "stopped", "escalate", "confirm", "unavailable")
 
 @dataclass(frozen=True)
 class Thresholds:
-    # p_min / margin_min are the eval's (tools/fastlane_eval.py, 2026-09-21, select fixtures, 73
-    # cases, measured on the local checkpoint the lane used then): the highest grid pair with
-    # coverage ≥ 0.70 on select — 0.60 / 0.15 covered 79.5% at 81.0% gated top-1 there. They gate model picks only; a keyword-gate pick carries p_top 1.0.
-    # The gate escalates ambiguous_target below them.
+    # p_min / margin_min were fitted on the select fixtures (2026-09-21, 73
+    # cases). They gate a pick that is Jev's alone, on top of its step gates; a keyword-gate pick carries
+    # p_top 1.0. The gate escalates ambiguous_target below them.
     p_min: float = 0.60
     margin_min: float = 0.15
-    max_options: int = 12          # click + type + press + reobserve + abstain, total
+    max_options: int = 12          # the reserved slots included
     max_steps: int = 4             # clamped to [1, 6] by run_delegate
     settle_secs: float = 1.0
 
@@ -164,13 +144,12 @@ class Step:
     snapshot_seq: int
     k: int
     dropped_cap: int
-    dropped_budget: int
     chosen: str
     description: str
     p_top: float
     margin: float
     confidence: float
-    verdict: str                   # act | reobserve | escalate | confirm | stopped
+    verdict: str                   # act | escalate | confirm | stopped
     reason: str
     changed: Optional[bool]
     snapshot_ms: float
@@ -179,10 +158,10 @@ class Step:
     decide_ms: float
     act_ms: float
     settle_ms: float
-    via: str = "model"              # keyword | model: which oracle picked (see the module docstring)
-    kind: str = ""                  # click | type | press, "" for a reserved answer
+    via: str = "keyword"            # keyword | keyword+jev | jev: which oracle picked (see the module docstring)
+    kind: str = ""                  # click
     offered: tuple[str, ...] = ()   # the option texts the menu carried, in menu order
-    label: str = ""                 # the picked control's full label, "" for a press or a reserved answer
+    label: str = ""                 # the picked control's full label
 
 
 @dataclass
@@ -194,14 +173,24 @@ class DelegateResult:
 
 
 @dataclass(frozen=True)
+class Choice:
+    """The pick the gate judges. `id` is a key of the menu, or "" when nobody picked."""
+
+    id: str
+    p_top: float = 0.0
+    margin: float = 0.0
+    confidence: float = 0.0        # logging only
+
+
+@dataclass(frozen=True)
 class MenuItem:
-    """One real option: what the lane would do if the model picks its key."""
+    """One option: what the lane would do if its key is picked."""
 
     key: str
-    kind: str                      # click | type | press
-    text: str                      # the option text the model sees
+    kind: str                      # click (gate() also judges a press: see its Return rule)
+    text: str                      # the option text Jev sees
     candidate: Optional[Candidate] = None
-    payload: str = ""              # the text to type, or the key to press
+    payload: str = ""              # the key to press
     href: str = ""                 # the control's href on a page (Snapshot.href): an account link asks by it
 
 
@@ -221,32 +210,31 @@ def describe_pick(c: Optional[Candidate]) -> str:
     return f'{c.id} {c.role} "{_q(c.label)}"'
 
 
-def _action_text(item: MenuItem) -> str:
-    """The `last=` form of an applied input: never the typed text, only its length."""
-    if item.kind == "click":
-        assert item.candidate is not None
-        return f"click {item.candidate.role}: {_q(item.candidate.label)}"
-    if item.kind == "type":
-        assert item.candidate is not None
-        return f"type {len(item.payload)} chars into {item.candidate.role}: {_q(item.candidate.label)}"
-    return f"press {item.payload}"
+def render_option(c: Any) -> str:
+    """The option text for a control: `label (role)` or `label (role, value)`, e.g. "Week (radio button)",
+    "Month (radio button, selected)". The one place the lane, the planner's outline and the evals word a
+    control: on the select fixtures it beat "click radio button: Week" 0.603 to 0.315 (2026-09-21)."""
+    label = " ".join(str(getattr(c, "label", "") or "").split())[:OPTION_LABEL_CHARS]
+    role = " ".join(str(getattr(c, "role", "") or "").split())
+    value = " ".join(str(getattr(c, "value", "") or "").split())
+    inner = f"{role}, {value}" if value else role
+    return f"{label} ({inner})" if inner else label
 
 
-def format_line(status: str, *, steps: int = 0, last: str = "none", text_state: str = "none",
-                key_state: str = "none", app: str = "", reason: str = "", done_when: str = "", via: str = "",
+def format_line(status: str, *, steps: int = 0, last: str = "none", app: str = "", reason: str = "", done_when: str = "", via: str = "",
                 pick: Optional[Candidate] = None, top: tuple[Candidate, ...] = (), label: str = "",
                 action: str = "") -> str:
     """The one result sentence, exactly per the module docstring's templates."""
     if status not in STATUSES:
         raise ValueError(f"unknown status {status!r}")
-    tail = f"steps={steps}; last={last}; text={text_state}; key={key_state}"
+    tail = f"steps={steps}; last={last}; text=none; key=none"
     if status == "unavailable":
         return f"unavailable: {reason}"
     if status == "done":
         return f'done: matched="{_q(done_when)}" via={via}; {tail}'
     if status == "stopped":
         return f"stopped: reason={reason}; steps={steps}; last={last}; pick={describe_pick(pick)}; " \
-               f"text={text_state}; key={key_state}"
+               "text=none; key=none"
     if status == "escalate":
         tops = ", ".join(describe_pick(c) for c in top[:MAX_TOP])
         return f'escalate: app="{_q(app)}"; reason={reason}; top=[{tops}]; {tail}'
@@ -261,25 +249,17 @@ def _clip(text: str, limit: int = MAX_LOG_CHARS) -> str:
 # ---- the pure gate (step 5) --------------------------------------------------------------
 
 
-def gate(choice: Choice, item: Optional[MenuItem], *, thresholds: Thresholds, approve: Optional[str],
-         approve_used: bool, search_typed: bool, dialog_open: bool, reobserve_count: int) -> tuple[str, str]:
-    """(verdict, reason) for one model answer. Pure: every rule is a code judgement.
+def gate(choice: Choice, item: MenuItem, *, thresholds: Thresholds, approve: Optional[str],
+         approve_used: bool, search_typed: bool, dialog_open: bool) -> tuple[str, str]:
+    """(verdict, reason) for one pick. Pure: every rule is a code judgement.
 
-    Verdicts: "escalate" (model_invalid | abstain | stalled | ambiguous_target), "reobserve",
-    "confirm" (sensitive | return), "act". The order is the plan's: an invalid answer first,
-    then the reserved answers, then the probability gate, then what the pick would do.
+    Verdicts: "escalate" (ambiguous_target), "confirm" (sensitive | return), "act". The probability gate
+    comes first, then what the pick would do. run_delegate offers clicks only, so the Return rule is a
+    backstop for a caller that builds a press itself.
     """
-    if not choice.id or choice.error:
-        return "escalate", "model_invalid"
-    if choice.id == "abstain":
-        return "escalate", "abstain"
-    if choice.id == "reobserve":
-        return ("reobserve", "") if reobserve_count < 1 else ("escalate", "stalled")
     if choice.p_top < thresholds.p_min or choice.margin < thresholds.margin_min:
         return "escalate", "ambiguous_target"
-    if item is None or item.key != choice.id:
-        return "escalate", "model_invalid"
-    if item.kind in ("click", "type"):
+    if item.kind != "press":
         assert item.candidate is not None
         label = item.candidate.label
         approved = approve is not None and not approve_used and label.casefold() == approve.casefold()
@@ -312,19 +292,8 @@ def editable_pool(snapshot: Snapshot, allow_page_links: bool = False) -> list[Ca
             and not c.in_dialog and (allow_page_links or not c.in_content)]
 
 
-def lane_context(snapshot: Snapshot) -> str:
-    """What the model is told besides the goal and the app: the window title, and the focused
-    control when there is one — nothing else (the full context lines cost accuracy, see the
-    module docstring). The eval passes the same string."""
-    parts = [f"title: {' '.join(snapshot.title.split())}"]
-    f = snapshot.focused
-    if f is not None and (f.label or f.role):
-        parts.append(f"focused: {f.role} {' '.join(f.label.split())}".rstrip())
-    return "; ".join(parts)
-
-
 def jev_context(snapshot: Snapshot) -> str:
-    """What a HOSTED model is told besides the step, the app and the menu: the focused control, and
+    """What Jev is told besides the step, the app and the menu: the focused control, and
     never the window title — the one string most likely to be a document's name, a message's subject
     or a chat's. Measured on select (2026-09-21): top-1 58/69 without the title against 57/69 with it,
     and the gate-then-veto path identical (49 right, 2 wrong), so the title bought nothing."""
@@ -404,24 +373,22 @@ def _ax_changed(before: Snapshot, after: Snapshot, chosen: Optional[Candidate]) 
 
 
 def _jev_verdict(answer: StepAnswer, keyword: Optional[MenuItem], gates: StepGates,
-                 options: dict[str, str]) -> tuple[str, Choice, str]:
+                 keys: Collection[str]) -> tuple[str, Choice, str]:
     """(via, choice, stop) for one Jev answer. `stop` is "" to go on to the code gate, "confirm", or an
     escalation reason: jev_error (no usable answer — nothing is pressed on a guess), jev_veto (the
     keyword gate had a pick and Jev's top control is another one, without clearing its own bar),
     jev_none (no pick from either)."""
-    empty = Choice("", k=len(options))
+    empty = Choice("")
     if answer.error or not answer.target:
         return "jev", empty, "jev_error"
     risky = answer.risky >= gates.risky_max          # the pick is still worked out: the human is asked about IT
     if keyword is not None and answer.target == keyword.key:
-        return "keyword+jev", Choice(keyword.key, p_top=1.0, margin=1.0, confidence=answer.present,
-                                     probabilities={k: (1.0 if k == keyword.key else 0.0) for k in options},
-                                     k=len(options)), "confirm" if risky else ""
+        return "keyword+jev", Choice(keyword.key, p_top=1.0, margin=1.0, confidence=answer.present), \
+            "confirm" if risky else ""
     pick = replace(gates, risky_max=2.0).decide(answer)
-    if pick in options and pick not in RESERVED:
-        return "jev", Choice(pick, p_top=answer.p_target, margin=answer.margin, confidence=answer.present,
-                             probabilities={k: (answer.p_target if k == pick else 0.0) for k in options},
-                             k=len(options)), "confirm" if risky else ""
+    if pick in keys and pick not in RESERVED:
+        return "jev", Choice(pick, p_top=answer.p_target, margin=answer.margin, confidence=answer.present), \
+            "confirm" if risky else ""
     if risky:
         return "jev", empty, "confirm"
     return "jev", empty, "jev_veto" if keyword is not None else "jev_none"
@@ -445,27 +412,20 @@ def _valid_key(key: Optional[str]) -> tuple[Optional[str], str]:
 class _Run:
     """One run_delegate call: the state the templates need, and the step log."""
 
-    def __init__(self, objective: str, text: Optional[str], key: Optional[str], done_when: Optional[str],
-                 approve: Optional[str], thresholds: Thresholds, clock: Callable[[], float]) -> None:
+    def __init__(self, objective: str, done_when: Optional[str], approve: Optional[str],
+                 thresholds: Thresholds) -> None:
         self.objective = objective
-        self.text = text
-        self.key = key
         self.done_when = done_when
         self.approve = approve
         self.approve_used = False
         self.thresholds = thresholds
-        self.clock = clock
         self.steps: list[Step] = []
         self.log_lines: list[str] = []
         self.applied = 0
         self.last = "none"
         self.recent: list[str] = []
-        self.search_typed = False
-        self.text_state = "pending" if text else "none"
-        self.key_state = "pending" if key else "none"
         self.previous: Optional[Candidate] = None      # last step's chosen control, never re-offered
         self.unchanged_streak = 0
-        self.reobserves = 0
         self.app = ""
         self.top: tuple[Candidate, ...] = ()
 
@@ -475,22 +435,20 @@ class _Run:
 
     def escalate(self, reason: str) -> DelegateResult:
         line = format_line("escalate", app=self.app, reason=reason, top=self.top, steps=self.applied,
-                           last=self.last, text_state=self.text_state, key_state=self.key_state)
+                           last=self.last)
         return self.finish("escalate", line)
 
     def confirm(self, label: str, action: str) -> DelegateResult:
         line = format_line("confirm", label=label, app=self.app, action=action, steps=self.applied,
-                           last=self.last, text_state=self.text_state, key_state=self.key_state)
+                           last=self.last)
         return self.finish("confirm", line)
 
     def done(self, via: str) -> DelegateResult:
-        line = format_line("done", done_when=self.done_when or "", via=via, steps=self.applied, last=self.last,
-                           text_state=self.text_state, key_state=self.key_state)
+        line = format_line("done", done_when=self.done_when or "", via=via, steps=self.applied, last=self.last)
         return self.finish("done", line)
 
     def stopped(self, reason: str, pick: Optional[Candidate]) -> DelegateResult:
-        line = format_line("stopped", reason=reason, steps=self.applied, last=self.last, pick=pick,
-                           text_state=self.text_state, key_state=self.key_state)
+        line = format_line("stopped", reason=reason, steps=self.applied, last=self.last, pick=pick)
         return self.finish("stopped", line)
 
 
@@ -519,10 +477,10 @@ def _done_check(run: _Run, senses: Any, snapshot: Snapshot, *, title0: str, visi
     return ""
 
 
-def _timed_snapshot(run: _Run, senses: Any) -> tuple[Snapshot, float]:
-    t0 = run.clock()
+def _timed_snapshot(clock: Callable[[], float], senses: Any) -> tuple[Snapshot, float]:
+    t0 = clock()
     snap = senses.snapshot()
-    return snap, (run.clock() - t0) * 1000.0
+    return snap, (clock() - t0) * 1000.0
 
 
 def _build_menu(run: _Run, snapshot: Snapshot, *, allow_page_links: bool) -> tuple[list[MenuItem], int,
@@ -532,18 +490,7 @@ def _build_menu(run: _Run, snapshot: Snapshot, *, allow_page_links: bool) -> tup
     so the caller can answer confirm for the best of them when nothing offered matches."""
     th = run.thresholds
     tokens = objective_tokens(run.objective)
-    type_items: list[MenuItem] = []
-    press_items: list[MenuItem] = []
-    if run.text_state == "pending":
-        fields, _ = rank_candidates(snapshot, run.objective, max_out=MAX_TYPE_OPTIONS, kinds="editable",
-                                    allow_page_links=allow_page_links)
-        for c in fields:
-            if run.previous is not None and _same_control(c, run.previous):
-                continue
-            type_items.append(MenuItem("", "type", describe(c, verb="type into"), c, run.text or ""))
-    if run.key_state == "pending" and run.text_state != "pending":
-        press_items.append(MenuItem("", "press", f"press {run.key}", None, run.key or ""))
-    cap = max(1, th.max_options - len(RESERVED) - len(type_items) - len(press_items))
+    cap = max(1, th.max_options - len(RESERVED))
     pool, _ = rank_candidates(snapshot, run.objective, max_out=len(snapshot.elements) or 1, kinds="pressable",
                               allow_page_links=allow_page_links, allow_sensitive=True)
     settings = snapshot.bundle == SYSTEM_SETTINGS_BUNDLE
@@ -563,38 +510,33 @@ def _build_menu(run: _Run, snapshot: Snapshot, *, allow_page_links: bool) -> tup
             continue
         offered.append(c)
     dropped_cap = max(0, len(offered) - cap)
-    items: list[MenuItem] = []
-    for c in offered[:cap]:
-        items.append(MenuItem("", "click", render_option(c), c, href=snapshot.href(c.id)))
-    items.extend(type_items)
-    items.extend(press_items)
-    items = [MenuItem(str(i + 1), it.kind, it.text, it.candidate, it.payload, it.href) for i, it in enumerate(items)]
-    run.top = tuple(it.candidate for it in items if it.kind == "click" and it.candidate is not None)[:MAX_TOP]
+    items = [MenuItem(str(i), "click", render_option(c), c, href=snapshot.href(c.id))
+             for i, c in enumerate(offered[:cap], start=1)]
+    run.top = tuple(offered[:min(cap, MAX_TOP)])
     token_set = set(tokens)
     blocked_matching = sorted((c for c in blocked if _overlap(c, token_set) > 0),
                               key=lambda c: -_overlap(c, token_set))
     return items, dropped_cap, blocked_matching
 
 
-def run_delegate(objective: str, *, senses: Any, effectors: Any, decider: Any, text: Optional[str] = None,
+def run_delegate(objective: str, *, senses: Any, effectors: Any, text: Optional[str] = None,
                  key: Optional[str] = None, done_when: Optional[str] = None, approve: Optional[str] = None,
                  allow_page_links: bool = False, max_steps: int = 4, dry_run: bool = False,
                  thresholds: Thresholds = Thresholds(), clock: Callable[[], float] = time.perf_counter,
                  decide: str = DEFAULT_DECIDE, require_cover: bool = False, cover_extra: Sequence[str] = (),
                  skip_if_selected: bool = False, asker: Optional[Callable[..., StepAnswer]] = None,
                  step_gates: StepGates = JEV_STEP_GATES) -> DelegateResult:
-    """The loop of the module docstring. Never raises for a model or sense failure: the status
+    """The loop of the module docstring. Never raises for a Jev or sense failure: the status
     says what happened, and every path that could act consequentially returns confirm first.
 
-    `decide` is who picks (DECIDE_MODES): in "keyword" mode the decider may be None. `require_cover`
-    is the router's rule (lane_router.py): act only on a keyword pick that accounts for every word
-    of the objective (uncovered_tokens), else escalate `uncovered` with zero input.
+    `decide` is who picks (DECIDE_MODES). `require_cover` is the router's rule (lane_router.py): act only
+    on a keyword pick that accounts for every word of the objective (uncovered_tokens), else escalate
+    `uncovered` with zero input.
     `skip_if_selected` answers done with zero input when the keyword pick is already selected — a
     script step that asks for the view the window is in.
 
-    In "jev" mode `asker` is typed_ask.ask_jev_step bound to a predict, and the decider is unused. The
-    keyword gate PROPOSES and Jev can REFUSE: a gate pick is pressed only when Jev's own top control is
-    the same one; otherwise the step is Jev's, under `step_gates`. On the read fixtures that took the
+    In "jev" mode `asker` is typed_ask.ask_jev_step bound to a predict. The keyword gate PROPOSES and
+    Jev can REFUSE: a gate pick is pressed only when Jev's own top control is the same one; otherwise the step is Jev's, under `step_gates`. On the read fixtures that took the
     click path from 40 right / 5 wrong to 43 right / 1 wrong (holdout, tools/jev_step_eval.py). Jev's
     `risky` noul can only ADD a confirm, and every code gate after the pick applies to its pick too."""
     objective = " ".join(str(objective or "").split())
@@ -602,18 +544,16 @@ def run_delegate(objective: str, *, senses: Any, effectors: Any, decider: Any, t
     done_when = " ".join(str(done_when).split()) if isinstance(done_when, str) and done_when.strip() else None
     approve = " ".join(str(approve).split()) if isinstance(approve, str) and approve.strip() else None
     key, key_error = _valid_key(key)
-    run = _Run(objective, text, key, done_when, approve, thresholds, clock)
+    run = _Run(objective, done_when, approve, thresholds)
     if key_error:
         return run.finish("unavailable", format_line("unavailable", reason=key_error))
     if not objective:
         return run.finish("unavailable", format_line("unavailable", reason="an objective is required"))
     if decide not in DECIDE_MODES:
         return run.finish("unavailable", format_line("unavailable", reason=f"decide must be one of {DECIDE_MODES}"))
-    if decide == "model" and (decider is None or not getattr(decider, "available", False)):
-        return run.finish("unavailable", format_line("unavailable", reason="the decider is not loaded"))
     if decide == "jev" and asker is None:
         return run.finish("unavailable", format_line("unavailable", reason="jev is not configured"))
-    if decide in ("keyword", "jev") and (text is not None or key is not None):
+    if text is not None or key is not None:
         return run.finish("unavailable", format_line(
             "unavailable", reason="the keyword lane only clicks; type with type_text and press keys yourself"))
     if decide == "jev":
@@ -628,7 +568,7 @@ def run_delegate(objective: str, *, senses: Any, effectors: Any, decider: Any, t
 
     # step 0: the baseline the ocr and title oracles compare against
     try:
-        snapshot, snapshot_ms = _timed_snapshot(run, senses)
+        snapshot, snapshot_ms = _timed_snapshot(clock, senses)
     except Exception as e:  # noqa: BLE001 — no snapshot means no lane, not a traceback
         run.app = ""
         return run.escalate(f"no_window ({type(e).__name__})")
@@ -659,7 +599,7 @@ def run_delegate(objective: str, *, senses: Any, effectors: Any, decider: Any, t
         if snapshot.dialog_text:
             return run.escalate(f'dialog_open: "{_q(snapshot.dialog_text)}"')
         if len(pressable(snapshot)) < 2 and not editable_pool(snapshot):
-            snapshot, snapshot_ms = _timed_snapshot(run, senses)       # one re-snapshot
+            snapshot, snapshot_ms = _timed_snapshot(clock, senses)       # one re-snapshot
             if not snapshot.elements and snapshot.node_count == 0:
                 return run.escalate("no_window")
             if snapshot.dialog_text:
@@ -686,10 +626,8 @@ def run_delegate(objective: str, *, senses: Any, effectors: Any, decider: Any, t
             return run.confirm(blocked[0].label, "click")
         if not items:
             return run.escalate("no_candidate")
-        options = {it.key: it.text for it in items}
-        options["reobserve"] = REOBSERVE_TEXT
-        options["abstain"] = ABSTAIN_TEXT
-        t0 = run.clock()
+        by_key = {it.key: it for it in items}
+        t0 = clock()
         keyword, why_not = keyword_verdict(items, objective)
         if keyword is not None and keyword.candidate is not None:
             if require_cover:
@@ -703,18 +641,17 @@ def run_delegate(objective: str, *, senses: Any, effectors: Any, decider: Any, t
                 return run.done("ax")
         if decide == "jev" and (keyword is not None or not require_cover):
             assert asker is not None
-            real = {it.key: it.text for it in items if it.kind == "click"}
-            answer = asker(objective, app=snapshot.app, context=jev_context(snapshot), options=real,
+            answer = asker(objective, app=snapshot.app, context=jev_context(snapshot),
+                           options={it.key: it.text for it in items},
                            recent=tuple(run.recent[-MAX_RECENT:]))
-            via, choice, stop = _jev_verdict(answer, keyword, step_gates, options)
+            via, choice, stop = _jev_verdict(answer, keyword, step_gates, by_key)
             run.log_lines.append(_clip(f"delegate jev: target={answer.target or '-'} p={answer.p_target:.2f} "
                                        f"present={answer.present:.2f} risky={answer.risky:.2f} "
                                        f"{answer.ms:.0f}ms" + (f" {answer.error}" if answer.error else "")))
             if stop == "confirm":
                 # Jev read the step as consequential. The human is asked about the control it would press, and
                 # their yes (`approve`, once) is the only thing that lets that control through.
-                named = next((it for it in items if it.key == (choice.id or answer.target)
-                              and it.candidate is not None), None)
+                named = by_key.get(choice.id or answer.target)
                 label = named.candidate.label if named is not None and named.candidate is not None else objective
                 if not (choice.id and approve is not None and not run.approve_used
                         and label.casefold() == approve.casefold()):
@@ -723,50 +660,31 @@ def run_delegate(objective: str, *, senses: Any, effectors: Any, decider: Any, t
                 return run.escalate(stop)
         elif keyword is not None:
             via = "keyword"
-            choice = Choice(keyword.key, p_top=1.0, margin=1.0, confidence=1.0,
-                            probabilities={k: (1.0 if k == keyword.key else 0.0) for k in options}, k=len(options))
-        elif decide in ("keyword", "jev") or require_cover:
+            choice = Choice(keyword.key, p_top=1.0, margin=1.0, confidence=1.0)
+        else:
             # The gate abstained and nobody else is asked: a tie is ambiguous, zero shared words
             # is no match. Zero input either way; the planner takes it from here.
             return run.escalate("ambiguous_target" if why_not == "tie" else "no_match")
-        else:
-            via = "model"
-            try:
-                choice = decider.choose(objective, app=snapshot.app, context=lane_context(snapshot),
-                                        options=options, recent=tuple(run.recent[-MAX_RECENT:]))
-            except Exception as e:  # noqa: BLE001 — a contract error in the lane is still "the model gave nothing"
-                choice = Choice("", error=f"choose raised {type(e).__name__}: {e}"[:200])
-        decide_ms = (run.clock() - t0) * 1000.0
-        by_key = {it.key: it for it in items}
-        item = by_key.get(choice.id)
+        decide_ms = (clock() - t0) * 1000.0
+        item = by_key[choice.id]                  # always an offered one: the gate's pick, or _jev_verdict's
+        assert item.candidate is not None
         verdict, reason = gate(choice, item, thresholds=thresholds, approve=approve, approve_used=run.approve_used,
-                               search_typed=run.search_typed, dialog_open=bool(snapshot.dialog_text),
-                               reobserve_count=run.reobserves)
-        step = Step(n=n, snapshot_seq=snapshot.seq, k=choice.k or len(options), dropped_cap=dropped_cap,
-                    dropped_budget=choice.dropped_for_budget, chosen=choice.id,
-                    description=item.text if item else choice.id, p_top=choice.p_top, margin=choice.margin,
+                               search_typed=False, dialog_open=bool(snapshot.dialog_text))
+        step = Step(n=n, snapshot_seq=snapshot.seq, k=len(items), dropped_cap=dropped_cap, chosen=choice.id,
+                    description=item.text, p_top=choice.p_top, margin=choice.margin,
                     confidence=choice.confidence, verdict=verdict, reason=reason, changed=None,
                     snapshot_ms=round(snapshot_ms, 2), node_count=snapshot.node_count, truncated=snapshot.truncated,
                     decide_ms=round(decide_ms, 2), act_ms=0.0, settle_ms=0.0, via=via,
-                    kind=item.kind if item is not None else "", offered=tuple(it.text for it in items),
-                    label=item.candidate.label if item is not None and item.candidate is not None else "")
+                    kind=item.kind, offered=tuple(it.text for it in items),
+                    label=item.candidate.label)
         run.steps.append(step)
         how = "keyword" if via == "keyword" else f"p {choice.p_top:.2f}"
         run.log_lines.append(_clip(f"delegate step {n}: {step.description} ({how}) {verdict}"
                                    + (f" {reason}" if reason else "")))
         if verdict == "escalate":
-            if reason == "model_invalid" and choice.error:
-                run.log_lines.append(_clip(f"delegate model: {choice.error}"))
             return run.escalate(reason)
-        if verdict == "reobserve":
-            run.reobserves += 1
-            n -= 1                                                    # a look is not a step
-            snapshot, snapshot_ms = _timed_snapshot(run, senses)
-            continue
-        assert item is not None
         if verdict == "confirm":
-            label = item.candidate.label if item.candidate is not None else item.payload
-            return run.confirm(label, item.kind)
+            return run.confirm(item.candidate.label, "click")
         if dry_run:
             step.verdict = "stopped"
             step.reason = "dry_run"
@@ -780,45 +698,31 @@ def run_delegate(objective: str, *, senses: Any, effectors: Any, decider: Any, t
         if front and snapshot.pid and front != snapshot.pid:
             step.verdict, step.reason = "escalate", "focus_changed"
             return run.escalate("focus_changed")
-        t0 = run.clock()
+        t0 = clock()
         try:
-            if item.kind == "click":
-                assert item.candidate is not None
-                said = effectors.click_candidate(item.candidate)
-            elif item.kind == "type":
-                assert item.candidate is not None
-                said = effectors.focus_and_type(item.candidate, item.payload)
-            else:
-                said = effectors.press(item.payload)
+            said = effectors.click_candidate(item.candidate)
         except Exception as e:  # noqa: BLE001 — an effector that raised applied nothing we can vouch for
             said = f"refused: {type(e).__name__}: {e}"
-        step.act_ms = round((run.clock() - t0) * 1000.0, 2)
+        step.act_ms = round((clock() - t0) * 1000.0, 2)
         if isinstance(said, str) and said.startswith("refused:"):
-            step.verdict, step.reason = "escalate", "hit_test_failed" if item.kind != "type" else "focus_changed"
+            step.verdict, step.reason = "escalate", "hit_test_failed"
             run.log_lines.append(_clip(f"delegate {said}"))
             return run.escalate(step.reason)
         run.applied += 1
-        run.last = _action_text(item)
+        run.last = f"click {item.candidate.role}: {_q(item.candidate.label)}"
         run.recent.append(run.last)
-        if item.kind == "click" and item.candidate is not None:
-            if approve is not None and item.candidate.label.casefold() == approve.casefold():
-                run.approve_used = True
-        elif item.kind == "type":
-            run.text_state = "applied"
-            if item.candidate is not None and is_search_field(item.candidate):
-                run.search_typed = True
-        else:
-            run.key_state = "applied"
+        if approve is not None and item.candidate.label.casefold() == approve.casefold():
+            run.approve_used = True
         run.previous = item.candidate
 
         # settle, re-snapshot, diff, oracles
-        t0 = run.clock()
+        t0 = clock()
         try:
             effectors.settle(thresholds.settle_secs)
         except Exception:  # noqa: BLE001 — a failed settle is a shorter wait, nothing more
             pass
-        step.settle_ms = round((run.clock() - t0) * 1000.0, 2)
-        after, snapshot_ms = _timed_snapshot(run, senses)
+        step.settle_ms = round((clock() - t0) * 1000.0, 2)
+        after, snapshot_ms = _timed_snapshot(clock, senses)
         changed = _ax_changed(snapshot, after, item.candidate)
         if changed is None:
             try:
@@ -866,7 +770,7 @@ def _script_line(status: str, applied: Sequence[str], index: int, total: int, la
     return f"script: {status}; applied=[{done}]; step {index}/{total} {last_line}"
 
 
-def run_script(objectives: Sequence[str], *, senses: Any, effectors: Any, decider: Any = None,
+def run_script(objectives: Sequence[str], *, senses: Any, effectors: Any,
                decide: str = DEFAULT_DECIDE, require_cover: bool = False, cover_extra: Sequence[str] = (),
                approve: Optional[str] = None, dry_run: bool = False, thresholds: Thresholds = Thresholds(),
                clock: Callable[[], float] = time.perf_counter) -> ScriptResult:
@@ -888,7 +792,7 @@ def run_script(objectives: Sequence[str], *, senses: Any, effectors: Any, decide
     out = ScriptResult("none", "")
     verified = True
     for i, objective in enumerate(steps, start=1):
-        result = run_delegate(objective, senses=senses, effectors=effectors, decider=decider, decide=decide,
+        result = run_delegate(objective, senses=senses, effectors=effectors, decide=decide,
                               require_cover=require_cover, cover_extra=cover_extra, approve=approve,
                               max_steps=1, dry_run=dry_run, thresholds=thresholds, clock=clock,
                               skip_if_selected=True)

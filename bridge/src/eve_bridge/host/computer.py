@@ -106,7 +106,7 @@ class ComputerHost:
     def _chrome_body(self, make_inner: Any, on_event: Any, ask_user: Any) -> dict[str, Any]:
         """The Chrome lane as ReflexFirstAgent's second body, for web goals (browser_lane.is_web_goal: a URL, a
         site, the browser). {} when the lane is off: every task stays Codex's. With EVE_BROWSER_POLAR=1 the body
-        is Polar's agent instead (polar_lane.py), and a browser-only goal never falls back to Steel or Codex."""
+        is Polar's agent instead (polar_lane.py), and a browser-only goal never falls back to Codex."""
         from ..computer import polar_lane
 
         polar = polar_lane.configured()
@@ -180,10 +180,6 @@ class ComputerHost:
         lane = browser_lane.BrowserLane(cfg, step_asker=browser_lane.make_step_asker(env))
         from ..computer import chrome_consent
 
-        if cfg.steel:
-            log.info("chrome lane: on — web tasks try eve's Steel browser first (local Steel, no key, "
-                     "signed in with `eve-bridge steel-profile`); Codex is the floor; no Allow to press")
-            return lane
         if cfg.own:
             log.info("chrome lane: on — web tasks try eve's own Chrome first (%s, signed in with "
                      "`eve-bridge chrome-profile`); Codex is the floor; no Allow to press", cfg.own_dir)

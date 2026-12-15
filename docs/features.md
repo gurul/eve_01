@@ -45,7 +45,7 @@ screenshots) is also texted.
 | Computer tasks | `EVE_COMPUTER_CONTROL` | on | Codex Computer Use drives the Mac's apps; progress, questions and "stop" go through eve. [How a task is routed](stackchan/routing.md#how-a-computer-task-is-routed-now) |
 | The desk lane | `EVE_DESK_LANE` | on | A request that is one or two clicks on the window in front is clicked in about a second, before Codex starts. [Desk lane](stackchan/routing.md#clicking-the-front-window-before-codex-the-desk-lane) |
 | The web reader | `TINYFISH_API_KEY` | on with the key | A task that only reads public pages is answered from the top pages with links, in seconds, without a browser. [Web reader](stackchan/routing.md#public-web-reading-tasks-go-to-the-web-reader) |
-| eve's browser | `EVE_BROWSER_POLAR`, `_STEEL`, `_OWN`, `_ATTACH` | off | One of four browsers for web tasks: [Polar's agent](polar.md), [Steel on this Mac](steel.md), [eve's own Chrome](stackchan/routing.md#eves-own-chrome-no-allow-to-press), [your Chrome](stackchan/routing.md#controlling-your-logged-in-chrome-attach-mode). With none, web tasks go to Codex. |
+| eve's browser | `EVE_BROWSER_POLAR`, `_OWN`, `_ATTACH` | off | One of three browsers for web tasks: [Polar's agent](polar.md), [eve's own Chrome](stackchan/routing.md#eves-own-chrome-no-allow-to-press), [your Chrome](stackchan/routing.md#controlling-your-logged-in-chrome-attach-mode). With none, web tasks go to Codex. |
 | The vault | | on with an item saved | Logins, cards and 2FA secrets in the Keychain. Code fills the page; no model sees the value. Logins and codes fill only on their own site. [The vault](vault.md) |
 | Screen live | `EVE_SCREEN_LIVE` | on | Eve Link shows the Mac's screen while a task runs, up to 5 frames a second (`EVE_SCREEN_FPS`, 1 to 15). Needs Screen Recording. [Screen live](screen-live.md) |
 | Web search | `EVE_WEB_SEARCH` | on | Jev sends each search to TinyFish, Firecrawl's data tools or Perplexity. [Search routing](stackchan/routing.md#web-searches-go-to-the-provider-that-fits) |
@@ -83,7 +83,6 @@ it everywhere. [Adding an app](adding-an-app.md).
 | Feature | Switch | Default | What it does |
 |---|---|---|---|
 | Conversation memory | `EVE_MEMORY=1` | off | Every line kept on the Mac, records and a profile rewritten by a nightly dream, and a mem0 index (`EVE_MEM0=0` turns that part off). "Remember that" stars a fact; "forget that" shows the counts and asks. [Memory](stackchan/memory.md) |
-| Memory cues | `EVE_MEMORY_CUES=1` | off | Puts the memory lines a message matches into the turn. [Cues](stackchan/memory.md#memory-cues-eve_memory_cues-off-by-default) |
 | The chat log | `EVE_CHAT_LOG` | on | The last 300 lines, 7 days at most, so a restart does not wipe the chat. [Chat log](stackchan/telegram.md#the-chats-history-the-chat-log) |
 | The notes vault | `EVE_SECOND_BRAIN=1` | off | A text saves a note, updates a list or checks off a to-do in a Markdown vault Obsidian opens. Eve Link's Notes shows it. [Second brain](stackchan/second-brain.md) |
 | Phone location | `EVE_PHONE_LOCATION` | on | "Where am I", and weather for where you are. Shared from Eve Link's Settings. [Phone location](phone-location.md) |

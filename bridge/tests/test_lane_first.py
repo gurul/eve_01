@@ -6,7 +6,7 @@ script step takes two (before the click, after it), so a two-step script lists f
 
 from __future__ import annotations
 
-from test_fast_lane import Clock, Decider, Effectors, Senses, calendar, cand, snap
+from test_fast_lane import Clock, Effectors, Senses, calendar, cand, snap
 
 from eve_bridge.computer.fast_lane import (
     DEFAULT_DECIDE,
@@ -17,18 +17,12 @@ from eve_bridge.computer.fast_lane import (
     run_script,
     uncovered_tokens,
 )
-from eve_bridge.models.decider import Choice
 from eve_bridge.routing import lane_router as lr
 
 
-class NeverAsked:
-    """A decider that fails the test the moment anyone asks it: the positive control for "the
-    model is out of the click path"."""
-
-    available = True
-
-    def choose(self, *a, **k) -> Choice:
-        raise AssertionError("the keyword lane asked the model")
+def never_asked(*a, **k):
+    """An asker that fails the test the moment anyone calls it: the positive control for "keyword mode asks nobody"."""
+    raise AssertionError("the keyword lane asked Jev")
 
 
 def year_view() -> list:
@@ -50,45 +44,34 @@ def year_view() -> list:
 # ---- G3: keyword decide mode ---------------------------------------------------------------
 
 
-def test_keyword_mode_clicks_without_a_decider() -> None:
+def test_keyword_mode_clicks_without_a_model() -> None:
     assert DEFAULT_DECIDE == "keyword"
     eff = Effectors()
     r = run_delegate("switch to week view", senses=Senses([calendar(), calendar(True)]), effectors=eff,
-                     decider=None, clock=Clock())
+                     clock=Clock())
     assert r.status == "stopped" and "reason=one_step" in r.line, r.line
     assert eff.clicks == ["Week"] and r.steps[-1].via == "keyword" and r.steps[-1].changed is True
     assert r.steps[-1].label == "Week"
 
 
-def test_keyword_mode_tie_escalates_and_never_asks_the_model() -> None:
+def test_keyword_mode_tie_escalates_and_never_asks_jev() -> None:
     two = snap(cand("1", "button", "Done"), cand("2", "button", "Done", frame=(400, 400, 60, 30)),
                cand("3", "button", "Cancel"))
     eff = Effectors()
-    r = run_delegate("press done", senses=Senses([two]), effectors=eff, decider=NeverAsked(), clock=Clock())
+    r = run_delegate("press done", senses=Senses([two]), effectors=eff, asker=never_asked, clock=Clock())
     assert r.status == "escalate" and "reason=ambiguous_target" in r.line, r.line
     assert eff.clicks == [] and "steps=0" in r.line
 
 
 def test_keyword_mode_zero_overlap_escalates_no_match() -> None:
     eff = Effectors()
-    r = run_delegate("show the next seven days", senses=Senses([calendar()]), effectors=eff, decider=NeverAsked(),
+    r = run_delegate("show the next seven days", senses=Senses([calendar()]), effectors=eff, asker=never_asked,
                      clock=Clock())
     assert r.status == "escalate" and "reason=no_match" in r.line and eff.clicks == [], r.line
     # and the keyword lane only clicks: text or a key is refused with zero input
-    typed = run_delegate("search", senses=Senses([calendar()]), effectors=eff, decider=None, text="jazz",
+    typed = run_delegate("search", senses=Senses([calendar()]), effectors=eff, text="jazz",
                          clock=Clock())
     assert typed.status == "unavailable" and "only clicks" in typed.line and eff.typed == []
-
-
-def test_model_mode_still_asks_the_model_on_a_tie() -> None:
-    d = Decider(["Day"])
-    eff = Effectors()
-    r = run_delegate("show the next seven days", senses=Senses([calendar(), calendar()]), effectors=eff, decider=d,
-                     decide="model", clock=Clock())
-    assert len(d.menus) == 1 and eff.clicks == ["Day"] and r.steps[-1].via == "model"
-    none = run_delegate("x y z", senses=Senses([calendar()]), effectors=eff, decider=None, decide="model",
-                        clock=Clock())
-    assert none.status == "unavailable" and "not loaded" in none.line
 
 
 def test_keyword_verdict_says_why_it_abstained() -> None:
@@ -270,7 +253,7 @@ def general_pane() -> list:
 
 def test_settings_general_navigation_button_is_clicked() -> None:
     eff = Effectors()
-    r = run_delegate("Language & Region", senses=Senses(general_pane()), effectors=eff, decider=None, clock=Clock())
+    r = run_delegate("Language & Region", senses=Senses(general_pane()), effectors=eff, clock=Clock())
     assert eff.clicks == ["Language & Region"] and r.status == "stopped", r.line
     routed, eff2 = route("open language and region", general_pane(), front="System Settings")
     assert eff2.clicks == ["Language & Region"] and routed.status == "complete", routed
@@ -281,11 +264,11 @@ def test_settings_value_button_still_confirms() -> None:
                       cand("3", "button", "Dark"), app="System Settings", bundle=SYSTEM_SETTINGS_BUNDLE,
                       title="Appearance")
     eff = Effectors()
-    r = run_delegate("Dark", senses=Senses([appearance]), effectors=eff, decider=None, clock=Clock())
+    r = run_delegate("Dark", senses=Senses([appearance]), effectors=eff, clock=Clock())
     assert r.status == "confirm" and '"Dark" needs the human\'s yes' in r.line and eff.clicks == []
     # a door that is NOT in the closed set is a value like any other button
     eff2 = Effectors()
-    r2 = run_delegate("Transfer or Reset", senses=Senses(general_pane()), effectors=eff2, decider=None, clock=Clock())
+    r2 = run_delegate("Transfer or Reset", senses=Senses(general_pane()), effectors=eff2, clock=Clock())
     assert r2.status == "confirm" and eff2.clicks == []
     routed, eff3 = route("switch to dark", [appearance], front="System Settings")
     assert eff3.clicks == [] and routed.status == "none" and routed.reason == "confirm"

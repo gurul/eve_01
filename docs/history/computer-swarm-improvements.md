@@ -2,7 +2,7 @@
 
 The three-agent swarm improved observed browser completion from **42/54 to 53/54** on the same nine local tasks, twice for each of three models. All 54 fixture goals were reached in both cohorts. The browser planner now receives observed link destinations and verifies an exact destination URL against a fresh snapshot. The fixtures, independent goal oracles and probability thresholds were preserved. SVG export whitespace was normalized for patch hygiene; baseline raw reports and graph geometry/pixels were preserved.
 
-![Measured improvements](../computer-swarm/results/improvement.png)
+![Measured improvements](computer-swarm/results/improvement.png)
 
 | Browser planner | Autonomous before → after | Median task time before → after |
 |---|---:|---:|
@@ -38,9 +38,9 @@ Direct daemon capture remains blocked by macOS Screen Recording permission. This
 
 ## Evidence and reproduction
 
-- [Complete protocol graph](../computer-swarm/results/comparison.png), [guarded admission graph](../computer-swarm/results/admission.png), [before/after summary](../computer-swarm/results/improvement-summary.json).
-- Fresh raw data: [AX](../computer-swarm/results/ax.json), [image cases](../computer-swarm/results/visual.json), [browser report and traces](../computer-swarm/results/browser/report.json), [Calculator](../computer-swarm/results/desktop.json).
-- [Retained baseline](computer-protocol-evaluation.md), [browser findings](../computer-swarm/browser-findings.md), [Decisions findings](../computer-swarm/decisions-findings.md), [evaluation findings](../computer-swarm/evaluation-findings.md), [engineering gates](computer-swarm-gates.md).
+- [Complete protocol graph](computer-swarm/results/comparison.png), [guarded admission graph](computer-swarm/results/admission.png), [before/after summary](computer-swarm/results/improvement-summary.json).
+- Fresh raw data: [AX](computer-swarm/results/ax.json), [image cases](computer-swarm/results/visual.json), [browser report and traces](computer-swarm/results/browser/report.json), [Calculator](computer-swarm/results/desktop.json).
+- [Retained baseline](computer-protocol-evaluation.md), [browser findings](computer-swarm/browser-findings.md), [Decisions findings](computer-swarm/decisions-findings.md), [evaluation findings](computer-swarm/evaluation-findings.md), [engineering gates](computer-swarm-gates.md).
 
 Run from the repo root. Provider runs incur API usage; fresh results should use a new directory to preserve prior evidence. The original browser fixture harness and tasks remain unchanged.
 

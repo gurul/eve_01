@@ -1,5 +1,4 @@
-"""memory_index.py and the three search switches: the ranked index, its fallback, forget reaching it, the time
-resolver across the 04:00 line, the code-side retry and the Telegram brain's three-memory-reads rule."""
+"""memory_index.py and the two search switches: the ranked index, its fallback, forget reaching it, the code-side retry and the Telegram brain's three-memory-reads rule."""
 
 from __future__ import annotations
 
@@ -7,7 +6,7 @@ import asyncio
 import json
 import re
 import sys
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
@@ -93,72 +92,19 @@ def index_for(tr: Transcripts, embed: Optional[FakeEmbedder] = None) -> mi.Memor
 def test_switches_are_off_unless_set() -> None:
     assert not mi.switch("hybrid", {})
     assert mi.switch("hybrid", {mi.HYBRID_ENV: "1"}) and mi.switch(mi.RETRY_ENV, {mi.RETRY_ENV: "on"})
-    assert not mi.switch("timeargs", {mi.TIMEARGS_ENV: "0"})
+    assert not mi.switch("retry", {mi.RETRY_ENV: "0"})
 
 
 def test_tool_schema_all_off_is_the_old_one_and_each_switch_shapes_it() -> None:
     assert memory_search_tool() is MEMORY_SEARCH
     ranked = memory_search_tool(hybrid=True)
     assert "Every word of the query" not in ranked["description"] and "best match first" in ranked["description"]
-    timed = memory_search_tool(timeargs=True)
-    params = timed["parameters"]
-    assert params["required"] == ["query", "days_back", "from", "to"]
-    assert params["properties"]["from"]["type"] == ["string", "null"]
-    assert "Every word of the query" in timed["description"] and "pass it as from and to" in timed["description"]
     assert "search once more with other words" in memory_search_tool(retry=True)["description"]
     # the cap is stated only where code enforces it: the Telegram brain, not voice
     assert "at most three memory calls" in memory_search_tool(retry=True)["description"]
     assert "at most three memory calls" not in memory_search_tool(retry=True, capped=False)["description"]
     # fixed per switch set: the cached prefix does not move between calls
-    assert json.dumps(memory_search_tool(True, True, True)) == json.dumps(memory_search_tool(True, True, True))
-
-
-# ---- the time resolver ------------------------------------------------------------------------------------------
-
-def d(s: str) -> date:
-    return date.fromisoformat(s)
-
-
-def test_resolver_uses_the_owners_day_across_the_0400_line() -> None:
-    before = at(9, 10, 2, 30)            # 02:30 on the 10th: still the owner's 9th
-    after = at(9, 10, 4, 30)
-    assert mi.owner_day(before) == d("2026-09-09") and mi.owner_day(after) == d("2026-09-10")
-    assert mi.resolve_when("yesterday", before) == (d("2026-09-08"), d("2026-09-08"))
-    assert mi.resolve_when("yesterday", after) == (d("2026-09-09"), d("2026-09-09"))
-    assert mi.resolve_when("today", before) == (d("2026-09-09"), d("2026-09-09"))
-    assert mi.resolve_when("last night", after) == (d("2026-09-09"), d("2026-09-09"))
-    assert mi.resolve_when("3 days ago", before) == (d("2026-09-06"), d("2026-09-06"))
-
-
-def test_resolver_weeks_months_and_dates() -> None:
-    now = at(9, 23, 20)                   # Wednesday 2026-09-23
-    assert date(2026, 9, 23).weekday() == 2
-    assert mi.resolve_when("last week", now) == (d("2026-09-14"), d("2026-09-20"))
-    assert mi.resolve_when("this week", now) == (d("2026-09-21"), d("2026-09-23"))
-    assert mi.resolve_when("two weeks ago", now) == (d("2026-09-07"), d("2026-09-13"))
-    assert mi.resolve_when("in May", now) == (d("2026-05-01"), d("2026-05-31"))
-    assert mi.resolve_when("in December", now) == (d("2025-12-01"), d("2025-12-31"))   # never in the future
-    assert mi.resolve_when("this month", now) == (d("2026-09-01"), d("2026-09-23"))
-    assert mi.resolve_when("last month", now) == (d("2026-08-01"), d("2026-08-31"))
-    assert mi.resolve_when("early August", now) == (d("2026-08-01"), d("2026-08-10"))
-    assert mi.resolve_when("August 6", now) == (d("2026-08-06"), d("2026-08-06"))
-    assert mi.resolve_when("6th of August", now) == (d("2026-08-06"), d("2026-08-06"))
-    assert mi.resolve_when("since August 6", now) == (d("2026-08-06"), d("2026-09-23"))
-    assert mi.resolve_when("2026-09-03", now) == (d("2026-09-03"), d("2026-09-03"))
-    assert mi.resolve_when("last Tuesday", now) == (d("2026-09-22"), d("2026-09-22"))
-    assert mi.resolve_when("on Wednesday", now) == (d("2026-09-23"), d("2026-09-23"))
-    assert mi.resolve_when("last Wednesday", now) == (d("2026-09-16"), d("2026-09-16"))
-    assert mi.resolve_when("last weekend", now) == (d("2026-09-19"), d("2026-09-20"))
-    assert mi.resolve_when("a while back", now) is None and mi.resolve_when("", now) is None
-
-
-def test_resolve_args_from_alone_both_and_unreadable() -> None:
-    now = at(9, 23, 20)
-    assert mi.resolve_args("last week", None, now) == ((d("2026-09-14"), d("2026-09-20")), False)
-    assert mi.resolve_args("2026-09-01", "2026-09-05", now) == ((d("2026-09-01"), d("2026-09-05")), False)
-    assert mi.resolve_args(None, None, now) == (None, False)
-    assert mi.resolve_args("someday", None, now) == (None, True)
-    assert mi.widen((d("2026-09-14"), d("2026-09-20")), d("2026-09-23")) == (d("2026-09-07"), d("2026-09-23"))
+    assert json.dumps(memory_search_tool(True, True)) == json.dumps(memory_search_tool(True, True))
 
 
 # ---- units -------------------------------------------------------------------------------------------------------
@@ -328,8 +274,8 @@ def test_vectors_are_kept_by_text_so_a_rebuild_embeds_nothing_twice(tmp_path: Pa
 # ---- the Memory: forget, ranges, retry ---------------------------------------------------------------------------
 
 def memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, now: datetime, *, hybrid: bool = False,
-           timeargs: bool = False, retry: bool = False, emb: Optional[FakeEmbedder] = None) -> Memory:
-    for name, on in (("hybrid", hybrid), ("timeargs", timeargs), ("retry", retry)):
+           retry: bool = False, emb: Optional[FakeEmbedder] = None) -> Memory:
+    for name, on in (("hybrid", hybrid), ("retry", retry)):
         monkeypatch.setenv(mi.SWITCHES[name], "1" if on else "0")
     fake = emb if emb is not None else FakeEmbedder()
     monkeypatch.setattr(mi, "openai_embedder", lambda: fake)
@@ -432,27 +378,6 @@ def test_only_the_daemon_starts_the_index_worker(tmp_path: Path, monkeypatch: py
     daemon = Memory(mem.cfg, mem.transcripts, None, background=True)
     assert daemon.ranked is not None and daemon.ranked._worker is not None
     daemon.ranked.close()
-
-
-def test_a_range_limits_the_words_and_widens_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    mem = memory(tmp_path, monkeypatch, at(9, 24, 20), timeargs=True)
-    got = mem.handle_tool("memory_search", {"query": "squatted", "days_back": None, "from": "4 days ago",
-                                            "to": None})
-    assert got["range"] == {"from": "2026-09-20", "to": "2026-09-20"} and "widened" not in got
-    assert [h["day"] for h in got["said"]] == ["2026-09-20"]
-    got = mem.handle_tool("memory_search", {"query": "squatted", "days_back": None, "from": "yesterday",
-                                            "to": None})
-    assert got["widened"] == {"from": "2026-09-16", "to": "2026-09-24"} and got["said"]
-    got = mem.handle_tool("memory_search", {"query": "squat weight", "days_back": None, "from": "4 days ago",
-                                            "to": None})
-    assert got["fewer_words"] is True and "widened" not in got                 # AND misses "weight"; the range
-    assert [h["text"] for h in got["said"]] == ["Squatted 245 today."]        # keeps half the words narrow
-    got = mem.handle_tool("memory_search", {"query": "squatted", "days_back": None, "from": "a while back",
-                                            "to": None})
-    assert got["time_note"] and got["said"]
-    off = memory(tmp_path / "off", monkeypatch, at(9, 24, 20))
-    got = off.handle_tool("memory_search", {"query": "squatted", "days_back": None, "from": "yesterday"})
-    assert "range" not in got and got["said"]                              # switch off: from/to are not read
 
 
 def test_loose_search_ranks_the_rarer_word_first(tmp_path: Path) -> None:
@@ -587,12 +512,12 @@ def test_eval_features_flag_sets_every_switch(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setitem(sys.modules, "memory_eval_features", ev)
     spec.loader.exec_module(ev)
     assert ev.parse_features("") == [] and ev.parse_features("retry,hybrid") == ["hybrid", "retry"]
-    assert ev.parse_features("all")[:3] == ["hybrid", "timeargs", "retry"]
+    assert ev.parse_features("all")[:2] == ["hybrid", "retry"]
     with pytest.raises(SystemExit):
         ev.parse_features("telepathy")
     for var in mi.SWITCHES.values():
         monkeypatch.setenv(var, "1")
-    ev.set_features(["timeargs"])
-    assert [os.environ[v] for v in mi.SWITCHES.values()] == ["0", "1", "0"]
+    ev.set_features(["retry"])
+    assert [os.environ[v] for v in mi.SWITCHES.values()] == ["0", "1"]
     for var in mi.SWITCHES.values():
         monkeypatch.delenv(var)

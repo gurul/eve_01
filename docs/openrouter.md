@@ -212,11 +212,6 @@ includes a cost (OpenRouter's `usage.cost`), the row uses that figure (`src: rep
 - **Realtime speech.** See the desk voice and the live ears above.
 - **A transcriber that tells speakers apart.** Room notes are a plain transcript with no speaker
   labels. The daemon's notes client has no such pass, with or without `OPENAI_API_KEY`.
-- **OpenAI's Decisions beta.** The desk lane's visual judge is off. `EVE_DECISIONS=1` logs one line
-  and changes nothing: keyword clicks still work and the rest goes to Codex
-  ([the record](history/decisions-computer-use.md)). Jev takes a text state and choice questions, not
-  screenshots, so using it there would be a new safety judgement. `tools/decisions_eval.py` and
-  `tools/decisions_live_demo.py` still call the beta with an OpenAI key, for development only.
 
 If `deepgram/aura-2` fails for a sentence of a call, that sentence is not spoken, and the chat has it.
 
@@ -236,8 +231,8 @@ The move to OpenRouter on 2026-10-08 is recorded feature by feature in
 
    The allowed list: `models/openrouter.py` (the routing above), `computer/codex_auth.py` (the
    optional `api` mode), `voice/voice_agent.py` (the desk voice), `voice/phone_call.py` (the opt-in
-   live ears), `core/spend_sync.py` (optional admin keys for the providers' own cost figures, never a
-   model call) and `models/decisions.py` (development tools only).
+   live ears) and `core/spend_sync.py` (optional admin keys for the providers' own cost figures, never a
+   model call).
 
 ## eve lite: the key from a browser sign-in
 

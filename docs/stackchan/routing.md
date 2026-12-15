@@ -51,19 +51,15 @@ desktop app, when Chrome's browser API refuses eve's session
   a second Chrome that belongs to eve (`~/.config/eve-bridge/chrome`), so there
   is no “Allow remote debugging?” prompt at all. Sign it in once with
   `eve-bridge chrome-profile`. See [eve's own Chrome](#eves-own-chrome-no-allow-to-press).
-- **Or Steel, on this Mac (opt-in):** with `EVE_BROWSER_STEEL=1`, web goals run in a
-  Chrome driven by the self-hosted [Steel](https://github.com/steel-dev/steel-browser)
-  browser API on 127.0.0.1, with no API key and no prompt; eve starts it when needed.
-  Meet stays on eve's own Chrome. Sign it in with `eve-bridge steel-profile`. See
-  [Steel](../steel.md).
 - **Or Polar's own agent (opt-in, wins over the others):** with `EVE_BROWSER_POLAR=1`,
   the browser is the last resort: questions go to web search and reading tasks to the web
   reader first. A task that needs a real browser, or that the web reader can't answer,
   goes whole to the agent inside [Polar](https://polar.app), and eve reads back its answer. Polar only: such a task never
-  falls back to Steel or Codex, and eve says why when Polar can't take it. A task that
+  falls back to Codex, and eve says why when Polar can't take it. A task that
   would send, buy, post or delete asks you first; everything else goes read-only. Each
   task spends Polar credits and shows in Polar's Recents. In a blind test on 16 web tasks
-  Polar scored 32/32 and Steel 23/32. See [Polar](../polar.md).
+  Polar scored 32/32, against 23/32 for
+  [eve's earlier lane on local Steel](../history/local-steel.md). See [Polar](../polar.md).
 - **Browser guards:** a bot check stops the task with one line to you (Cloudflare's
   self-clearing "Just a moment" check gets up to 8 s first), a click is refused
   when its control changed since the decision, upvote/like/follow-style links ask first,
@@ -549,8 +545,6 @@ about the Allow dialog and profiles.
     Gmail opened the inbox, and the check read signed in.
   - The same check on an empty profile read not signed in.
   - Quitting eve's Chrome left the owner's Chrome running.
-- **Steel instead.** `EVE_BROWSER_STEEL=1` swaps this Chrome for a local Steel
-  session (self-hosted, no key) and wins over `EVE_BROWSER_OWN`; see [Steel](../steel.md).
 - **Switching.** `EVE_BROWSER_OWN=1` turns the lane on by itself, so it
   doesn't need `EVE_BROWSER_ATTACH`. `EVE_CHROME_ACCESS` does nothing
   in this mode. The daemon's startup line reads
@@ -985,7 +979,7 @@ stable and uncovered checks.
 `/sorry/` or "access denied" page ends the task as `blocked`, with one line to you, and is never handed to
 Codex. Cloudflare's "Just a moment…" check usually clears itself in about five
 seconds, so the lane looks again every second for up to eight before it blocks (`test_challenge_settle.py`);
-the other checks block at once. See [Steel: bot checks](../steel.md#bot-checks-challenge-pages).
+the other checks block at once. See [bot checks](../bot-checks.md).
 
 ### Choosing the browser planner model
 

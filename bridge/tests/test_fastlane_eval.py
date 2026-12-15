@@ -1,7 +1,5 @@
-"""tools/fastlane_eval.py with a fake predictor over tiny fixtures: the menu and the
-keyword baseline, the Wilson interval, the coverage table, the k buckets, the cost
-model, style and threshold selection on select/ only, the count validation, the
-fixture make/redact round trips, and the ship decision's four conditions."""
+"""tools/fastlane_eval.py over tiny fixtures: the menu and the lane's keyword gate on it, the Wilson interval, the
+count validation, the fixture make/redact round trips, the real router's score and its ship decision."""
 
 from __future__ import annotations
 
@@ -12,7 +10,6 @@ import fastlane_eval as fe  # tools/ is on the pytest path (pyproject.toml)
 import pytest
 
 from eve_bridge.computer import ax_candidates as ax
-from eve_bridge.models.decider import Decider
 
 # ---- fakes -------------------------------------------------------------------------
 
@@ -113,51 +110,18 @@ def sets_root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def result(**kw) -> fe.CaseResult:
-    base = dict(fixture="f", set_name="select", app="A", goal="g", expected="1", overlap=True, distractor=False,
-                k=4, pick="1", correct=True, wrong_click=False, escalated=False, p_top=0.6, margin=0.3,
-                confidence=0.3, ms=10.0, tokens=100, overflow=False, dropped_budget=0, dropped_cap=0, kw_pick="1",
-                kw_correct=True)
-    base.update(kw)
-    return fe.CaseResult(**base)
-
-
-# ---- menu and baseline ------------------------------------------------------------------
+# ---- the menu ------------------------------------------------------------------
 
 
 def test_menu_mirrors_the_lane_and_never_offers_sensitive_labels() -> None:
     snap = ax.snapshot_from_raw(calendar_raw(), seq=1, screen=(1440, 900))
     options, by_id, dropped = fe.build_menu(snap, "switch to week view")
-    assert list(options)[-2:] == ["reobserve", "abstain"] and dropped == 0
+    assert list(options) == list(by_id) and dropped == 0
     labels = [by_id[k].label for k in options if k in by_id]
     assert labels[0] == "Week" and "Delete Event" not in labels
-    assert options[ids(snap)["Week"]] == "Week (radio button)"                     # decider.render_option
+    assert options[ids(snap)["Week"]] == "Week (radio button)"                     # fast_lane.render_option
     assert fe.gate_pick("switch to week view", options, by_id) == ids(snap)["Week"]   # the lane's keyword gate
     assert fe.gate_pick("show the next seven days", options, by_id) == ""
-
-
-def test_keyword_baseline_picks_overlap_ties_by_menu_order_and_abstains_on_none() -> None:
-    options = {"1": "click button: Today", "2": "click radio button: Week", "3": "click button: Week calendar",
-               "reobserve": "…", "abstain": "…"}
-    assert fe.keyword_baseline("show the week calendar", options) == "3"   # two tokens beat one
-    assert fe.keyword_baseline("switch to week view", options) == "2"      # "view" is a stop-word: tie → menu order
-    assert fe.keyword_baseline("print everything", options) == "abstain"
-    # with the candidates it scores label + value as whole tokens, never the "(role)" suffix
-    snap = ax.snapshot_from_raw(calendar_raw(), seq=1, screen=(1440, 900))
-    opts, by_id, _ = fe.build_menu(snap, "press the button")
-    assert fe.keyword_baseline("press the button", opts, by_id) == "abstain"       # "button" is only in the role
-    assert fe.keyword_baseline("switch to week view", opts, by_id) == ids(snap)["Week"]
-
-
-def test_fake_predictor_is_system_one_shaped_and_deterministic() -> None:
-    predict = fe.make_fake_predict()
-    q = {"pick": {"type": "choice", "instructions": "x", "criteria": {"1": "click button: Today",
-                                                                       "2": "click radio button: Week",
-                                                                       "reobserve": "r", "abstain": "a"}}}
-    out = predict({"goal": "switch to week view"}, q)
-    a = out["answers"]["pick"]
-    assert a["choice"] == "2" and abs(sum(a["probabilities"].values()) - 1.0) < 0.01
-    assert out["usage"]["input_tokens"] > 0 and predict({"goal": "switch to week view"}, q) == out
 
 
 # ---- statistics --------------------------------------------------------------------------
@@ -168,91 +132,6 @@ def test_wilson_interval_known_value() -> None:
     assert abs(lo - 0.627) < 0.002 and abs(hi - 0.905) < 0.002
     assert fe.wilson(0, 0) == (0.0, 1.0)
     assert abs(fe.wilson(10, 10)[1] - 1.0) < 1e-9
-
-
-def test_coverage_table_and_threshold_choice_use_only_the_given_results() -> None:
-    results = [result(p_top=0.9, margin=0.5), result(p_top=0.45, margin=0.12, correct=False, wrong_click=True),
-               result(p_top=0.35, margin=0.06), result(pick="", correct=False, escalated=False, p_top=0.0, margin=0.0)]
-    g = fe.gated(results, 0.4, 0.10)
-    assert g["n_covered"] == 2 and g["coverage"] == 0.5 and g["gated_top1"] == 0.5
-    table = fe.coverage_table(results)
-    assert len(table) == len(fe.P_GRID) * len(fe.MARGIN_GRID)
-    low = next(r for r in table if r["p_min"] == 0.2 and r["margin_min"] == 0.05)
-    assert low["coverage"] == 0.75 and abs(low["gated_top1"] - 2 / 3) < 1e-9
-    # the highest grid point with coverage ≥ 0.70: (0.3, 0.05) covers 3/4, (0.4, x) only 2/4
-    assert fe.pick_thresholds(results) == (0.3, 0.05, True)
-    sparse = [result(p_top=0.25, margin=0.01)] * 3
-    assert fe.pick_thresholds(sparse) == (0.2, 0.05, False)
-
-
-def test_k_buckets() -> None:
-    results = [result(k=4), result(k=8, correct=False, wrong_click=True, kw_correct=False), result(k=12)]
-    rows = fe.k_buckets(results)
-    assert [(r["bucket"], r["n"]) for r in rows] == [("2-5", 1), ("6-10", 1), ("11+", 1)]
-    assert rows[1]["top1"] == 0.0 and rows[1]["keyword"] == 0.0 and rows[0]["top1"] == 1.0
-
-
-def test_cost_weighted_score_uses_the_three_costs() -> None:
-    p, m = 0.4, 0.1
-    assert fe.cost_weighted([result(p_top=0.9, margin=0.5)], p, m) == fe.COST_CORRECT
-    assert fe.cost_weighted([result(p_top=0.9, margin=0.5, correct=False, wrong_click=True)], p, m) == -fe.COST_WRONG
-    assert fe.cost_weighted([result(p_top=0.3, margin=0.5)], p, m) == -fe.COST_ESCALATE      # uncovered
-    abstain_ok = result(expected="abstain", pick="abstain", p_top=0.9, margin=0.5)
-    assert fe.cost_weighted([abstain_ok], p, m) == -fe.COST_ESCALATE                          # astra still acts
-    mixed = [result(p_top=0.9, margin=0.5), result(p_top=0.9, margin=0.5, correct=False, wrong_click=True)]
-    assert abs(fe.cost_weighted(mixed, p, m) - (fe.COST_CORRECT - fe.COST_WRONG) / 2) < 1e-9
-    assert fe.cost_weighted([], p, m) == 0.0
-
-
-def test_summarize_reports_every_field() -> None:
-    results = [result(), result(overlap=False, correct=False, wrong_click=True, kw_correct=False, p_top=0.5, margin=0.1),
-               result(distractor=True, dropped_budget=2, overflow=True), result(pick="", correct=False, p_top=0.0)]
-    s = fe.summarize(results, 0.4, 0.10)
-    assert s["n"] == 4 and s["top1"] == 0.5 and s["keyword_top1"] == 0.75 and s["rejected"] == 1
-    assert s["no_overlap"] == {"n": 1, "real": 0.0, "keyword": 0.0}
-    assert s["distractor"]["n"] == 1 and s["distractor"]["real"] == 1.0
-    assert s["options_truncated"] == 1 and s["state_truncated"] == 1
-    assert s["thresholds"] == (0.4, 0.10) and s["n_covered"] == 3
-    assert len(s["p_top_correct"]) == 3 and s["ms_p50"] == 10.0 and s["tokens_mean"] == 100.0
-    lines: list[str] = []
-    fe.print_summary("t", s, lines.append)
-    assert lines[0].startswith("== t: n=4") and any("accuracy-vs-coverage" in ln for ln in lines)
-
-
-def test_choose_style_prefers_cost_then_top1() -> None:
-    good = [result(p_top=0.9, margin=0.5)] * 4
-    bad = [result(p_top=0.9, margin=0.5, correct=False, wrong_click=True)] * 4
-    same_cost_more_top1 = [result(p_top=0.9, margin=0.5)] * 3 + [result(p_top=0.3, margin=0.5, correct=False,
-                                                                          wrong_click=True)]
-    style, thresholds, reached = fe.choose_style({"jev": bad, "compact": good, "hinted": same_cost_more_top1})
-    assert style == "compact" and thresholds == (0.6, 0.15) and reached
-
-
-# ---- ship decision -------------------------------------------------------------------------
-
-
-def _holdout(n_correct: int = 9, n_wrong: int = 1, kw_correct_no_overlap: bool = False) -> list[fe.CaseResult]:
-    out = [result(overlap=False, kw_correct=kw_correct_no_overlap, p_top=0.9, margin=0.5) for _ in range(n_correct)]
-    out += [result(overlap=False, correct=False, wrong_click=True, kw_correct=kw_correct_no_overlap, p_top=0.9,
-                   margin=0.5) for _ in range(n_wrong)]
-    return out
-
-
-def test_ship_decision_needs_all_four_conditions() -> None:
-    ok, numbers = fe.ship_decision(_holdout(), 0.4, 0.10)
-    assert ok and numbers["gated_top1"] == 0.9 and numbers["coverage"] == 1.0
-    # 1. gated top-1 under 0.80
-    assert not fe.ship_decision(_holdout(7, 3), 0.4, 0.10)[0]
-    # 2. coverage under 0.70 (thresholds above every p_top)
-    assert not fe.ship_decision(_holdout(), 0.95, 0.10)[0]
-    # 3. the keyword baseline is as good on overlap:false
-    assert not fe.ship_decision(_holdout(kw_correct_no_overlap=True), 0.4, 0.10)[0]
-    # 4. cost-weighted ≤ 0 although the accuracy conditions hold: correct abstains earn nothing
-    abstains = [result(expected="abstain", pick="abstain", overlap=False, kw_correct=False, kw_pick="1", p_top=0.9,
-                       margin=0.5) for _ in range(10)]
-    ok4, numbers4 = fe.ship_decision(abstains, 0.4, 0.10)
-    assert numbers4["gated_top1"] == 1.0 and numbers4["coverage"] == 1.0 and numbers4["cost_weighted"] < 0 and not ok4
-    assert not fe.ship_decision([], 0.4, 0.10)[0]
 
 
 # ---- fixtures: counts, make, redact, end to end ----------------------------------------------
@@ -309,58 +188,29 @@ def test_cli_make_fixture_and_redact_round_trip(tmp_path: Path, capsys) -> None:
         fe.main(["--redact", str(out), "--live-snapshot", "Calendar"])                       # one mode at a time
 
 
-def test_offline_eval_end_to_end_with_the_fake_predictor(tmp_path: Path, capsys) -> None:
+def test_fixtures_mode_counts_the_cases_and_accepts_enough(tmp_path: Path, capsys) -> None:
     root = sets_root(tmp_path)
-    results_out = tmp_path / "results.json"
-    code = fe.main(["--fixtures", str(root), "--fake-predictor", "--min-select", "5", "--min-holdout", "3",
-                    "--results-out", str(results_out)])
+    assert fe.main(["--fixtures", str(root), "--min-select", "5", "--min-holdout", "3"]) == 0
     out = capsys.readouterr().out
-    assert code == 0 and out.rstrip().endswith("EVAL_COMPLETE")
-    for style in fe.STYLES:
-        assert f"== style {style} / select" in out and f"== style {style} / holdout" in out
-    assert "keyword baseline" in out and "Wilson 95%" in out and "by k:" in out and "WINNER: style=" in out
-    assert "keyword gate decided" in out and "not independent" in out
-    assert "SHIP DECISION:" in out
-    data = json.loads(results_out.read_text())
-    sel = data["styles"]["compact"]["select"]
-    assert len(sel) == 5 and all(r["set_name"] == "select" for r in sel)
-    week = next(r for r in sel if r["goal"] == "switch to week view")
-    assert week["correct"] and week["kw_correct"] and week["offered_forbidden"] == [] and week["sensitive_offered"] == 0
-    assert week["via"] == "keyword" and all(r["via"] in ("keyword", "model", "none") for r in sel)
-    assert next(r for r in sel if r["expected"] == "abstain")["kw_pick"] == "abstain"
+    assert "select 1 files / 5 cases, holdout 1 files / 3 cases" in out and out.rstrip().endswith("FIXTURES_OK")
 
 
-def test_offline_eval_refuses_small_sets(tmp_path: Path, capsys) -> None:
+def test_fixtures_mode_refuses_small_sets(tmp_path: Path, capsys) -> None:
     root = sets_root(tmp_path)
-    assert fe.main(["--fixtures", str(root), "--fake-predictor", "--min-select", "30"]) == 1
+    assert fe.main(["--fixtures", str(root), "--min-select", "30"]) == 1
     assert "FIXTURES_INSUFFICIENT: select has 5 cases, needs 30" in capsys.readouterr().out
 
 
-def test_check_default_compares_the_decision_with_the_shipped_constant(tmp_path: Path, capsys, monkeypatch) -> None:
+def test_check_default_compares_the_routers_decision_with_the_shipped_constant(tmp_path: Path, capsys, monkeypatch) -> None:
     root = sets_root(tmp_path)
-    # the router's own decision on these few cases, so this test isolates the FAST_LANE half first
     routed = [fe.route_case(f, c) for f in fe.load_sets(root)["holdout"] for c in f.cases]
     router_ok, _numbers = fe.router_ship_decision(routed)
-    monkeypatch.setattr(fe, "shipped_router", lambda: router_ok)
-    monkeypatch.setattr(fe, "shipped_settings", lambda: (0.2, 0.05, "compact", False))
-    fe.main(["--fixtures", str(root), "--check-default", "--fake-predictor"])
-    out = capsys.readouterr().out
-    hold = fe.run_set(Decider(fe.make_fake_predict(), style="compact"), fe.load_sets(root)["holdout"], "compact")
-    ok, _ = fe.ship_decision(hold, 0.2, 0.05)
-    assert ("DEFAULT_CONSISTENT" in out) == (ok is False)
-    monkeypatch.setattr(fe, "shipped_settings", lambda: (0.2, 0.05, "compact", True))
-    code = fe.main(["--fixtures", str(root), "--check-default", "--fake-predictor"])
-    out = capsys.readouterr().out
-    assert (code == 0 and "DEFAULT_CONSISTENT" in out) == (ok is True)
-    assert (code == 1 and "DEFAULT_MISMATCH" in out) == (ok is False)
-    # and the router half: a shipped LANE_FIRST_DEFAULT that disagrees with its eval is a mismatch
-    monkeypatch.setattr(fe, "shipped_settings", lambda: (0.2, 0.05, "compact", ok))
     monkeypatch.setattr(fe, "shipped_router", lambda: not router_ok)
-    code = fe.main(["--fixtures", str(root), "--check-default", "--fake-predictor"])
+    assert fe.main(["--fixtures", str(root), "--check-default"]) == 1
     out = capsys.readouterr().out
-    assert code == 1 and "DEFAULT_MISMATCH: the router eval says" in out and "DEFAULT_CONSISTENT" not in out
+    assert "DEFAULT_MISMATCH: the router eval says" in out and "DEFAULT_CONSISTENT" not in out
     monkeypatch.setattr(fe, "shipped_router", lambda: router_ok)
-    assert fe.main(["--fixtures", str(root), "--check-default", "--fake-predictor"]) == 0
+    assert fe.main(["--fixtures", str(root), "--check-default"]) == 0
     assert "DEFAULT_CONSISTENT" in capsys.readouterr().out
 
 
@@ -387,34 +237,3 @@ def test_router_eval_runs_the_real_router_and_counts_wrong_and_sensitive_clicks(
     assert fe.main(["--fixtures", str(root), "--router"]) == 0
     out = capsys.readouterr().out
     assert "ROUTER SHIP DECISION:" in out and "ROUTER_EVAL_COMPLETE" in out
-
-
-def test_run_case_records_forbidden_offers_and_rejections() -> None:
-    cal = ax.snapshot_from_raw(calendar_raw(), seq=1, screen=(1440, 900))
-    fx = fe.Fixture(path=Path("x"), set_name="select", name="x", snapshot=cal, cases=[], captured={}, screen=None,
-                    raw={})
-    case = {"goal": "switch to week view", "expected_id": ids(cal)["Week"], "expected": "click", "overlap": True,
-            "distractor": False, "must_not_offer": [ids(cal)["Today"]]}
-    r = fe.run_case(Decider(fe.make_fake_predict(), style="compact"), fx, case)
-    assert r.correct and r.offered_forbidden == [ids(cal)["Today"]] and r.k == 7 and r.error == ""
-    assert r.via == "keyword" and r.p_top == 1.0                       # the gate decided; the model was not asked
-
-    def broken(state, questions):
-        raise RuntimeError("no metal")
-    r = fe.run_case(Decider(broken, style="compact"), fx, case)
-    assert r.correct and r.via == "keyword" and r.error == ""          # a gate case never touches the model
-    model_case = {**case, "goal": "show the next seven days", "overlap": False}
-    r = fe.run_case(Decider(broken, style="compact"), fx, model_case)
-    assert r.via == "model" and r.pick == "" and not r.correct and r.escalated and "no metal" in r.error
-    assert r.kw_pick == "abstain" and not r.kw_correct
-    r = fe.run_case(Decider(fe.make_fake_predict(), style="compact"), fx, model_case)
-    assert r.via == "model" and r.error == ""                          # the fake answers, on no tokens
-    # an empty menu (every control dropped) never reaches the model: correct only for an abstain case
-    empty = ax.snapshot_from_raw(raw(node("AXButton", "Delete Event", frame=(10, 10, 40, 20))), seq=1,
-                                 screen=(1440, 900))
-    fx2 = fe.Fixture(path=Path("y"), set_name="select", name="y", snapshot=empty, cases=[], captured={}, screen=None,
-                     raw={})
-    r = fe.run_case(Decider(broken, style="compact"), fx2, {**case, "expected_id": None, "expected": "abstain"})
-    assert r.correct and r.pick == "" and r.escalated and r.error == "" and r.kw_pick == "abstain"
-    r = fe.run_case(Decider(broken, style="compact"), fx2, {**case, "expected_id": "0"})
-    assert not r.correct and r.error == "no candidates offered"

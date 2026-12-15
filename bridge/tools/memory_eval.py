@@ -68,7 +68,7 @@ phrase (the owner's "forget that", reaching whatever the dream wrote from the li
 
 ### Features
 
-``--features`` names the memory switches this run turns on (``memory_index.SWITCHES``: hybrid, timeargs, retry, or
+``--features`` names the memory switches this run turns on (``memory_index.SWITCHES``: hybrid, retry, or
 ``all``); every switch it does not name is set off, whatever the owner's env file says, so a row says exactly what
 was on. A switch rebuilds only what it changes. The three search switches leave the dream's build alone: hybrid
 adds one vector seed per data (``<cache>/<data key>.hybrid-v<N>/``, every round of the 60 days embedded once, the
@@ -997,7 +997,7 @@ async def ask(inlet: Any, question: str, create: Any) -> Turn:
     inlet._tool = tool
     inlet._gate = _no_owner_to_ask
     inlet._create = recording
-    inlet._turn_said = question          # the owner's words, as _answer_turn sets them (read by EVE_MEMORY_CUES)
+    inlet._turn_said = question          # the owner's words, as _answer_turn sets them
     items = [tg.message_item("user", question), tg.message_item("developer", EVAL_NOTE)]
     t0 = time.monotonic()
     try:
@@ -1210,7 +1210,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--seal-check", action="store_true", help="check questions.json against questions.sha256")
     p.add_argument("--cache-dir", default=str(Path(tempfile.gettempdir()) / CACHE_NAME))
     p.add_argument("--max-build-usd", type=float, default=DEFAULT_MAX_BUILD_USD)
-    p.add_argument("--features", default="", help="memory switches on for this run: hybrid, timeargs, retry, "
+    p.add_argument("--features", default="", help="memory switches on for this run: hybrid, retry, "
                    "validity, sources (comma-separated) or all; every other switch is off")
     args = p.parse_args(argv)
     features = parse_features(args.features)

@@ -1079,7 +1079,6 @@ class FakeMemory:
         self.index = None
         self.chat_log: Any = None
         self.hybrid = memory_index.switch("hybrid")
-        self.timeargs = memory_index.switch("timeargs")
         self.retry = memory_index.switch("retry")
         self._tools, self._today = memory_mod.Memory.tools, memory_mod.Memory.today
         self._memories, self._turn = list(memories), turn

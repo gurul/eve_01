@@ -1,9 +1,13 @@
 # eve's browser on Steel (local, no API key)
 
+**Removed on 2026-12-15.** eve used it from 2026-10-13. In a blind test on 2026-10-24 it answered 23 of 32 tasks and
+[Polar](../polar.md) answered 32, so web tasks moved there. This is the guide as it stood.
+
+
 Owner, 2026-10-13: "replace browser with steel for eve", then "local steel".
 
 `EVE_BROWSER_POLAR=1` wins over Steel: with it on, the Steel lane is not built and browser-only web
-tasks go to Polar's agent instead ([Polar](polar.md); Polar 32/32 against Steel 23/32 in a blind test,
+tasks go to Polar's agent instead ([Polar](../polar.md); Polar 32/32 against Steel 23/32 in a blind test,
 2026-10-24).
 
 With `EVE_BROWSER_STEEL=1`, eve's web tasks run in a Chrome driven by
@@ -12,7 +16,7 @@ browser API, on this Mac. Nothing goes to Steel's cloud and no Steel API key is 
 Steel replaces the Chrome that the browser lane attaches to. Everything above it is
 unchanged: astra plans once, Jev grounds each step, a sensitive control (buy, send,
 delete, pay…) stops for your yes, and anything unfinished goes to Codex
-([routing](stackchan/routing.md)).
+([routing](../stackchan/routing.md)).
 
 ```
 web task ─▶ browser lane ─▶ steel_local.ensure_server()   start steel-local.sh when /v1/health does not answer
@@ -52,44 +56,9 @@ cold), and leaves it running between tasks, like eve's own Chrome. Its log is
 
 - **Meet** joins from eve's own Chrome even with Steel on: Steel's Chrome is
   headless with its sound muted, and a meeting needs real audio
-  ([meet](stackchan/meet.md)).
+  ([meet](../stackchan/meet.md)).
 - **Codex** computer tasks keep using your own Chrome, where its browser
   extension lives.
-
-## Bot checks (challenge pages)
-
-Steel's Chrome is still an automated Chrome, so some sites answer with a bot check
-instead of the page. The browser lane recognises one on every look at the page
-(`browser_lane.browser_blocker`, ported from LayaBrowse, MIT):
-
-- the path starts with `/splashui/challenge`;
-- Google's `/sorry/` page, on a Google host only (`/sorry/` alone is an ordinary path);
-- the title is "Just a moment", "Access denied", "Robot check", "Pardon our
-  interruption" or "Attention Required! | Cloudflare";
-- Cloudflare's "checking your browser" or "needs to review the security of your
-  connection" in the first 500 characters of the page.
-
-Two kinds behave differently. Cloudflare's "Just a moment" title and its "checking your
-browser" / "review the security of your connection" text are a JavaScript check that
-usually clears itself in about five seconds, so the lane looks again every second
-(`CHALLENGE_POLL_SECS`) for at most eight (`CHALLENGE_SETTLE_SECS`) before it blocks,
-and it does not wait twice on the same URL. Every other check (the challenge path,
-Google's `/sorry/`, "Access denied", "Attention Required! | Cloudflare") blocks at
-once. Tests: `bridge/tests/test_challenge_settle.py`.
-
-On a bot check that stays up, the lane stops and touches nothing. Every click, type, key press and
-vault fill is refused (`refused: blocked:`), a plan ends with status `blocked` (reason
-`browser_challenge`) before step 1 or as soon as a step lands on one, and the page
-text is not waited for. The task is **not** handed on to Codex or the screenshot
-planner, because they would try to solve the check. eve says one line that names the
-site only, never the path or query:
-
-> google.com is showing a bot check, so I stopped: I can't get past it myself. Open
-> google.com in Chrome, finish the check, then ask me again.
-
-An ordinary page whose title or text only mentions these words (an AWS page about
-"Access Denied" errors, a search for "sorry") is not a bot check. Tests:
-`bridge/tests/test_browser_challenge.py`.
 
 ## Known limits
 
@@ -102,7 +71,7 @@ An ordinary page whose title or text only mentions these words (an AWS page abou
   starts the server instead, so a server started by hand uses its own temp profile.
 - The server stops on SIGINT; SIGTERM alone did not stop it (2026-10-13).
 - Sites that block automated Chrome may still block Steel's, stealth or not; eve then
-  stops and tells you ([bot checks](#bot-checks-challenge-pages)). Google sign-in
+  stops and tells you ([bot checks](../bot-checks.md)). Google sign-in
   through Steel is untested.
 
 ## Staying on the newest Steel

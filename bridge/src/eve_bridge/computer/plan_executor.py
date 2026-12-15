@@ -55,7 +55,7 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Mapping, Optional, Sequence
 
-from ..computer.fast_lane import editable_pool, is_search_field, jev_context, run_delegate
+from ..computer.fast_lane import editable_pool, is_search_field, jev_context, render_option, run_delegate
 from ..computer.plan_contract import (
     CODE_EXPECT_KINDS,
     Expect,
@@ -65,7 +65,6 @@ from ..computer.plan_contract import (
     url_matches,
     url_query_matches,
 )
-from ..models.decider import render_option
 from ..models.typed_ask import JEV_STEP_GATES, StepAnswer, StepGates
 
 EXPECT_WAIT_SECS = 2.5
@@ -264,7 +263,7 @@ def run_plan(plan: Plan, *, senses: Any, effectors: Any, asker: Optional[Callabl
             objectives = list(dict.fromkeys(o for o in (step.label_hint, step.target) if o))
             result = None
             for objective in objectives:
-                result = run_delegate(objective, senses=senses, effectors=effectors, decider=None, decide=decide,
+                result = run_delegate(objective, senses=senses, effectors=effectors, decide=decide,
                                       asker=asker, max_steps=1, skip_if_selected=True, dry_run=dry_run,
                                       approve=ok.get(i) or None,
                                       step_gates=step_gates, clock=clock)
@@ -279,7 +278,7 @@ def run_plan(plan: Plan, *, senses: Any, effectors: Any, asker: Optional[Callabl
                 # The human already said yes to THIS step (the plan had flagged it); the lane now names the
                 # control. Their yes covers it: one question a step, not two — at the effector's own gate too.
                 _grant(effectors, _confirm_label(result.line, ""))
-                result = run_delegate(objective, senses=senses, effectors=effectors, decider=None, decide=decide,
+                result = run_delegate(objective, senses=senses, effectors=effectors, decide=decide,
                                       asker=asker, max_steps=1, skip_if_selected=True, dry_run=dry_run,
                                       approve=_confirm_label(result.line, "") or None, step_gates=step_gates,
                                       clock=clock)

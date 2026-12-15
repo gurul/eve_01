@@ -141,7 +141,6 @@ ALLOWED = {
     "voice/voice_agent.py",    # the desk voice: OpenAI's realtime Live API, until its rebuild (wave 2)
     "voice/phone_call.py",     # the call's live ears: OpenAI realtime transcription, opt-in (EVE_CALL_LIVE_STT=1)
     "core/spend_sync.py",     # the providers' own cost figures, on optional admin keys (never a model call)
-    "models/decisions.py",      # OpenAI's Decisions beta: dev eval tools only; the daemon never builds a client
     "models/openrouter.py",     # Claude on Anthropic's own API with ANTHROPIC_API_KEY (owner, 2026-11-09)
 }
 

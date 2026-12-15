@@ -75,7 +75,6 @@ class DeskLane:
         self._helpers: Any = None
         self._broken = ""                       # why the lane is off for this daemon's life, once known
         self._lock = threading.Lock()
-        self._decisions: Any = None
 
     def _attempt(self, goal: str) -> Optional[dict[str, Any]]:
         with self._lock:
@@ -96,16 +95,6 @@ class DeskLane:
             lines: list[str] = []
             helpers.bind(lambda *values: lines.append(" ".join(str(v) for v in values)))
             result = dict(helpers.lane_first(str(goal)[:MAX_GOAL_CHARS]))
-            # Keep measured keyword successes cheap. The visual loop only sees a zero-input mismatch;
-            # partial actions, dialogs and confirmation requests go directly to Codex.
-            if result.get("status") == "none" and result.get("reason") in ("no_match", "ambiguous_target", "uncovered"):
-                from ..models import decisions
-
-                if decisions.enabled():
-                    if self._decisions is None:
-                        self._decisions = decisions.from_env()
-                    if self._decisions is not None:
-                        result = dict(helpers.decisions_first(str(goal)[:MAX_GOAL_CHARS], self._decisions))
             result.setdefault("log", lines)
             return result
 

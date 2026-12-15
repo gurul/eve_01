@@ -1,5 +1,5 @@
 """The fast lane's senses: the frontmost window's accessibility tree as a bounded,
-code-owned candidate list (fast_lane.py ranks it, decider.py picks from it).
+code-owned candidate list (fast_lane.py ranks it and picks from it).
 
 Contract
 --------
@@ -342,12 +342,6 @@ class Snapshot:
     # real walker only; a fixture or a dict has none). Never serialised: it is valid only in this process, and
     # only as long as the app keeps the element. desktop_helpers' AXPress fallback re-validates one before use.
     _refs: dict[str, Any] = field(default_factory=dict, compare=False, repr=False)
-    # Fresh, non-editable AXStaticText values whose descriptive label can differ from their
-    # displayed text. Transport-only like _refs: the original fixture/dict schema and
-    # candidate IDs stay unchanged. Decisions includes these readings in its own evidence.
-    # Decisions compares these explicitly when admitting a click. Exclude transport-only
-    # readings from Snapshot's archived-schema equality, just as with live element refs.
-    _readouts: tuple[tuple[str, str], ...] = field(default=(), compare=False, repr=False)
     # Each control's raw href (query and all: HN's vote?id=…) as the page collector read it, for the account-change
     # rule (needs_confirmation). Transport-only like _refs: eve's browser fills it, the Mac walk and fixtures do not.
     _hrefs: dict[str, str] = field(default_factory=dict, compare=False, repr=False)
@@ -540,13 +534,7 @@ def snapshot_from_raw(raw: dict[str, Any], *, seq: int = 0, screen: Optional[tup
             fields = dict(role=role, label=label, value=value, frame=frame, actions=actions,
                           enabled=bool(node.get("enabled", True)), app=app, in_content=in_content,
                           in_dialog=window_dialog or in_sheet, secure=secure, editable=editable)
-            # Static text nested in an editable field can be its user's draft, not a
-            # separate result display. It must not become a new model value channel.
-            under_editable = any(a in ("AXTextField", "AXSearchField", "AXTextArea", "AXComboBox")
-                                 for a in ancestors)
-            readout = (_value_text("readout", node.get("value"))
-                       if role == "static text" and not secure and not under_editable else "")
-            found.append(((frame[1], frame[0], order), fields, bool(node.get("focused")), id(node), readout))
+            found.append(((frame[1], frame[0], order), fields, bool(node.get("focused")), id(node)))
             order += 1
         if ax_role in SKIP_DESCEND_ROLES:
             continue
@@ -557,14 +545,11 @@ def snapshot_from_raw(raw: dict[str, Any], *, seq: int = 0, screen: Optional[tup
     elements: list[Candidate] = []
     focused: Optional[Candidate] = None
     kept_refs: dict[str, Any] = {}
-    readouts: list[tuple[str, str]] = []
-    for index, (_key, fields, is_focused, node_id, readout) in enumerate(found):
+    for index, (_key, fields, is_focused, node_id) in enumerate(found):
         c = Candidate(id=str(index), **fields)
         elements.append(c)
         if refs and refs.get(node_id) is not None:
             kept_refs[c.id] = refs[node_id]
-        if readout:
-            readouts.append((c.id, readout))
         if is_focused and focused is None:
             focused = c
     lines: list[str] = []
@@ -581,7 +566,7 @@ def snapshot_from_raw(raw: dict[str, Any], *, seq: int = 0, screen: Optional[tup
         seen.add(c.label.casefold())
         lines.append(c.label)
     return Snapshot(elements=tuple(elements), context_lines=tuple(lines[:MAX_CONTEXT_LINES]),
-                    focused=focused, dialog_text=dialog_text, _refs=kept_refs, _readouts=tuple(readouts), **base)
+                    focused=focused, dialog_text=dialog_text, _refs=kept_refs, **base)
 
 
 def ax_snapshot(pid: Optional[int] = None, *, max_nodes: int = DEFAULT_MAX_NODES,
@@ -662,7 +647,7 @@ def describe(c: Candidate, *, verb: str, max_chars: int = 40) -> str:
 
 
 def context_summary(snapshot: Snapshot, *, max_chars: int = 300) -> str:
-    """One line for the decider's state: app, title, focused control, a few static texts."""
+    """One line that says what is on screen: app, title, focused control, a few static texts."""
     parts = [f"app: {snapshot.app}"] if snapshot.app else []
     texts: list[str] = []
     for line in snapshot.context_lines:

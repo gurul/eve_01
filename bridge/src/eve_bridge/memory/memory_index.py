@@ -1,6 +1,6 @@
-"""Search memory by meaning and by words: a local index over the transcripts, and the three search switches.
+"""Search memory by meaning and by words: a local index over the transcripts, and the two search switches.
 
-The memory plan (2026-10-08, items 1, 4 and 5) names three changes to ``memory_search``. Each ships behind its own
+The memory plan (2026-10-08, items 1, 4 and 5) named changes to ``memory_search``. Two are here. Each ships behind its own
 switch, off in code until the memory eval (``tools/memory_eval.py``) clears the pre-registered bar for it:
 
 - ``EVE_MEMORY_HYBRID=1``: the transcript part of a search is ranked, not filtered. Before, every word of the
@@ -10,9 +10,6 @@ switch, off in code until the memory eval (``tools/memory_eval.py``) clears the 
   ``0.3 * BM25 (divided by the best BM25 of the search) + 0.7 * cosine`` and returns the best 8, each with the line
   before it and the reply. When the index or the embeddings call is not there, the search is the keyword AND it
   always was.
-- ``EVE_MEMORY_TIMEARGS=1``: ``memory_search`` takes ``from`` and ``to``. Each is a day (year-month-day) or the
-  owner's own words for a time ("yesterday", "last week", "in May", "two weeks ago"); ``resolve_when`` turns the
-  words into days in code, on the owner's day (it starts at 04:00). A range that finds nothing is widened once.
 - ``EVE_MEMORY_RETRY=1``: a search that finds nothing tries again by itself over a whole year (and, without
   the index, with fewer of the words), and says to search once more with other words before answering "I don't
   have that". The Telegram brain allows at most three memory calls in one turn (telegram.py).
@@ -52,7 +49,6 @@ dimensions), as mem0's already does. The endpoint has no ``store`` flag. Logs ca
 
 from __future__ import annotations
 
-import calendar
 import hashlib
 import json
 import logging
@@ -62,7 +58,7 @@ import sqlite3
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional, Sequence
 
@@ -71,12 +67,11 @@ from .transcripts import _clip, _flat
 log = logging.getLogger(__name__)
 
 HYBRID_ENV = "EVE_MEMORY_HYBRID"
-TIMEARGS_ENV = "EVE_MEMORY_TIMEARGS"
 RETRY_ENV = "EVE_MEMORY_RETRY"
-SWITCHES = {"hybrid": HYBRID_ENV, "timeargs": TIMEARGS_ENV, "retry": RETRY_ENV}
+SWITCHES = {"hybrid": HYBRID_ENV, "retry": RETRY_ENV}
 # Each switch's value when its variable is not set: the memory eval's holdout verdict
 # (tests/fixtures/memory_eval/VERDICT.md, 2026-10-08). tests/test_memory_verdict.py keeps the two equal.
-DEFAULTS = {"hybrid": False, "timeargs": False, "retry": False}
+DEFAULTS = {"hybrid": False, "retry": False}
 
 INDEX_SUBDIR = "index"
 DB_FILE = "memory.sqlite3"
@@ -112,7 +107,7 @@ _WORD = re.compile(r"\w+", re.UNICODE)
 
 
 def switch(name: str, environ: Any = None) -> bool:
-    """One of the three search switches (``SWITCHES``: a key or the variable's name). On when set to 1/true/yes/on,
+    """One of the two search switches (``SWITCHES``: a key or the variable's name). On when set to 1/true/yes/on,
     off when set to anything else, and ``DEFAULTS`` when not set (or empty)."""
     env = os.environ if environ is None else environ
     var = SWITCHES.get(name, name)
@@ -122,196 +117,6 @@ def switch(name: str, environ: Any = None) -> bool:
         return DEFAULTS.get(key, False)
     return raw in ("1", "true", "yes", "on")
 
-
-# ---- time: the owner's words to a range of days -------------------------------------------------------------
-
-_MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_name) if m}
-_MONTHS.update({m.lower(): i for i, m in enumerate(calendar.month_abbr) if m})
-_MONTHS["sept"] = 9
-_MON = "|".join(sorted(_MONTHS, key=len, reverse=True))
-_WEEKDAYS = {d.lower(): i for i, d in enumerate(calendar.day_name)}
-_WD = "|".join(_WEEKDAYS)
-_NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
-            "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "couple": 2, "a couple": 2,
-            "a couple of": 2, "few": 3, "a few": 3}
-_NUM = r"(\d+|a couple of|a couple|a few|an|a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
-
-
-def owner_day(now: datetime) -> date:
-    """The owner's day at `now`: it starts at 04:00, so 01:00 belongs to the evening before."""
-    return (now - timedelta(hours=DAY_START_HOUR)).date()
-
-
-def _num(word: str) -> int:
-    word = word.strip().lower()
-    return int(word) if word.isdigit() else _NUMBERS.get(word, 1)
-
-
-def _month_range(year: int, month: int) -> tuple[date, date]:
-    return date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
-
-
-def _shift_month(year: int, month: int, back: int) -> tuple[int, int]:
-    n = year * 12 + (month - 1) - back
-    return n // 12, n % 12 + 1
-
-
-def _past_date(today: date, month: int, day: int, year: Optional[int]) -> Optional[date]:
-    """month/day in `year`, or with no year the latest one on or before today."""
-    try:
-        if year is not None:
-            return date(year, month, day)
-        d = date(today.year, month, day)
-        return d if d <= today else date(today.year - 1, month, day)
-    except ValueError:
-        return None
-
-
-def resolve_when(text: Any, now: datetime) -> Optional[tuple[date, date]]:
-    """The first and last day the owner's words for a time mean, at `now` on the owner's clock (a day starts at
-    04:00), or None when the words are not a time this knows. Never a day after today.
-
-    The set it knows: a day (2026-09-03, "September 3", "3 Sept 2026"); today, tonight, this morning; yesterday,
-    last night, the day before yesterday; N days ago; N weeks ago (that Monday-to-Sunday week); this week, last
-    week, the past week; this weekend, last weekend; a weekday ("on Tuesday", "last Tuesday"); a month ("in May",
-    "early May", "late May", "May 2026"); this month, last month, N months ago; this year, last year; and
-    "since" any of these (from its first day to today)."""
-    raw = " ".join(str(text or "").lower().replace(",", " ").split())
-    if not raw:
-        return None
-    today = owner_day(now)
-    s = re.sub(r"^(on|in|during|from|at|around|over|for)\s+", "", raw).strip()
-    s = re.sub(r"^the\s+", "", s)
-    since = False
-    m = re.match(r"^(since|after)\s+(.*)$", s)
-    if m:
-        since, s = True, re.sub(r"^the\s+", "", m.group(2))
-    got = _resolve_core(s, today)
-    if got is None:
-        return None
-    lo, hi = got
-    if since:
-        hi = today
-    hi = min(hi, today)
-    if lo > hi:
-        lo = hi
-    return lo, hi
-
-
-def _resolve_core(s: str, today: date) -> Optional[tuple[date, date]]:
-    m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})$", s)
-    if m:
-        try:
-            d = date(int(m[1]), int(m[2]), int(m[3]))
-        except ValueError:
-            return None
-        return d, d
-    if s in ("today", "this morning", "this afternoon", "this evening", "tonight", "earlier today", "now"):
-        return today, today
-    if s in ("yesterday", "last night", "yesterday morning", "yesterday afternoon", "yesterday evening"):
-        d = today - timedelta(days=1)
-        return d, d
-    if s == "day before yesterday":
-        d = today - timedelta(days=2)
-        return d, d
-    m = re.match(rf"^{_NUM}\s+days?\s+ago$", s)
-    if m:
-        d = today - timedelta(days=_num(m[1]))
-        return d, d
-    m = re.match(rf"^{_NUM}\s+weeks?\s+ago$", s)
-    if m:
-        d = today - timedelta(days=7 * _num(m[1]))
-        mon = d - timedelta(days=d.weekday())
-        return mon, mon + timedelta(days=6)
-    if s in ("this week", "earlier this week"):
-        return today - timedelta(days=today.weekday()), today
-    if s == "last week":
-        mon = today - timedelta(days=today.weekday() + 7)
-        return mon, mon + timedelta(days=6)
-    m = re.match(rf"^(?:past|last)\s+{_NUM}\s+(days?|weeks?)$", s)
-    if m:
-        n = _num(m[1]) * (7 if m[2].startswith("week") else 1)
-        return today - timedelta(days=n), today
-    if s in ("past week", "past 7 days", "last 7 days", "past few days", "last few days", "last couple of days",
-             "past couple of days", "recently", "lately"):
-        n = 7 if "week" in s or "7" in s or s in ("recently", "lately") else 3
-        return today - timedelta(days=n), today
-    if s in ("weekend", "this weekend", "last weekend", "past weekend"):
-        sat = today - timedelta(days=(today.weekday() - 5) % 7)
-        if s == "last weekend" and today.weekday() in (5, 6):
-            sat -= timedelta(days=7)
-        return sat, sat + timedelta(days=1)
-    m = re.match(rf"^(last|this|past)?\s*({_WD})(?:\s+(?:morning|afternoon|evening|night))?$", s)
-    if m:
-        back = (today.weekday() - _WEEKDAYS[m[2]]) % 7
-        if m[1] == "last" and back == 0:
-            back = 7
-        d = today - timedelta(days=back)
-        return d, d
-    if s in ("this month", "earlier this month"):
-        return date(today.year, today.month, 1), today
-    if s == "last month":
-        return _month_range(*_shift_month(today.year, today.month, 1))
-    m = re.match(rf"^{_NUM}\s+months?\s+ago$", s)
-    if m:
-        return _month_range(*_shift_month(today.year, today.month, _num(m[1])))
-    if s == "this year":
-        return date(today.year, 1, 1), today
-    if s == "last year":
-        return date(today.year - 1, 1, 1), date(today.year - 1, 12, 31)
-    m = re.match(rf"^({_MON})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:\s+(\d{{4}}))?$", s) or None
-    if m:
-        d = _past_date(today, _MONTHS[m[1]], int(m[2]), int(m[3]) if m[3] else None)
-        return (d, d) if d else None
-    m = re.match(rf"^(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({_MON})\.?(?:\s+(\d{{4}}))?$", s)
-    if m:
-        d = _past_date(today, _MONTHS[m[2]], int(m[1]), int(m[3]) if m[3] else None)
-        return (d, d) if d else None
-    m = re.match(rf"^(?:(early|mid|late|end of|the end of|beginning of|the beginning of|start of)\s+)?({_MON})\.?"
-                 rf"(?:\s+(\d{{4}}))?$", s)
-    if m:
-        month = _MONTHS[m[2]]
-        year = int(m[3]) if m[3] else (today.year if month <= today.month else today.year - 1)
-        lo, hi = _month_range(year, month)
-        part = (m[1] or "").replace("the ", "")
-        if part in ("early", "beginning of", "start of"):
-            hi = lo + timedelta(days=9)
-        elif part == "mid":
-            lo, hi = lo + timedelta(days=10), lo + timedelta(days=19)
-        elif part in ("late", "end of"):
-            lo = lo + timedelta(days=20)
-        return lo, hi
-    return None
-
-
-def resolve_args(date_from: Any, date_to: Any, now: datetime) -> tuple[Optional[tuple[date, date]], bool]:
-    """(the range a search's `from` and `to` mean, whether a value that was given could not be read). `from` alone
-    is its own range ("last week" is Monday to Sunday); `to` alone ends a year-long range."""
-    given = [v for v in (date_from, date_to) if v is not None and str(v).strip()]
-    if not given:
-        return None, False
-    a = resolve_when(date_from, now) if date_from is not None and str(date_from).strip() else None
-    b = resolve_when(date_to, now) if date_to is not None and str(date_to).strip() else None
-    unread = (bool(str(date_from or "").strip()) and a is None) or (bool(str(date_to or "").strip()) and b is None)
-    if a and b:
-        lo, hi = min(a[0], b[0]), max(a[1], b[1])
-    elif a:
-        lo, hi = a
-    elif b:
-        lo, hi = b[1] - timedelta(days=365), b[1]
-    else:
-        return None, unread
-    return (lo, hi), unread
-
-
-def widen(rng: tuple[date, date], today: date) -> tuple[date, date]:
-    """A range made wider once: by its own length (at least a week) on each side, never past today."""
-    lo, hi = rng
-    pad = timedelta(days=max(7, (hi - lo).days + 1))
-    return lo - pad, min(today, hi + pad)
-
-
-# ---- words ----------------------------------------------------------------------------------------------------
 
 def terms(query: str) -> list[str]:
     """The query's telling words: lowercased, no stop words, no one-letter words, each once, in order."""

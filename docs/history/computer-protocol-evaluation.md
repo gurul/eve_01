@@ -2,7 +2,7 @@
 
 Decisions is strong when the answer requires the screenshot. Jev covers more labelled AX targets. The guarded keyword router remains the cheap first step. None of these stage results establishes a reliable autonomous Decisions desktop loop: the live Calculator trial did not verify a completion.
 
-![Measured comparison](../computer-protocol-eval/comparison.png)
+![Measured comparison](computer-protocol-eval/comparison.png)
 
 ## Scope and grading
 
@@ -57,12 +57,12 @@ Keep the guarded keyword router first. Jev remains useful for labelled AX/DOM gr
 
 ## Evidence and reproduction
 
-- [Raw paired AX responses](../computer-protocol-eval/ax.json)
-- [Raw visual responses and input image paths](../computer-protocol-eval/visual.json)
-- [Recomputed summaries and source hashes](../computer-protocol-eval/summary.json)
+- [Raw paired AX responses](computer-protocol-eval/ax.json)
+- [Raw visual responses and input image paths](computer-protocol-eval/visual.json)
+- [Recomputed summaries and source hashes](computer-protocol-eval/summary.json)
 - Browser JSONL and per-task agent traces: `docs/computer-protocol-eval/browser/`.
 - [Evaluation acceptance ledger](computer-protocol-eval-gates.md)
-- [Downloadable SVG](../computer-protocol-eval/comparison.svg)
+- [Downloadable SVG](computer-protocol-eval/comparison.svg)
 
 From the repository root (new evaluations call paid providers):
 

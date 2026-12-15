@@ -13,7 +13,7 @@ Polar opens the dispatch listener only when it is launched with ``POLAR_USER_DAT
 undocumented hook, and a Polar update may remove it. The listener writes ``local-dispatch.json`` (host, port,
 pid, authToken) into that folder, and the port changes at every launch, so it is read again for each call.
 
-Polar only: a browser-only web task never falls back to Steel or Codex. When Polar cannot take it, eve says why.
+Polar only: a browser-only web task never falls back to Codex. When Polar cannot take it, eve says why.
 
 eve's per-step consent (consent.py) cannot see Polar's clicks, so the owner's rule (ask before sending, deleting,
 buying) is applied once per task. A task with a consequential verb (task_router.CONSEQUENTIAL) asks first, and

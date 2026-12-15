@@ -130,10 +130,11 @@ Notes, written after the results. They do not change a verdict.
 
 ## Defaults
 
+`timeargs` failed and its code was removed on 2026-12-15.
+
 | Feature | Variable | Default |
 |---|---|---|
 | hybrid | `EVE_MEMORY_HYBRID` | OFF |
-| timeargs | `EVE_MEMORY_TIMEARGS` | OFF |
 | retry | `EVE_MEMORY_RETRY` | OFF |
 | validity | `EVE_MEMORY_VALIDITY` | OFF |
 | sources | `EVE_MEMORY_SOURCES` | OFF |

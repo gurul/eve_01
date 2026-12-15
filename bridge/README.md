@@ -73,7 +73,7 @@ the whole request, before Codex starts
 | Running | `daemon`, `install`, `uninstall`, `status`, `refresh` |
 | Claude Code | `audit`, `hud`, `celebrate` |
 | The phone | `link`, `notify`, `telegram-check`, `places` |
-| Accounts and apps | `apps`, `app`, `lights`, `spotify`, `firetv`, `obsbot`, `codex-home`, `chrome-profile`, `steel-profile` |
+| Accounts and apps | `apps`, `app`, `lights`, `spotify`, `firetv`, `obsbot`, `codex-home`, `chrome-profile` |
 | Voice and sound | `ears-check`, `mic`, `sound`, `kokoro-setup`, `take-notes`, `intent-test` |
 | The robot | `move`, `head-cal`, `identity`, `explore`, `photos`, `notes`, `notes-test`, `notes-widget`, `vision-test`, `scene-test`, `diag` |
 | Memory and lessons | `memory`, `learning`, `lesson` |

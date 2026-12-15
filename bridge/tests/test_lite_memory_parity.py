@@ -37,7 +37,7 @@ from eve_bridge.memory import dream, recall, records
 # What the daemon reads off itself, and what lite's copies take as arguments instead.
 SELF_TO_ARGUMENT = {"_recall_cfg": "cfg", "_shutdown": "shutdown", "_background": "background"}
 MEMORY_SWITCHES = ("EVE_MEMORY", "EVE_RECORDS", "EVE_MEMORY_DIR", "EVE_NOTES_DIR", "EVE_DEBRIEF_DIR", "EVE_MEM0",
-                   "EVE_MEM0_EMBEDDER", "EVE_MEMORY_HYBRID", "EVE_MEMORY_RETRY", "EVE_MEMORY_TIMEARGS",
+                   "EVE_MEM0_EMBEDDER", "EVE_MEMORY_HYBRID", "EVE_MEMORY_RETRY",
                    "EVE_PROFILE", "OPENROUTER_API_KEY")
 PLACEHOLDER_KEY = "CANARY-NOT-A-KEY-7f3c"
 
@@ -177,7 +177,7 @@ def _shape(memory: Any, home: Path) -> Any:
         "transcripts": (type(memory.transcripts).__name__, rel(memory.transcripts.root),
                         rel(memory.transcripts.archive)),
         "index": None if index is None else (type(index).__name__, rel(index.home), index.cfg.embedder),
-        "switches": (memory.hybrid, memory.timeargs, memory.retry, memory.ranked is None),
+        "switches": (memory.hybrid, memory.retry, memory.ranked is None),
         "chat_log": memory.chat_log,
     }
 

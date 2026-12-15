@@ -161,6 +161,6 @@ def test_run_delegate_offers_a_grouped_asker_up_to_its_max_and_a_plain_one_25() 
 
     for max_options, expect in ((None, 25), (typed_ask.GROUPED_MAX_OPTIONS, 90)):
         asker.max_options = max_options
-        fast_lane.run_delegate("press thing", senses=_Senses(_snapshot(90)), effectors=Eff(), decider=None,
+        fast_lane.run_delegate("press thing", senses=_Senses(_snapshot(90)), effectors=Eff(),
                                decide="jev", asker=asker, max_steps=1)
         assert seen[-1] == expect

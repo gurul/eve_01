@@ -45,7 +45,8 @@ Setting eve up starts in the [README](../README.md#get-started); an agent starts
 
 - [Routing](stackchan/routing.md): what carries a request, and the browser lanes.
 - [Codex Computer Use](codex-computer-use/README.md): what drives the Mac's apps.
-- [Polar](polar.md) and [Steel](steel.md): two browsers eve can use.
+- [Polar](polar.md): the browser eve's web tasks use.
+- [Bot checks](bot-checks.md): what the browser lane does when a site asks whether it is a person.
 - [Browser intent](browser-intent.md): what a browser request asks for.
 - [The vault](vault.md): passwords, cards and 2FA codes no model sees.
 - [WebMCP probe](webmcp.md): a measurement, not a feature.
@@ -91,7 +92,6 @@ Setting eve up starts in the [README](../README.md#get-started); an agent starts
 ## Evaluations and recorded evidence
 
 - `evals/`: the pass bars set before each blind test, and the verdicts.
-- `computer-protocol-eval/` and `computer-swarm/`: recorded runs that tests and tools read.
 - `contracts/`: data shapes that tests check.
 
 ## Films

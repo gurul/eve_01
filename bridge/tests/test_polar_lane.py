@@ -1,5 +1,5 @@
 """polar_lane: browser-only web tasks go to Polar's own agent through its local dispatch listener. Polar only:
-no fallback to Steel or Codex, a consequential task asks the owner first, everything else goes read-only."""
+no fallback to Codex, a consequential task asks the owner first, everything else goes read-only."""
 
 from __future__ import annotations
 
@@ -298,11 +298,11 @@ def test_wiring_polar_on_routes_browser_only_goals_to_polar(monkeypatch: pytest.
     assert wiring["make_auto"]().provider == "polar"
 
 
-def test_wiring_polar_on_builds_no_steel_or_chrome_lane(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_wiring_polar_on_builds_no_chrome_lane(monkeypatch: pytest.MonkeyPatch) -> None:
     from eve_bridge.daemon import Daemon
 
     monkeypatch.setenv("EVE_BROWSER_POLAR", "1")
-    monkeypatch.setenv("EVE_BROWSER_STEEL", "1")
+    monkeypatch.setenv("EVE_BROWSER_OWN", "1")
     assert Daemon._make_chrome_lane(SimpleNamespace()) is None
 
 

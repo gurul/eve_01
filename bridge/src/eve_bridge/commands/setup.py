@@ -83,17 +83,6 @@ def add_chrome_profile(sub: Any) -> None:
     p.set_defaults(run=lambda args: _run_chrome_profile(args.url))
 
 
-def add_steel_profile(sub: Any) -> None:
-    p = sub.add_parser(
-        "steel-profile",
-        help="Sign in to sites in eve's Steel browser (EVE_BROWSER_STEEL): opens a Steel session in a window "
-             "on eve's Steel profile, waits for Enter, then closes it. See docs/steel.md",
-    )
-    p.add_argument("url", nargs="?", default="https://accounts.google.com/",
-                   help="the page to open in it (default: Google sign-in)")
-    p.set_defaults(run=lambda args: _run_steel_profile(args.url))
-
-
 def add_audit(sub: Any) -> None:
     p = sub.add_parser(
         "audit",
@@ -224,37 +213,3 @@ async def _own_chrome_signed_in(cfg: Any) -> bool:
         return not (await lane.page_text(limit=200))["signed_out"]
     finally:
         await lane.close()
-
-
-def _run_steel_profile(url: str) -> int:
-    """Open eve's Steel browser in a window, on the page given, for the owner to sign in. Sign-ins are kept in
-    eve's Steel profile (steel_local.DEFAULT_PROFILE); Enter closes the window and saves them."""
-    from ..computer import steel_local
-
-    cfg = steel_local.configured()
-    try:
-        endpoint = steel_local.start_session(cfg, visible=True)
-    except steel_local.SteelError as e:
-        print(f"eve-bridge: {e}", file=sys.stderr)
-        return 2
-    try:
-        from playwright.sync_api import sync_playwright
-    except ImportError:
-        steel_local.release(cfg)
-        print("eve-bridge: Playwright is not installed (pip install -e '.[browser]')", file=sys.stderr)
-        return 2
-    try:
-        with sync_playwright() as pw:
-            browser = pw.chromium.connect_over_cdp(endpoint, timeout=30000)
-            context = browser.contexts[0] if browser.contexts else browser.new_context()
-            page = context.pages[0] if context.pages else context.new_page()
-            page.goto(url if "://" in url else "https://" + url, wait_until="domcontentloaded", timeout=30000)
-            print(f"eve's Steel browser is open for signing in (profile {cfg.profile}).")
-            try:
-                input("Sign in to each site eve may use, then press Enter here to save and close it. ")
-            except (EOFError, KeyboardInterrupt):
-                print()
-    finally:
-        steel_local.release(cfg)
-    print("Saved. Web tasks use this profile when EVE_BROWSER_STEEL=1.")
-    return 0

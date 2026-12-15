@@ -36,6 +36,8 @@ means an older ledger. `git log -p -- GATES.md` has those.
 
 ## Reports
 
+- [Local Steel](local-steel.md): eve's browser from 2026-10-13 until Polar replaced it; removed on 2026-12-15
+- [Memory cues](memory-cues.md): memory lines found by code and put into each turn; removed on 2026-12-15
 - [The desktop planner](desktop-planner.md): eve's own turn-by-turn Mac loop and its click lane, replaced by Codex on 2026-09-22 and deleted on 2026-12-15
 - [The move to one OpenRouter key](openrouter-move.md), 2026-10-08
 - [Computer-use protocol evaluation](computer-protocol-evaluation.md) and [the improvements from it](computer-swarm-improvements.md), October 2026
@@ -46,6 +48,8 @@ means an older ledger. `git log -p -- GATES.md` has those.
 ## Raw results
 
 - `decisions-*.json` and the `decisions-live-demo*` folders: the Decisions runs, with their captures.
-  `bridge/tools/computer_swarm_verify.py` reads `decisions-live-results.json`.
+- `computer-protocol-eval/` and `computer-swarm/`: the runs behind the two computer-use reports above, with their
+  captures, traces and findings. Moved here on 2026-12-15, when the visual click loop (`EVE_DECISIONS`) and the
+  tools that made and checked these files were removed, so paths and commands inside them name things that are gone.
 - `browser-intent-eval*.json`: the [browser intent](../browser-intent.md) runs. `browser_intent_eval.py`
   writes the first one.

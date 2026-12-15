@@ -463,3 +463,11 @@ def test_snapshot_from_raw_is_deterministic_and_matches_ax_snapshot() -> None:
 def test_candidate_from_dict_tolerates_missing_optional_fields() -> None:
     c = Candidate.from_dict({"id": 3, "role": "button", "frame": [1, 2, 3, 4]})
     assert c.id == "3" and c.label == "" and c.actions == () and c.enabled and not c.secure and c.frame == (1, 2, 3, 4)
+
+
+def test_a_secure_descendant_never_labels_its_button() -> None:
+    snapshot = snapshot_from_raw(raw(node("AXButton", children=[
+        node("AXSecureTextField", value="secret-descendant", children=[
+            node("AXStaticText", value="secret-static")])]), node("AXButton", "Next")))
+    assert not any(c.role == "button" and c.label.startswith("secret") for c in snapshot.elements)
+    assert any(c.label == "Next" for c in snapshot.elements)

@@ -95,22 +95,6 @@ def test_normalize_accepts_answers_at_the_top_level_and_passes_a_strange_body_th
     assert jev.normalize(odd, QUESTIONS) is odd                # the lane then reads "no answer": never a click
 
 
-def test_load_warms_up_and_a_failed_warm_up_is_a_one_line_runtime_error() -> None:
-    def opener(request, timeout):
-        q = json.loads(request.data)["questions"]
-        qid, crit = next(iter(q)), next(iter(q.values()))["criteria"]
-        first = next(iter(crit))
-        return Reply({"answers": {qid: {"choice": first, "confidence": 0.9,
-                                        "probabilities": {k: (1.0 if k == first else 0.0) for k in crit}}}})
-
-    d = jev.load(env={"TYPESAFE_API_KEY": "k"}, opener=opener)
-    assert d.available and d.style == "jev" and d.max_len == jev.MAX_LEN
-    with pytest.raises(RuntimeError, match="TYPESAFE_API_KEY is not set"):
-        jev.load(env={})
-    with pytest.raises(RuntimeError, match="warm-up predict failed"):
-        jev.load(env={"TYPESAFE_API_KEY": "k"}, opener=lambda r, timeout: Reply({"answers": {}}))
-
-
 def test_timeout_from_env_never_raises() -> None:
     from eve_bridge.models import jev as jev_mod
 

@@ -28,7 +28,7 @@ task ─▶ Jev: only reading the public web? ──yes──▶ web reader ─�
                        ─▶ Polar's API /api/v1/threads/<id>/messages   the last answer is eve's reply
 ```
 
-**Polar only.** A browser-only task never falls back to Steel or Codex. When Polar can't take
+**Polar only.** A browser-only task never falls back to Codex. When Polar can't take
 it (not running, signed out, out of credits, stuck), eve says why. Tasks that also involve the
 Mac (an app, a file) still go to Codex, because Polar can only browse.
 
@@ -63,7 +63,7 @@ shortened title.
 
 | Setting | Default | |
 |---|---|---|
-| `EVE_BROWSER_POLAR` | `0` | `1` sends browser-only web tasks to Polar. Wins over Steel, eve's own Chrome and attach mode |
+| `EVE_BROWSER_POLAR` | `0` | `1` sends browser-only web tasks to Polar. Wins over eve's own Chrome and attach mode |
 | `EVE_POLAR_DIR` | `~/Library/Application Support/com.polar.browser.host` | Polar's profile folder. The listener writes `local-dispatch.json` here |
 | `EVE_POLAR_APP` | `/Applications/Polar.app` | |
 | `EVE_POLAR_TIMEOUT` | `300` | Seconds before eve stops a Polar run (at least 30) |

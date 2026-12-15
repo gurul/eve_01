@@ -406,9 +406,9 @@ def make_jev_quit_asker(predict: Predict, clock: Callable[[], float]) -> Callabl
 
 
 # The click path's question. Asked as one relative choice over the menu with a reserved "abstain"
-# among the options (decider.Decider, the lane's `model` mode), a model can always prefer a bad
+# among the options, a model can always prefer a bad
 # control to abstaining: abstain is one more rival in the same softmax. So the step is asked the way the request is: the target is a CHOICE over the controls
-# code built (rendered by decider.render_option, plus an explicit "none"), and beside it, in the same
+# code built (rendered by fast_lane.render_option, plus an explicit "none"), and beside it, in the same
 # request, three absolute nouls — is a control that does exactly this on the list at all, is the step's
 # result already in effect, does the step do something consequential. Code reads all four; the choice
 # alone never clicks.

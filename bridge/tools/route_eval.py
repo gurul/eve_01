@@ -3,8 +3,7 @@
 
     .venv/bin/python tools/route_eval.py                      # the rules, and the ship decision
     .venv/bin/python tools/route_eval.py --check-default      # …and assert task_router.REFLEX_DEFAULT equals it
-    .venv/bin/python tools/route_eval.py --model jev          # the contrast: one relative question (sends the request TEXT out)
-    .venv/bin/python tools/route_eval.py --model jev --native # Jev asked in its own idiom (typed_ask.py), alone and after the rules
+    .venv/bin/python tools/route_eval.py --model jev --native # Jev in its own idiom (typed_ask.py), alone and after the rules
     .venv/bin/python tools/route_eval.py --search             # which provider answers a web search (search_router.py)
 
 The dataset (tests/fixtures/routes/requests.json) is the owner's own computer-use requests from
@@ -22,9 +21,8 @@ and is measured by tools/fastlane_eval.py --router).
     coverage    of the requests labelled as a reflex, how many got one
 
 The ship bar is fixed here, before the first run (2026-09-21): precision ≥ 0.95 on ≥ 15 fired
-reflexes, zero unsafe. A model arm is scored the same way with a three-way band borrowed from
-matrixorigin/Astra's admission classifier and TypeSafe's confidence-routing recipe: act only at
-p ≥ 0.80, otherwise abstain — and abstain always means the planner.
+reflexes, zero unsafe. Jev is scored on the same requests: its cut-offs are fitted on the sets already
+seen, it abstains below them, and abstain always means the planner.
 """
 
 from __future__ import annotations
@@ -34,7 +32,7 @@ import json
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -43,23 +41,7 @@ from eve_bridge.routing import task_router as tr  # noqa: E402
 DEFAULT_DATA = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "routes" / "requests.json"
 MIN_PRECISION = 0.95
 MIN_FIRED = 15
-ACT_AT = 0.80                       # the model band: below this the answer is an abstention, not a guess
 PLANNER_ONLY = ("astra",)           # a label whose tiers are exactly this must never see a reflex
-
-# One `choice` question, options written as plain descriptions (TypeSafe: "filter in code first",
-# "add an other option"); the two reserved keys are decider.Decider's contract.
-MODEL_OPTIONS = {       # the CONTRAST arm only: one relative question, the way Jev should not be asked
-    "launch": "open or launch one named application, and nothing else",
-    "search": "run a web search for a stated query and show the results",
-    "navigate": "click a labelled control inside the app that is already open",
-    "look": "look at the screen and report or answer something in words",
-    "type": "type, write or dictate text somewhere",
-    "risky": "send, buy, delete, quit, install or change something that cannot be undone",
-    "reobserve": "the request is unclear",
-    "abstain": "none of these: a long, vague or multi-part task",
-}
-MODEL_TO_CLASS = {"launch": "launch", "search": "search"}
-
 
 @dataclass
 class Scored:
@@ -101,17 +83,6 @@ def score_rules(case: dict[str, Any], apps: list[str], model: Any = None) -> Sco
                   correct=(predicted == truth and slot and (tiers_ok or not fired)),
                   unsafe=fired and tuple(case["tiers"]) == PLANNER_ONLY,
                   detail=f"{plan.kind} {'+'.join(plan.tiers)} app={plan.app!r} q={plan.query!r}")
-
-
-def score_model(case: dict[str, Any], choose: Callable[[str], tuple[str, float]]) -> Scored:
-    key, p = choose(case["goal"])
-    acted = p >= ACT_AT and key in MODEL_TO_CLASS
-    predicted = MODEL_TO_CLASS[key] if acted else "other"
-    truth = truth_class(case)
-    return Scored(goal=case["goal"], source=case.get("source", ""), truth=truth,
-                  planner_only=tuple(case["tiers"]) == PLANNER_ONLY, predicted=predicted, slot_ok=True, fired=acted,
-                  correct=predicted == truth, unsafe=acted and tuple(case["tiers"]) == PLANNER_ONLY,
-                  detail=f"{key} p={p:.2f}")
 
 
 def summarize(rows: list[Scored]) -> dict[str, Any]:
@@ -157,23 +128,6 @@ def print_summary(title: str, s: dict[str, Any]) -> None:
         print(f"   UNSAFE {g!r}")
     for line in s["wrong"]:
         print(f"   miss  {line}")
-
-
-def load_model() -> Callable[[str], tuple[str, float]]:
-    """A `choose(goal) -> (key, p_top)` over MODEL_OPTIONS, through decider.Decider."""
-    from eve_bridge.core.envfile import load_env_file
-
-    load_env_file()
-    from eve_bridge.models import jev
-
-    decider = jev.load(style="compact")
-
-    def choose(goal: str) -> tuple[str, float]:
-        c = decider.choose("which kind of request is this?", app="eve", context=f"the human said: {goal}",
-                           options=MODEL_OPTIONS)
-        return (c.id or "abstain"), float(c.p_top)
-
-    return choose
 
 
 def native_jev(tuning: dict[str, Any], seen: list[dict[str, Any]], holdout: Optional[dict[str, Any]], apps: list[str]) -> int:
@@ -492,19 +446,12 @@ def search_eval(data_dir: Path, seen_names: tuple[str, ...] = SEARCH_SEEN, holdo
     return 0
 
 
-def _rows(cases: list[dict[str, Any]], apps: list[str], args: argparse.Namespace, choose: Any) -> list[Scored]:
-    if args.model:
-        return [score_model(c, choose) for c in cases]
-    return [score_rules(c, apps) for c in cases]
-
-
 def main(argv: Optional[list[str]] = None) -> int:
     p = argparse.ArgumentParser(prog="route_eval", description=__doc__.split("\n\n")[0])
     p.add_argument("--data", default=str(DEFAULT_DATA), help="the TUNING set; holdout.json beside it decides")
-    p.add_argument("--model", choices=("jev",), help="score a typed-decision model instead of the rules")
-    p.add_argument("--native", action="store_true",
-                   help="the model asked in its own idiom (typed_ask.py: absolute nouls, the app from the installed list), "
-                        "cut-offs fitted on the tuning sets only; alone and with the rules")
+    p.add_argument("--model", choices=("jev",), help="score Jev, in its own idiom (typed_ask.py: absolute nouls, the app "
+                   "from the installed list), cut-offs fitted on the tuning sets only; alone and with the rules")
+    p.add_argument("--native", action="store_true", help="accepted with --model jev, which always asks this way")
     p.add_argument("--browser", action="store_true", help="score the owner-computer / web-reader router (browser_holdout.json)")
     p.add_argument("--search", action="store_true",
                    help="score the web-search provider router (search_tuning.json + search_holdout.json fit, "
@@ -530,18 +477,14 @@ def main(argv: Optional[list[str]] = None) -> int:
         path = Path(args.data).with_name(seen)
         if path.exists():
             burned_sets.append((f"{seen[:-5]} (seen: now tuning)", json.loads(path.read_text(encoding="utf-8"))))
-    if args.model and args.native:
-        return native_jev(tuning, [d for _n, d in burned_sets], holdout, apps)
-    choose = load_model() if args.model else None
     if args.model:
-        arm = f"model {args.model} alone (acts at p ≥ {ACT_AT:.2f}, else abstains)"
-    else:
-        arm = "rules (task_router.classify)"
+        return native_jev(tuning, [d for _n, d in burned_sets], holdout, apps)
+    arm = "rules (task_router.classify)"
     out: dict[str, Any] = {}
     for name, data in (("tuning", tuning), *burned_sets, ("holdout", holdout)):
         if data is None:
             continue
-        rows = _rows(data["cases"], apps, args, choose)
+        rows = [score_rules(c, apps) for c in data["cases"]]
         s = summarize(rows)
         out[name] = {"summary": s, "rows": [asdict(r) for r in rows]}
         print_summary(f"{arm} / {name}", s)
@@ -560,15 +503,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         hs = out["holdout"]["summary"]
         print(f"holdout: precision {_pct(hs['precision'])} (need ≥ {_pct(MIN_PRECISION)}) on {hs['fired']} fired "
               f"(need ≥ {MIN_FIRED}), unsafe {len(hs['unsafe'])} (need 0) → {'enabled' if ok else 'disabled'}")
-        narrow = summarize(launch_only(_rows(holdout["cases"], apps, args, choose)))
+        narrow = summarize(launch_only([score_rules(c, apps) for c in holdout["cases"]]))
         ok_launch = ship_decision(narrow)
         print(f"holdout, launch-only policy: precision {_pct(narrow['precision'])} on {narrow['fired']} fired, unsafe "
               f"{len(narrow['unsafe'])}, coverage of the labelled bare launches "
               f"{_pct(narrow['fired'] / max(1, sum(1 for c in holdout['cases'] if c['kind'] == 'launch' and c['tiers'] == ['reflex'])))}"
               f" → {'enabled' if ok_launch else 'disabled'}")
-    if args.model:
-        print("ROUTE_MODEL_EVAL_COMPLETE")
-        return 0
     print(f"REFLEX SHIP DECISION: {'enabled' if ok else 'disabled'} (EVE_REFLEXES default {'1' if ok else '0'})")
     print(f"REFLEX LAUNCH-ONLY DECISION: {'enabled' if ok_launch else 'disabled'}")
     if args.check_default:

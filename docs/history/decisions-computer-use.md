@@ -158,7 +158,7 @@ Official wire reference: [Create a decision](https://developers.openai.com/api/r
 
 ## Swarm rerun
 
-The [fresh eight-request Calculator report](../computer-swarm/results/desktop.json) now
+The [fresh eight-request Calculator report](computer-swarm/results/desktop.json) now
 verifies the first click, `0 → 7`, at 0.99. Four later inputs still fail or abstain,
 including three pixel-staleness handoffs; three planner-only requests hand off safely.
 The whole arithmetic sequence remains incomplete. Readonly AX result evidence improved
