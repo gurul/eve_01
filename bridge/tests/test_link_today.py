@@ -357,6 +357,16 @@ def test_a_sign_in_or_install_that_lapses_soon_shows_before_it_does() -> None:
         assert signin_part(None, NOW, refused=NOW.timestamp(), app_expiry=lambda: None) == []
 
 
+def test_a_published_google_app_never_warns_but_a_refusal_still_asks(tmp_path: Path) -> None:
+    path = tmp_path / "google-token.json"
+    signed = NOW - timedelta(days=40)
+    path.write_text(json.dumps({"refresh_token": "r", "signed_in_at": signed.timestamp(), "refresh_expires_in": 0}))
+    assert signin_part(path, NOW, app_expiry=lambda: None) == []
+    assert signin_part(path, NOW, refused=signed.timestamp() - 60, app_expiry=lambda: None) == []
+    rows = signin_part(path, NOW, refused=NOW.timestamp() - 60, app_expiry=lambda: None)
+    assert [r["title"] for r in rows] == ["Sign in to Google"]
+
+
 def test_sign_ins_come_first_in_needs_you_on_the_widget(tmp_path: Path) -> None:
 
     async def go() -> None:

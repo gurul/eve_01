@@ -33,6 +33,18 @@ def test_google_expiry_is_seven_days_after_sign_in(tmp_path):
     assert refresh.google_expiry(p) == NOW + timedelta(days=7)
 
 
+def test_google_expiry_takes_googles_own_figure_and_a_published_app_never_lapses(tmp_path):
+    p = tmp_path / "google-token.json"
+    p.write_text(json.dumps({"refresh_token": "r", "signed_in_at": NOW.timestamp(), "refresh_expires_in": 3600}))
+    assert refresh.google_expiry(p) == NOW + timedelta(hours=1)
+    # a published app: Google sent no figure, the login kept 0
+    p.write_text(json.dumps({"refresh_token": "r", "signed_in_at": NOW.timestamp(), "refresh_expires_in": 0}))
+    assert refresh.google_expiry(p) == refresh.NEVER
+    assert refresh.google_signed_in(p) == NOW
+    text = refresh.message(NOW + timedelta(days=30), None, refresh.NEVER)
+    assert "does not lapse" in text and "expired" not in text
+
+
 def test_google_expiry_unknown_without_a_stamp_or_file(tmp_path):
     p = tmp_path / "google-token.json"
     assert refresh.google_expiry(p) is None

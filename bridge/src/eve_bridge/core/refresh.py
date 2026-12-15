@@ -6,10 +6,11 @@ things lapse every 7 days and fail quietly when they do:
 * **Eve Link** is signed with a free personal team, so its profile expires 7 days after it was made. The app then
   will not open. ``app_expiry`` reads the profile of the last build (``APP``), which is what ``build.sh --install``
   put on the phone.
-* **Google** sign-in: the OAuth app is in "Testing", so Google drops the refresh token 7 days after sign-in
+* **Google** sign-in, only while the OAuth app is in "Testing": Google drops the refresh token 7 days after sign-in
   (docs/apps.md). Calendar, Gmail, Drive and Contacts stop, and the home-screen widget comes back empty.
   ``google_login`` stamps ``signed_in_at`` in the token file; the file's mtime changes at every hourly refresh, so it
-  cannot stand in.
+  cannot stand in. It also keeps Google's own figure for the token's life (``refresh_expires_in``); a published app
+  has none, and then ``google_expiry`` is ``NEVER`` and nothing warns.
 
 ``remind`` posts one notification (ntfy, notify.py) and one on the Mac, with both dates and the steps.
 ``schedule`` writes a LaunchAgent that runs it every Friday at 09:00. It runs the venv's python, as the daemon's
@@ -30,7 +31,8 @@ from . import _service_launchd
 
 EVE = Path(__file__).resolve().parents[4]
 APP = EVE / "ios/EveLink/build/Build/Products/Debug-iphoneos/EveLink.app"
-GOOGLE_LIFE = timedelta(days=7)
+GOOGLE_LIFE = timedelta(days=7)          # a "Testing" app's sign-in; a token file without Google's own figure
+NEVER = datetime.max.replace(tzinfo=timezone.utc)   # google_expiry: a published app's sign-in does not lapse
 LABEL = "com.github.eve-bridge.refresh-reminder"
 WEEKDAY, HOUR, MINUTE = 5, 9, 0          # Friday 09:00: the app and Google were last refreshed on a Friday
 LOG = Path.home() / "Library" / "Logs" / "eve-refresh-reminder.log"
@@ -52,18 +54,46 @@ def app_expiry(app: Path = APP, run: Callable[..., subprocess.CompletedProcess] 
     return when.replace(tzinfo=timezone.utc) if isinstance(when, datetime) else None
 
 
-def google_expiry(token_path: Path) -> Optional[datetime]:
-    """When the Google sign-in lapses: ``signed_in_at`` plus 7 days, or None (signed in before it was stamped)."""
+def _google_token(token_path: Path) -> dict:
     try:
-        signed = float(json.loads(token_path.read_text()).get("signed_in_at") or 0)
+        tok = json.loads(token_path.read_text())
     except (OSError, ValueError):
+        return {}
+    return tok if isinstance(tok, dict) else {}
+
+
+def google_signed_in(token_path: Path) -> Optional[datetime]:
+    """When the owner last signed in to Google (``signed_in_at``), or None (no file, or signed in before the stamp)."""
+    try:
+        signed = float(_google_token(token_path).get("signed_in_at") or 0)
+    except (TypeError, ValueError):
         return None
-    return datetime.fromtimestamp(signed, timezone.utc) + GOOGLE_LIFE if signed else None
+    return datetime.fromtimestamp(signed, timezone.utc) if signed else None
+
+
+def google_expiry(token_path: Path) -> Optional[datetime]:
+    """When the Google sign-in lapses, None when that is unknown (signed in before it was stamped), or ``NEVER``.
+
+    ``google_login`` keeps Google's own word in ``refresh_expires_in``: the seconds the refresh token lives, which
+    Google sends only for a time-limited one (an OAuth app in "Testing"), and 0 when Google sent none (a published
+    app: the sign-in does not lapse). A token file from before that key falls back to ``signed_in_at`` plus 7 days."""
+    tok, signed = _google_token(token_path), google_signed_in(token_path)
+    if signed is None:
+        return None
+    if "refresh_expires_in" in tok:
+        try:
+            life = float(tok["refresh_expires_in"] or 0)
+        except (TypeError, ValueError):
+            life = 0.0
+        return signed + timedelta(seconds=life) if life > 0 else NEVER
+    return signed + GOOGLE_LIFE
 
 
 def _when(expiry: Optional[datetime], now: datetime) -> str:
     if expiry is None:
         return "date unknown"
+    if expiry == NEVER:
+        return "does not lapse (the Google app is published): nothing to do"
     local = expiry.astimezone()
     days = (expiry - now).total_seconds() / 86400
     if days < 0:

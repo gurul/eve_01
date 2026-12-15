@@ -1170,7 +1170,9 @@ def google_login(config: AppsConfig, open_url: Callable[[str], Any], *, port: in
     write_private_json(config.google_token_path, {
         "refresh_token": body["refresh_token"], "access_token": body.get("access_token", ""),
         "expires_at": time.time() + float(body.get("expires_in") or 3600), "scope": body.get("scope", ""),
-        "signed_in_at": time.time()})    # the 7-day "Testing" clock starts here (refresh.py reminds before it ends)
+        # Google sends refresh_token_expires_in only for a time-limited refresh token (an app in "Testing": 7 days).
+        # A published app gets none, kept as 0: refresh.google_expiry then knows this sign-in does not lapse.
+        "signed_in_at": time.time(), "refresh_expires_in": float(body.get("refresh_token_expires_in") or 0)})
     # The owner may untick a permission on Google's page; what was not granted is said, not discovered later.
     missing = sorted(set(scopes) - set(str(body.get("scope", "")).split()))
     if missing:

@@ -53,13 +53,20 @@ Mac as a notification. It gives both dates and the steps above.
 
 - **App date.** Read from the signing profile of the last build. That build is
   the one `build.sh --install` put on the phone.
-- **Google date.** The time of your last `apps login google` plus 7 days. The
-  sign-in stamps `signed_in_at` in `google-token.json`.
+- **Google date.** The time of your last `apps login google` plus the life
+  Google gave the sign-in (7 days for an app in "Testing"). The sign-in stamps
+  `signed_in_at` and `refresh_expires_in` in `google-token.json`.
 
 The LaunchAgent (`com.github.eve-bridge.refresh-reminder`) runs the venv's
 Python, the same as the daemon. launchd may refuse to run a `/bin/sh` script
 from `~/Documents` ("Operation not permitted"). Its log is at
 `~/Library/Logs/eve-refresh-reminder.log`.
 
-Publish the Google app out of "Testing" and the Google half no longer lapses.
+Publish the Google app out of "Testing" and the Google half no longer lapses:
+in the Cloud console, **Google Auth Platform → Audience → Publish app**
+(free, no review for your own use). Then run `eve-bridge apps login google`
+once more. A sign-in made while the app was in "Testing" still ends after its
+7 days. eve reads Google's answer at sign-in: when Google gives the new sign-in
+no end date, `refresh status` says "does not lapse" and the widget and the
+Friday reminder stop warning about Google.
 The app half lapses as long as it is signed with a free Apple ID.

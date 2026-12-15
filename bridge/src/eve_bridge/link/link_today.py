@@ -87,7 +87,7 @@ def signin_part(token_path: Any, now: datetime, *, refused: Optional[float] = No
     fix = "apps login google on the Mac"
     if token_path is not None:
         lapses = refresh.google_expiry(token_path)
-        signed = lapses - refresh.GOOGLE_LIFE if lapses is not None else None
+        signed = refresh.google_signed_in(token_path)
         if refused is not None and (signed is None or refused > signed.timestamp()):
             rows.append({"id": "signin-google", "kind": "signin", "title": "Sign in to Google",
                          "line": "Calendar and Gmail stopped: " + fix})
