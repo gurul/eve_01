@@ -473,7 +473,7 @@ RESTART_LINE = "eve restarted, so your task ({goal}) was stopped before it finis
 TURN_RESTART_LINE = "I restarted in the middle of answering that. Please send it again."
 TURN_RESTART_SECS = 2.0              # all of those lines together: a restart is never held up longer
 NOTHING_TO_STOP_LINE = "Nothing is running."
-ON_IT_LINE = "On it. I'll text you the result."
+ON_IT_LINE = "On it."            # owner, 2026-12-15: no promise to text the result; the result just arrives
 FAILED_LINE = "Something went wrong on my side. Try me again in a moment."
 # A turn lost because the connection to the model broke after the seam's retries (computer_agent.TLS_BACKOFF):
 # say what happened and that sending it again is the fix. Live, 2026-09-30 11:11: "Send me the links" got
@@ -502,7 +502,7 @@ a message from the owner about it is a steer_task instruction, not a new task; "
 
 Starting a task is not finishing it. Its result arrives in this chat on its own when it is done.
   NOT: "It's playing now."   INSTEAD: "On it."
-  NOT: "Done, it's open!"    INSTEAD: "Working on it, I'll text you the result."
+  NOT: "Done, it's open!"    INSTEAD: "Working on it."
 
 When a result arrives, or you finish something yourself, say what is true now, once and with confidence. A
 retry, a wrong first attempt you caught, a date you fixed: those are your work, not news, so leave them out. If it

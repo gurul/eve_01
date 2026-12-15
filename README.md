@@ -107,7 +107,8 @@ listening without a connected board needs `EVE_MIC_ALWAYS=1`. The
   push-to-talk path through the chat brain, with replies on its speaker when it is
   connected as the controller. Web search and a reasoning backend handle questions
   that need more than a quick reply. eve speaks and hears English only, and its
-  voice is Deepgram's aura-2 through OpenRouter. A local voice,
+  voice is Deepgram's aura-2 through OpenRouter (`EVE_CALL_OR_TTS_MODEL` names
+  another speech model, [docs/openrouter.md](docs/openrouter.md)). A local voice,
   [Kokoro](docs/stackchan/voice.md#eves-voice-kokoro), is opt-in
   (`EVE_CALL_TTS=kokoro`).
 - **Sees and moves.** Host-side face detection helps it follow a conversation

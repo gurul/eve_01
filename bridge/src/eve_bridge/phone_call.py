@@ -120,6 +120,46 @@ GEMINI_TTS_USD_PER_TOKEN = {"google/gemini-3.8-flash-lite-tts": (0.50e-6, 6e-6)}
 GEMINI_AUDIO_TOKENS_PER_SEC = 25.0
 
 
+def pcm_rate(content_type: str) -> int:
+    """The sample rate a speech reply names in its Content-Type ("audio/pcm;rate=44100;channels=1"), else the
+    phone's own 24 kHz (most models send that and name no rate)."""
+    m = re.search(r"rate=(\d+)", content_type or "")
+    return int(m.group(1)) if m and int(m.group(1)) > 0 else SAMPLE_RATE
+
+
+class Resampler:
+    """16-bit mono PCM from ``rate`` to the phone's 24 kHz, fed in blocks of any size (a block may end in the middle
+    of a sample). Straight-line interpolation between neighbouring samples, carried across blocks; at 24 kHz the
+    bytes pass through untouched. Enough for speech: a 44.1 kHz voice has nothing the phone's speaker loses."""
+
+    def __init__(self, rate: int) -> None:
+        self.rate = rate
+        self._odd = b""                 # half a sample left over from the last block
+        self._last: Any = None          # the last sample of the last block, to interpolate from
+        self._pos = 0.0                 # where the next output sample falls, in input samples after _last
+
+    def feed(self, chunk: bytes) -> bytes:
+        if self.rate == SAMPLE_RATE:
+            return chunk
+        import numpy as np
+
+        buf = self._odd + chunk
+        even = len(buf) // 2 * 2
+        self._odd = buf[even:]
+        new = np.frombuffer(buf[:even], dtype="<i2").astype(np.float32)
+        if not len(new):
+            return b""
+        if self._last is None:
+            src, self._pos = new, 0.0
+        else:
+            src = np.concatenate(([self._last], new))
+        step = self.rate / SAMPLE_RATE
+        at = np.arange(self._pos, len(src) - 1, step)
+        self._last = src[-1]
+        self._pos = (at[-1] + step if len(at) else self._pos) - (len(src) - 1)
+        return np.interp(at, np.arange(len(src)), src).astype("<i2").tobytes() if len(at) else b""
+
+
 def speech_cost(model: str, chars: int, pcm_bytes: int) -> float:
     """What one sentence of OpenRouter speech cost, in USD: by token for a Gemini TTS model with a known price,
     by character (deepgram/aura-2's price) for any other model."""
@@ -505,14 +545,21 @@ class OpenAIVoice:
     def _openrouter_stream(self, text: str) -> Iterator[bytes]:
         import httpx
 
+        body = {"model": self.or_model, "input": text, "response_format": "pcm"}
+        if self.or_voice:                       # a model with one built-in voice takes no voice name
+            body["voice"] = self.or_voice
         with httpx.stream("POST", OPENROUTER_SPEECH_URL, timeout=httpx.Timeout(20.0, connect=5.0),
-                          headers={"Authorization": f"Bearer {self.or_key}"},
-                          json={"model": self.or_model, "voice": self.or_voice, "input": text,
-                                "response_format": "pcm"}) as resp:
+                          headers={"Authorization": f"Bearer {self.or_key}"}, json=body) as resp:
             if resp.status_code != 200:
                 raise RuntimeError(f"OpenRouter speech {resp.status_code}")
+            # The phone plays 24 kHz. A model that answers at another rate says so in its Content-Type
+            # ("audio/pcm;rate=44100"): its sound is brought to 24 kHz here, block by block.
+            to_phone = Resampler(pcm_rate((getattr(resp, "headers", None) or {}).get("content-type", "")))
             sent = 0
             for chunk in resp.iter_bytes(4800):
+                chunk = to_phone.feed(chunk)
+                if not chunk:
+                    continue
                 sent += len(chunk)
                 yield chunk
         spend.record("openrouter", self.or_model, spend.CALLS, speech_cost(self.or_model, len(text), sent),
@@ -543,7 +590,14 @@ def make_voice(environ: Any = None) -> Optional[Voice]:
         log.warning("call: the openai SDK is not importable (%s); calls are off", e)
         return None
     voice.or_model = (env.get("EVE_CALL_OR_TTS_MODEL") or DEFAULT_OR_TTS_MODEL).strip()
-    voice.or_voice = (env.get("EVE_CALL_OR_VOICE") or DEFAULT_OR_TTS_VOICE).strip()
+    # The default voice name belongs to the default model alone. Another model with no EVE_CALL_OR_VOICE (or
+    # "none") is asked for no voice. Fish Audio takes a voice id from its library and refuses any other name;
+    # with none it picks a voice per request, so each sentence sounds like someone else: name one.
+    named = (env.get("EVE_CALL_OR_VOICE") or "").strip()
+    if named.lower() == "none":
+        voice.or_voice = ""
+    else:
+        voice.or_voice = named or (DEFAULT_OR_TTS_VOICE if voice.or_model == DEFAULT_OR_TTS_MODEL else "")
     if (env.get("EVE_CALL_TTS") or "openrouter").strip().lower() == "kokoro":
         voice.kokoro_env = {k: env[k] for k in ("EVE_KOKORO_DIR", "EVE_KOKORO_VOICE", "EVE_KOKORO_SPEED") if env.get(k)}
     if _on(env.get("EVE_CALL_LIVE_STT")):

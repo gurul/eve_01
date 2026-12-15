@@ -61,7 +61,17 @@ p50 2.5 s against 4.9 s. Small talk: won or tied 11 of 30 against Haiku, at p50
 `EVE_WEB_SEARCH_MODEL` or `EVE_SMALL_TALK_MODEL` to an `inception/` id; the web
 answer step then asks it for low reasoning effort.
 
-The phone retains `gpt-4o-transcribe` and `deepgram/aura-2`. Set
+The phone retains `gpt-4o-transcribe` and `deepgram/aura-2`.
+`EVE_CALL_OR_TTS_MODEL` names another OpenRouter speech model for the call's
+voice and `EVE_CALL_OR_VOICE` one of its voices. With a model set and no voice
+(or `EVE_CALL_OR_VOICE=none`) no voice is named. Fish Audio's models take a
+voice id from Fish's voice library as the voice; with none they pick a voice
+per request, so each sentence of a reply sounds like someone else. Name one. A model that answers at another sample rate
+(it names the rate in its `Content-Type`) is brought to the phone's 24 kHz.
+Measured from the owner's Mac on 2026-12-15, median of five, time to the first
+sound of one two-sentence reply: `fish-audio/s2.1-pro-free:free` 0.27 s,
+`fish-audio/s3-pro:free` 0.29 s, `fish-audio/drama-3` 0.31 s, ElevenLabs'
+flash and turbo models 0.46 s, `deepgram/aura-2` 0.52 s. Set
 `EVE_VOICE=0` to disable desk real-time voice and
 `EVE_CALL_LIVE_STT=0` to keep phone transcription on the upload path.
 Neither switch disables phone calls. The local Gemma embedding experiment is

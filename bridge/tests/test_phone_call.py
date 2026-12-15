@@ -591,3 +591,52 @@ def test_a_call_that_is_speaking_or_answering_never_gives_the_chat_up(tmp_path):
     assert call.release_if_idle() is False
     call.lines.get_nowait()
     assert call.release_if_idle() is True and brain.say is None       # control: idle, it lets go
+
+
+def test_a_voice_at_another_sample_rate_is_brought_to_the_phones_24_khz():
+    import numpy as np
+
+    assert phone_call.pcm_rate("audio/pcm;rate=44100;channels=1") == 44100
+    assert phone_call.pcm_rate("audio/pcm") == phone_call.pcm_rate("") == phone_call.SAMPLE_RATE
+    same = phone_call.Resampler(phone_call.SAMPLE_RATE)
+    assert same.feed(b"\x01\x00\x02") == b"\x01\x00\x02"                       # 24 kHz passes through untouched
+    # one second of a 440 Hz tone at 44.1 kHz, fed in odd-sized blocks: one second at 24 kHz, the same tone
+    t = np.arange(44100) / 44100
+    tone = (np.sin(2 * np.pi * 440 * t) * 20000).astype("<i2").tobytes()
+    r = phone_call.Resampler(44100)
+    out = b"".join(r.feed(tone[i:i + 4801]) for i in range(0, len(tone), 4801))
+    got = np.frombuffer(out, dtype="<i2").astype(float)
+    assert abs(len(got) - 24000) <= 1
+    want = np.sin(2 * np.pi * 440 * np.arange(len(got)) / 24000) * 20000
+    assert np.max(np.abs(got - want)) < 400                                     # no clicks where blocks join
+    whole = np.frombuffer(phone_call.Resampler(44100).feed(tone), dtype="<i2")
+    assert np.max(np.abs(whole[:len(got) - 1].astype(float) - got[:len(got) - 1])) <= 2   # any block size, the same sound
+
+
+def test_a_model_other_than_the_default_is_asked_for_no_voice_unless_one_is_named(monkeypatch):
+    import contextlib as cl
+
+    import httpx
+
+    class Resp:
+        status_code = 200
+        headers = {"content-type": "audio/pcm;rate=48000;channels=1"}
+
+        def iter_bytes(self, n):
+            yield b"\x10\x00" * 4800
+
+    bodies: list[dict] = []
+
+    @cl.contextmanager
+    def fake_stream(method, url, **kw):
+        bodies.append(kw["json"])
+        yield Resp()
+
+    monkeypatch.setattr(httpx, "stream", fake_stream)
+    key = {"OPENROUTER_API_KEY": "or-key"}
+    own = phone_call.make_voice({**key, "EVE_CALL_OR_TTS_MODEL": "fish-audio/s2.1-pro-free:free"})
+    assert len(b"".join(own.speak_stream("hello"))) == 4800                    # 48 kHz halved to 24 kHz
+    b"".join(phone_call.make_voice({**key, "EVE_CALL_OR_TTS_MODEL": "x/y", "EVE_CALL_OR_VOICE": "ara"}).speak_stream("hi"))
+    b"".join(phone_call.make_voice({**key, "EVE_CALL_OR_VOICE": "none"}).speak_stream("hi"))
+    b"".join(phone_call.make_voice(key).speak_stream("hi"))
+    assert [b.get("voice") for b in bodies] == [None, "ara", None, "aura-2-thalia-en"]
