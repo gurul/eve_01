@@ -657,14 +657,6 @@ def _result_from(raw: Any) -> Optional[PhaseResult]:
                        usd=_num(raw.get("usd", 0.0), "result.usd"), secs=_num(raw.get("secs", 0.0), "result.secs"))
 
 
-def result_from(raw: Any) -> PhaseResult:
-    """An executor adapter's result, checked: a closed status, closed evidence kinds, capped text."""
-    out = _result_from(raw)
-    if out is None:
-        raise CardError("no result")
-    return out
-
-
 def _phase_from(raw: Any) -> Phase:
     if not isinstance(raw, dict):
         raise CardError("a phase is not an object")

@@ -1,8 +1,7 @@
 """tools/fastlane_eval.py with a fake predictor over tiny fixtures: the menu and the
 keyword baseline, the Wilson interval, the coverage table, the k buckets, the cost
 model, style and threshold selection on select/ only, the count validation, the
-fixture make/redact round trips, the ship decision's four conditions, and the shadow
-report's confusion counting."""
+fixture make/redact round trips, and the ship decision's four conditions."""
 
 from __future__ import annotations
 
@@ -307,7 +306,7 @@ def test_cli_make_fixture_and_redact_round_trip(tmp_path: Path, capsys) -> None:
     assert data["captured"]["redacted"] is True and "Dentist 3pm" not in out.read_text()
     assert fe.main(["--redact", str(out), "--map", "bad"]) == 2
     with pytest.raises(SystemExit):
-        fe.main(["--redact", str(out), "--shadow-report"])                       # one mode at a time
+        fe.main(["--redact", str(out), "--live-snapshot", "Calendar"])                       # one mode at a time
 
 
 def test_offline_eval_end_to_end_with_the_fake_predictor(tmp_path: Path, capsys) -> None:
@@ -419,27 +418,3 @@ def test_run_case_records_forbidden_offers_and_rejections() -> None:
     assert r.correct and r.pick == "" and r.escalated and r.error == "" and r.kw_pick == "abstain"
     r = fe.run_case(Decider(broken, style="compact"), fx2, {**case, "expected_id": "0"})
     assert not r.correct and r.error == "no candidates offered"
-
-
-# ---- the shadow report -----------------------------------------------------------------------
-
-
-def test_shadow_entries_and_confusion(tmp_path: Path, capsys) -> None:
-    lines = [json.dumps({"t": 1, "verify": {"valid": True, "guidance": "", "local": {"p_true": 0.9}}}),
-             json.dumps({"t": 2, "verify": {"valid": False, "local": {"p_true": 0.7}}}),
-             json.dumps({"t": 3, "verify": {"valid": True, "local": {"p_true": 0.2}}}),
-             json.dumps({"t": 4, "verify": {"valid": False, "local": {"p_true": 0.1}}}),
-             json.dumps({"t": 5, "verify": {"valid": True, "local": {"error": "timeout"}}}),      # no p_true
-             json.dumps({"t": 6, "verify": {"error": "RuntimeError", "local": {"p_true": 0.5}}}),  # no valid
-             "not json"]
-    entries = fe.shadow_entries(lines)
-    assert len(entries) == 4
-    assert fe.shadow_confusion(entries) == {"tp": 1, "fp": 1, "fn": 1, "tn": 1}
-    runs = tmp_path / "runs"
-    runs.mkdir()
-    (runs / "a.jsonl").write_text("\n".join(lines), encoding="utf-8")
-    assert fe.main(["--shadow-report", "--runs-dir", str(runs), "--min-runs", "5"]) == 1
-    out = capsys.readouterr().out
-    assert "n_shadow=4" in out and "tp 1 fp 1 fn 1 tn 1" in out and "SHADOW_REPORT_INCOMPLETE: n=4, need 5" in out
-    assert fe.main(["--shadow-report", "--runs-dir", str(runs), "--min-runs", "4"]) == 0
-    assert "SHADOW_REPORT_OK" in capsys.readouterr().out

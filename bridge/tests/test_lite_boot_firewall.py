@@ -1,4 +1,4 @@
-"""eve lite's daemon boots under its own process firewall and trips it nowhere (docs/plans/eve-lite.md M1, WP-9).
+"""eve lite's daemon boots under its own process firewall and trips it nowhere (docs/lite.md).
 
 Each boot is ``lite.run_daemon`` in a fresh Python process, as launchd runs it: the lite LaunchAgent's PATH, a fake
 OpenRouter key, a temporary HOME. run_daemon installs the firewall in enforce mode before it builds anything (an audit

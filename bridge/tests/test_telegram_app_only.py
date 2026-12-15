@@ -8,8 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from eve_bridge.chat import telegram
-from eve_bridge.chat.telegram import BotApi, MutedBotApi, TelegramInlet, configured
+from eve_bridge.chat import bot_api, telegram
+from eve_bridge.chat.bot_api import BotApi
+from eve_bridge.chat.telegram import MutedBotApi, TelegramInlet, configured
 from eve_bridge.voice.phone_call import foreign
 
 TOKEN = "123456:test-token-not-real"
@@ -109,7 +110,7 @@ def test_app_only_still_keeps_the_token_out_of_logs():
                                                f"POST https://api.telegram.org/bot{TOKEN}/sendMessage", None, None)
         assert TOKEN not in record.getMessage()
     finally:
-        telegram.unhide_tokens()
+        bot_api.unhide_tokens()
 
 
 def test_the_mini_apps_pin_never_reaches_telegram_in_app_mode():
@@ -119,5 +120,5 @@ def test_the_mini_apps_pin_never_reaches_telegram_in_app_mode():
     try:
         reply = asyncio.run(bot("setChatMenuButton", {"chat_id": OWNER}))
     finally:
-        telegram.unhide_tokens()
+        bot_api.unhide_tokens()
     assert reply["ok"] is False and "EVE_TELEGRAM=app" in reply["description"]

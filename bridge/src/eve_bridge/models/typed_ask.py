@@ -1,26 +1,7 @@
-"""Asking laya and Jev in their own idiom.
+"""Asking Jev in its own idiom.
 
-Both speak the same wire format — `predict(state, questions)` with `choice`, `score` and `noul`
-questions — and for a day this project treated that as meaning they are the same thing: one
-sixteen-option question, the same long option texts, the same 0.80 cut-off. Scored that way
-(2026-09-21, 110 head-move utterances) laya looked useless (16.7%) and Jev merely good. They are
-different machines, and each has a documented shape:
-
-LAYA (laya-multilingual via laya-mlx: an mmBERT-base ENCODER with decision heads; nothing is
-generated; 8–10 ms; nothing leaves the Mac)
-  - The whole question — instructions plus every option — lives in a 256-token head, each option
-    capped at 48 tokens and ALL of them cut once they overflow. Upstream: "77 options receive only
-    ~3 to 4 tokens per label"; it degrades past about twenty. So: few options, one or two words each.
-  - A choice is a RANKING of the options against each other, and that is what it is good at: asked
-    "left / right / up / down / center" it answers at p = 1.00. Its absolute `noul` is its weak
-    primitive — upstream: "over-confident as shipped", and the multilingual checkpoint "ships with no
-    fitted temperatures at all"; here it says ≈ 0.1 for a plain yes. So a gate is asked as a choice
-    too ("head / screen / search / object / talk"), never as a yes/no.
-  - It reads a short English sentence well and a long state badly (~320 tokens of state upstream).
-    The state is the utterance and nothing else.
-  - Its probabilities are not calibrated, so no threshold is carried over from anywhere: each
-    question's cut-off is fitted on a calibration half and reported on the other half.
-  - It decomposes: three 3–7-way questions in ONE predict call cost the same ~10 ms.
+Jev speaks a small wire format — `predict(state, questions)` with `choice`, `score` and `noul` questions — and a
+question worded for another model scores badly on it (2026-09-21, 110 head-move utterances). Its documented shape:
 
 JEV (TypeSafe's hosted System One, jev.py: 200–400 ms, the state leaves the Mac)
   - It is a LITERAL reader (TypeSafe: "It can be quite literal in its understanding"), weak at
@@ -35,7 +16,8 @@ JEV (TypeSafe's hosted System One, jev.py: 200–400 ms, the state leaves the Ma
   - Thresholds are per question type ("Don't carry a threshold tuned on a Noul over to a Choice")
     and per consequence (TypeSafe's confidence-routing recipe), so they are fitted per question too.
 
-The two askers below share nothing but the return type. That is the point.
+The local Laya model was asked the same questions its own way and did not win either job (docs/stackchan/routing.md);
+those askers were removed on 2026-12-15. It still drives the eye expressions and reads browser intent.
 """
 
 from __future__ import annotations
@@ -106,37 +88,6 @@ def _choice(answer: Any) -> tuple[str, float, dict[str, float]]:
 def _noul(answer: Any) -> float:
     v = answer.get("noul") if isinstance(answer, dict) else None
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0
-
-
-# ---- laya: short relative choices, the utterance as the whole state --------------------------------
-
-LAYA_HEAD_QUESTIONS: dict[str, Any] = {
-    # The gate is a CHOICE (laya ranks well, and answers a bare yes/no near zero). Five rivals, a word or two each.
-    "kind": {"type": "choice", "instructions": "what is the owner asking for?",
-             "criteria": {"head": "move the robot's head", "screen": "control the computer screen",
-                          "search": "look something up", "object": "look at or find an object",
-                          "talk": "just talking"}},
-    "direction": {"type": "choice", "instructions": "which way should the robot's head go?",
-                  "criteria": {"left": "left", "right": "right", "up": "up", "down": "down",
-                               "center": "straight ahead at the owner", "desk": "down at the desk",
-                               "ceiling": "straight up at the ceiling"}},
-    "size": {"type": "choice", "instructions": "how far should it move?",
-             "criteria": {"little": "a little", "normal": "normally", "far": "all the way"}},
-}
-
-
-def ask_laya_head(predict: Predict, text: str, clock: Callable[[], float]) -> HeadAnswer:
-    t0 = clock()
-    try:
-        result = predict({"owner said": " ".join(text.split())}, LAYA_HEAD_QUESTIONS)
-        answers = result.get("answers") or {}
-    except Exception as e:  # noqa: BLE001 — a model that fails is an abstention, never a twitch
-        return HeadAnswer(0.0, "none", 0.0, "normal", 0.0, (clock() - t0) * 1000.0, f"{type(e).__name__}: {e}"[:160])
-    _kind, _p, kinds = _choice(answers.get("kind"))
-    direction, p_dir, _ = _choice(answers.get("direction"))
-    size, p_size, _ = _choice(answers.get("size"))
-    return HeadAnswer(gate=kinds.get("head", 0.0), direction=direction or "none", p_direction=p_dir,
-                      size=size or "normal", p_size=p_size, ms=(clock() - t0) * 1000.0, raw=dict(answers))
 
 
 # ---- jev: one literal absolute gate, plus the choices, in one request -------------------------------
@@ -454,64 +405,6 @@ def make_jev_quit_asker(predict: Predict, clock: Callable[[], float]) -> Callabl
     return asker
 
 
-# ---- laya on a whole request: one short ranking, the app from a code shortlist ---------------------------
-#
-# laya's head holds 256 tokens, so the installed-app list (~100 names) cannot be its menu: code shortlists
-# the apps whose name the words come close to (at most LAYA_APP_SHORTLIST, plus "none"), and laya ranks
-# those. The kind of request is one relative choice of short rivals — laya's strength — and the gates read
-# its probabilities, fitted like Jev's (fit_request_gates), never borrowed.
-
-LAYA_REQUEST_KINDS = {"open": "just open an app", "open_then": "open an app, then more",
-                      "search": "search the web", "send": "send or buy", "remove": "quit or delete",
-                      "write": "type or write", "ask": "ask a question", "look": "look at the screen",
-                      "other": "something else"}
-LAYA_RISKY_KINDS = ("send", "remove", "write")
-LAYA_APP_SHORTLIST = 8
-
-
-def app_shortlist(goal: str, apps: list[str], limit: int = LAYA_APP_SHORTLIST) -> list[str]:
-    """Installed apps whose name, or a word of it, is close to a word the owner said."""
-    import difflib
-
-    said = re.findall(r"[a-z0-9]+", goal.casefold())
-    joined = " ".join(said)
-    scored: list[tuple[float, str]] = []
-    for app in apps:
-        name = " ".join(re.findall(r"[a-z0-9]+", app.casefold()))
-        if not name:
-            continue
-        if f" {name} " in f" {joined} ":
-            scored.append((2.0, app))
-            continue
-        words = [w for w in name.split() if len(w) >= 3]
-        best = max((difflib.SequenceMatcher(None, w, s).ratio() for w in words for s in said), default=0.0)
-        if best >= 0.8:
-            scored.append((best, app))
-    scored.sort(key=lambda t: (-t[0], len(t[1])))
-    return [a for _s, a in scored[:limit]]
-
-
-def ask_laya_request(predict: Predict, goal: str, apps: list[str], clock: Callable[[], float]) -> RequestAnswer:
-    t0 = clock()
-    short = app_shortlist(goal, apps)
-    questions: dict[str, Any] = {"kind": {"type": "choice", "instructions": "what is the owner asking for?",
-                                          "criteria": dict(LAYA_REQUEST_KINDS)}}
-    if short:
-        questions["app"] = {"type": "choice", "instructions": "which app?",
-                            "criteria": {**{f"app{i}": name for i, name in enumerate(short)}, "none": "no app"}}
-    try:
-        result = predict({"owner said": " ".join(goal.split())}, questions)
-        answers = result.get("answers") or {}
-    except Exception as e:  # noqa: BLE001 — a model that fails abstains
-        return RequestAnswer(0.0, "", 0.0, 0.0, 1.0, (clock() - t0) * 1000.0, f"{type(e).__name__}: {e}"[:160])
-    _k, _p, kinds = _choice(answers.get("kind"))
-    key, p_app, _ = _choice(answers.get("app")) if short else ("", 0.0, {})
-    name = short[int(key[3:])] if key.startswith("app") and key[3:].isdigit() and int(key[3:]) < len(short) else ""
-    return RequestAnswer(launch_only=kinds.get("open", 0.0), app=name, p_app=p_app,
-                         web_search=kinds.get("search", 0.0),
-                         risky=sum(kinds.get(k, 0.0) for k in LAYA_RISKY_KINDS), ms=(clock() - t0) * 1000.0)
-
-
 # The click path's question. Asked as one relative choice over the menu with a reserved "abstain"
 # among the options (decider.Decider, the lane's `model` mode), a model can always prefer a bad
 # control to abstaining: abstain is one more rival in the same softmax. So the step is asked the way the request is: the target is a CHOICE over the controls
@@ -739,7 +632,7 @@ def fit_step_gates(answers: list[StepAnswer], expected: list[str], max_wrong: in
 # add a confirm. `already_done` is unused by the lane: an AX value of "selected" is the oracle for that.
 JEV_STEP_GATES = StepGates(present=0.7, p_target=0.9, margin=0.3, already_done=0.7, risky_max=0.5)
 # The ship decision is tools/jev_step_eval.py --fresh DIR --check-default, on fixtures nobody has read. Until
-# one exists this stays False, and EVE_FAST_LANE_DECIDE=jev is the owner's switch.
+# one exists this stays False. The browser lane asks it anyway: EVE_JEV_STEP, which the daemon defaults to on.
 JEV_STEP_DEFAULT: bool = False
 
 

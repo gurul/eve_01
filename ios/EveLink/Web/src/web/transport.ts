@@ -1,4 +1,4 @@
-// Which way a chat request goes (docs/plans/eve-lite.md, M6 "Fallback"):
+// Which way a chat request goes (docs/lite.md "Fallback"):
 //
 // * The Mac's own page (http://localhost) always fetches over loopback. Accepting TCP needs no Local Network
 //   permission, so nothing on the Mac can block it.

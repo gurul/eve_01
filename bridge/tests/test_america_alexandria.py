@@ -12,7 +12,7 @@ import pytest
 from test_america_integration import clean, until
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, call, say, update
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.services import america, firecrawl
 from eve_bridge.services.america_index import GovernmentIndex, IndexFailure
 
@@ -138,7 +138,7 @@ def test_real_index_bundle_reaches_menu_and_call_synthesis(spoken, monkeypatch):
         assert len(calls) == 1 and reads == [URL]
         assert "PRIVATE_HISTORY_SENTINEL" not in json.dumps(calls)
         assert america.TOOL in create.requests[-1]["tools"]
-        assert telegram.AMERICA_MENU[1] == "Search U.S. law and government sources"
+        assert chat_lines.AMERICA_MENU[1] == "Search U.S. law and government sources"
         await clean(rig.inlet)
         return result
 

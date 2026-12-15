@@ -31,7 +31,7 @@ from eve_bridge.lite.lite_tls import LocalTls
 HOST = "Kitchen-Mac"
 LAN = "192.168.1.20"
 
-# The constraints as the spec writes them (docs/plans/eve-lite.md M5), independent of the code's own list.
+# The constraints as the spec writes them (docs/lite.md), independent of the code's own list.
 SPEC_DNS = {"local", "localhost"}
 SPEC_NETS = {"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "127.0.0.0/8", "fc00::/7",
              "fe80::/10"}

@@ -1,4 +1,4 @@
-// Settings (docs/plans/eve-lite.md, M7): Apps, Phone access and Devices (the Mac's own browser only), Trust eve (a
+// Settings (docs/lite.md): Apps, Phone access and Devices (the Mac's own browser only), Trust eve (a
 // phone or laptop only), OpenRouter, Help, and signing this browser out. Everything here is the Mac's web door
 // (api.ts); nothing is kept in the page.
 

@@ -192,25 +192,6 @@ def test_the_lane_confirms_an_href_only_vote_link_instead_of_clicking_it() -> No
     assert eff.clicks == ["12 comments"], r.line
 
 
-# ---- F8: the planner's outline marks what the lane will ask for, by the same rule ------------------------------
-
-def test_the_outline_hint_uses_the_lanes_own_confirmation_rule(monkeypatch: pytest.MonkeyPatch) -> None:
-    from types import SimpleNamespace
-
-    from eve_bridge.computer import ax_candidates
-    from eve_bridge.computer.desktop_helpers import Helpers
-
-    rows = (cand("Follow", role="button", app="Safari", in_content=True, cid="0"),
-            cand("Star Wars", role="link", app="Safari", in_content=True, cid="1"),
-            cand("Delete", role="button", app="Safari", cid="2"),
-            cand("Save", role="button", app="Safari", cid="3"))
-    s = Snapshot(seq=1, app="Safari", bundle="com.apple.Safari", title="", pid=7, elements=rows)
-    monkeypatch.setattr(ax_candidates, "ax_snapshot", lambda *a, **k: s)
-    lines = Helpers.outline(SimpleNamespace(_size=lambda: (1440, 900)))["lines"]   # type: ignore[arg-type]
-    asked = sorted(line.split(" (")[0] for line in lines if line.endswith("[asks the human first]"))
-    assert asked == ["Delete", "Follow"], lines
-
-
 # ---- F4 integration: eve's own browser snapshot carries the raw href ---------------------------------------------
 
 def test_the_browser_lanes_snapshot_carries_query_bearing_hrefs_to_the_gate() -> None:

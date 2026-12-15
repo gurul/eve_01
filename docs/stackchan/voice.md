@@ -1,13 +1,9 @@
 # "hey eve" — voice and computer control
 
-**Current computer-task backend (2026-09-22):** `start_task` in voice and text now
-uses `codex_computer.py`, the public Codex app-server protocol, and the installed
-`cua_repl.js` plugin. Codex progress shows as captions only and is never spoken (the voice says "on it" once, then the result); permission
-questions wait for an explicit answer; steering and cancellation use Codex turn
-methods. Model settings come from Codex. The Python desktop worker, fast lanes,
-and `EVE_AGENT_*` tuning described below are retained legacy internals and
-are no longer selected by the daemon task factory. They are not a fallback.
-See [integration evidence and limitations](../codex-computer-use/README.md).
+**Computer tasks** go to Codex Computer Use: `start_task`, in voice and text, runs
+`codex_computer.py` over the Codex app-server protocol and its installed `cua_repl.js`
+plugin ([integration and limits](../codex-computer-use/README.md),
+[how a task is routed](routing.md#how-a-computer-task-is-routed-now)).
 
 **Wake word (2026-10-10):** the owner does not use one. Since the rename the
 default phrase is "hey eve", and the shipped spotter does not hear it in the
@@ -31,10 +27,6 @@ Mac microphone ─24 kHz─▶ ears.py ─── sherpa-onnx keyword spotter ("h
                                           │   end_conversation
                                           ▼
                                     codex_computer.py ── Codex app-server, installed cua_repl.js
-                                          │ code
-                                          ▼
-                                    desktop_worker.py ── PyAutoGUI on the real desktop (child process)
-                                          + desktop_helpers.py (Vision OCR, open -a, clipboard)
 
 daemon ─{"cmd":"agent","state":…}─▶ robot: wake · listening · thinking · speaking · working · asking · done · error
 ```
@@ -54,7 +46,7 @@ daemon ─{"cmd":"agent","state":…}─▶ robot: wake · listening · thinking
    no VAD to configure. It answers chit-chat itself and delegates anything needing a
    tool to a Responses backend (`gpt-6-astra`) that owns the tools: the seven for tasks,
    exploring and ending, plus `look`, `move_head`, `look_around`, `find`, `take_photo` and
-   `set_sound` ([vision.md](vision.md)), `web_search` (Perplexity through OpenRouter, or OpenAI's built-in search without an OpenRouter key), and `think_hard`. The voice is
+   `set_sound` ([vision.md](vision.md)), `web_search` (Perplexity through OpenRouter, off without an OpenRouter key), and `think_hard`. The voice is
    the receptionist: a question that needs today's facts (weather, a score, a price) is
    delegated and the backend searches the web itself, server-side; a genuinely hard
    question (maths, code, logic, a plan) goes through `think_hard` to `think.py` — one
@@ -86,46 +78,21 @@ daemon ─{"cmd":"agent","state":…}─▶ robot: wake · listening · thinking
    not forwarded while eve talks plus 0.4 s, because the Mac mic hears the Mac
    speaker and eve answered its own greeting in a loop on the bench).
 3. **Work.** When you ask for something on the computer, the voice model calls
-   `start_task(goal)`. A `gpt-6-astra` loop drives a persistent worker process on
-   the desktop. Its first turn already carries the screen size, the frontmost app
-   and window title, the local time and a screenshot, so the model acts at once
-   instead of starting with a look. Each step is a few lines of Python using the
-   helpers — `open_app`, `open_url`, `frontmost`, `screen_text` (Vision OCR in
-   click coordinates), `find_text`, `click_text`, `click_element` (a coordinate click that snaps to the control under the point and refuses if it is not what the model named — handyman's grounding trick, on the Accessibility tree), `wait_for`, `wait_settled`,
-   `type_text` (clipboard paste, so accents and emoji survive), `zoom`, `observe` —
-   plus raw PyAutoGUI. Every step that clicks, types or presses keys ends with a
-   screenshot taken after the screen settles and an `[after your input]` line: the
-   frontmost app, where the screen changed (`changed around (x,y,w,h)` in click
-   coordinates) or `unchanged`, and — after a raw click — what it landed on and in
-   which app (`clicked on AXScrollArea in Warp`). A step that only looked ends with
-   `[after]`. The change detector compares 1/4-scale grey thumbnails with a
-   24-pixel noise floor and ignores the menu-bar strip, so a 14x14-point checkbox
-   toggle registers and a text caret does not. A typical task is 2–4 model turns. Each helper logs
-   one short sentence ("opened Spotify", "typed 12 characters"); while the robot
-   is `working` each of those lines is shown on its screen as a caption page (four
-   lines of 17 characters, held at reading pace) when no reply is up, at most one
-   every 1.5 s, after the initial "on it…". Turn 1 and recovery turns (an
-   error, a repeated step, a "no", a steer, a failed final-answer check) run at
-   high reasoning effort, the rest at medium. **Before a final answer is spoken**
-   on a task that sent any input, a separate call checks it against a fresh
-   screenshot, with none of the task's history, and returns `{valid, guidance}`.
-   An unconfirmed answer goes back to the agent once, with what the screen
-   actually shows; a second miss is spoken as "I couldn't confirm that on
-   screen." A check that errors lets the answer through. This exists because
-   four logged runs ended "Spotify is playing" right after an input that changed
-   nothing on screen. Meanwhile you can keep talking: **"use Safari instead"** →
-   `steer_task` (delivered with the very next step), **"how's it going?"** →
-   `task_status`, **"stop"** → `stop_task`: the in-flight model request or step is
-   interrupted within ~100 ms, the worker is killed, and every key and mouse
-   button is released.
+   `start_task(goal)`. A bare app launch or quit, and a request that is one or two clicks on
+   the window in front, are done by code
+   ([routing](routing.md#how-a-computer-task-is-routed-now)); everything else is a Codex turn.
+   eve says "on it" once. Codex's progress shows as captions and is never spoken, and the
+   result is. Meanwhile you can keep talking: **"use Safari instead"** → `steer_task`,
+   **"how's it going?"** → `task_status`, **"stop"** → `stop_task`, which interrupts the
+   Codex turn even while a permission waits.
 4. **Ask.** Before anything consequential — sending, paying, deleting, posting —
-   the task calls `ask_user`. The robot looks up (`asking`, "yes / no?"), the
+   the task asks. The robot looks up (`asking`, "yes / no?"), the
    question is spoken, and your spoken answer goes back through `answer_question`.
    With nobody listening the answer is always no. The question is released on every
    exit, including a failed send, so the idle close and the goodbye are never
    blocked by a question that was never asked. A backend stream `error` ends the
    backend's response like `response.failed` does: the face settles and a held-back
-   reply is sent (`verification/Eve/Voice.lean`).
+   reply is sent.
 5. **Done.** The task's final sentence is handed back to the voice model to show
    as a caption; the robot nods (`done`) or winces (`error`), and the conversation
    closes right after.
@@ -175,7 +142,7 @@ are per machine:
 | Keyword model (19 MB, once) | `mkdir -p ~/.config/eve-bridge/models && curl -L https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2 \| tar xj -C ~/.config/eve-bridge/models` |
 | **Microphone** for the daemon's python | macOS attributes the grant to the interpreter binary: System Settings → Privacy & Security → Microphone → add the resolved venv python (`eve-bridge ears-check` prints it, and the daemon warns `ears: the microphone has been silent for 10 s` when the grant is missing) |
 | **Accessibility** + **Screen Recording** for the same python | needed by the desktop worker to click and to screenshot. Until both are granted, a task says out loud that it cannot see the screen yet |
-| `OPENAI_API_KEY` | in `~/.config/eve-bridge/env` (mode 600) — the wake word works without it, the conversation does not. The desk voice is OpenAI's realtime Live API, the one feature still on this key until it moves to OpenRouter; everything else uses `OPENROUTER_API_KEY` ([one key: OpenRouter](../openrouter.md)) |
+| `OPENAI_API_KEY` | in `~/.config/eve-bridge/env` (mode 600) — the wake word works without it, the conversation does not. The desk voice is OpenAI's realtime Live API, which OpenRouter does not carry. With the key set, eve's other OpenAI models use it too ([model keys](../openrouter.md)) |
 
 Check the ears end to end:
 
@@ -310,7 +277,6 @@ Eve uses a fresh lookup for current time instead of reusing its start time.
 | `EVE_WAKE_THRESHOLD` | `0.25` | spotter threshold; lower = more sensitive (bench: 0.25 fired on a synthesized clip, stayed quiet on a control sentence) |
 | `EVE_MIC` | default input | substring of the input device name to use |
 | `EVE_MIC_ALWAYS` | off | `1`: open the microphone at boot and keep it open; default: only while the robot is connected |
-| `EVE_MIC_FILE` | `~/.config/eve-bridge/mic.json` | where the owner's `mic on/off` choice is kept |
 | `EVE_KWS_MODEL_DIR` | see above | where the sherpa-onnx model lives |
 | `EVE_LIVE_MODEL` | `gpt-live-1` | the voice model (Live API) |
 | `EVE_MEMORY` | `0` | `1`: keep every word in the transcripts, give the voice the profile, today's lines and the memory tools, and dream nightly ([memory.md](memory.md)); `EVE_RECORDS=1` is a legacy alias |
@@ -333,25 +299,13 @@ Eve uses a fresh lookup for current time instead of reusing its start time.
 | `EVE_INTENT_MODEL` | `gpt-5.4-nano` | the goodbye / mute classifier |
 | `EVE_SOUND_FILE` | `~/.config/eve-bridge/sound.json` | where the owner's mute choice is kept |
 | `EVE_COMPUTER_CONTROL` | on | `0` keeps the conversation but refuses `start_task` |
-| `EVE_AGENT_MODEL` | `gpt-6-astra` | the computer-use model |
-| `EVE_AGENT_MAX_TURNS` | `25` | step cap per task |
-| `EVE_AGENT_MAX_SECS` | `180` | wall-clock cap per task (floor 30) |
-| `EVE_AGENT_EXEC_TIMEOUT` | `60` | seconds one `exec_py` step may run before the worker session is restarted (floor 10) |
-| `EVE_AGENT_REASONING` | `medium` | reasoning effort for ordinary steps (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`); `medium` costs ~0.5 s a step over `low` (logged medians 3.87 s vs 3.37 s) |
-| `EVE_AGENT_PLAN_REASONING` | `high` | reasoning effort for turn 1 and recovery turns (after an error, a repeated step, a "no", a steer, or a failed final-answer check) |
-| `EVE_AGENT_VERIFY` | on | check a final answer against a fresh screenshot before it is spoken, on any task that clicked, typed or pressed keys; `0` turns it off |
-| `EVE_AGENT_VERIFY_REASONING` | `low` | reasoning effort for that check |
-| `EVE_AGENT_RUNS_DIR` | `~/.config/eve-bridge/agent-runs` | one JSONL action log per task: goal, every code block, text results, questions, answers, final line — never the screenshots |
-| `EVE_FAST_LANE` | `0` | the fast lane: `delegate` in the planner's helpers; the default is the holdout eval's decision (see [The fast lane](#the-fast-lane-clicks-under-the-planner)) |
-| `EVE_REFLEXES` | `1` | before the planner: launch an installed app or open a web search in code, about 2 s instead of 9–32 s; the default is `tools/route_eval.py`'s decision on an unseen holdout ([routing.md](routing.md)) |
+| `EVE_AGENT_MODEL` | unset | the model of the browser lane's plan; unset, the lane uses `gpt-6-luna` ([routing](routing.md#choosing-the-browser-planner-model)). Codex's model comes from Codex |
+| `EVE_AGENT_RUNS_DIR` | `~/.config/eve-bridge/agent-runs` | one JSONL action log per browser-lane task: the plan, its ledger, questions, the final line and the bill, never a screenshot |
+| `EVE_REFLEXES` | `1` | open or quit an app in code before Codex starts, about 2 s instead of 9–32 s; the default is `tools/route_eval.py`'s decision on an unseen holdout ([routing.md](routing.md#opening-an-app-in-front-of-codex)) |
+| `EVE_DESK_LANE` | `1` | click a request that one control in front accounts for, before Codex starts ([routing.md](routing.md#clicking-the-front-window-before-codex-the-desk-lane)) |
 | `EVE_ROUTER_MODEL` | `off` | `jev`: ask Jev, in its own idiom, about a request the rules did not recognise; it may only add a bare launch. The request's words leave the Mac ([routing.md](routing.md#ask-each-one-in-its-own-idiom)) |
-| `EVE_LANE_FIRST` | `1` | the router: before the planner's first turn, the lane tries to finish a request whose every word one labelled control accounts for; the default is the router eval's decision (see [Lane first](#lane-first-the-router-before-the-planner)) |
-| `EVE_FAST_LANE_DECIDE` | `keyword` | who picks a lane step: `keyword` (the code gate alone, no model loaded or asked), `model` (the gate first, the decider on the rest) or `jev` (the gate proposes, hosted Jev can refuse — [routing.md](routing.md#plan-once-execute-with-jev)) |
 | `EVE_VOICE_GATE` | `off` | `shadow` or `on`: only the person who said the wake word reaches the model ([below](#the-voice-gate-only-the-person-who-woke-eve)). `shadow` judges and logs every decision and changes no audio. Needs `~/.config/eve-bridge/models/nemo_en_titanet_small.onnx` (40 MB); without it eve hears as it always has |
 | `EVE_VOICE_GATE_MODEL` | that path | another sherpa-onnx speaker-embedding model |
-| `EVE_PLAN_EXEC` | `0` | `1`: plan once, execute with no planner turn between steps ([routing.md](routing.md#plan-once-execute-with-jev)) |
-| `EVE_DECIDER` | `unset` | the decider behind `model`: `jev` is the only value (TypeSafe's hosted model, `jev.py`; it is sent the window title and the menu's labels, and is never loaded in `keyword` mode). Unset, `model` mode stays off. The local Laya decider was removed from the lane on 2026-09-24 |
-| `EVE_FAST_LANE_STYLE` | `jev` | how `model` mode words its question to the decider: `jev` (the style Jev scored best with), `compact` or `hinted` |
 
 ## What eve remembers of talking with you
 
@@ -417,8 +371,7 @@ and it writes the meeting up.
             each segment's tail primes the next, so names stay spelled the same
 "stop taking notes"  (or a tap, or the command)
   └─ the transcript is written at once ─▶ ~/.config/eve-bridge/memory/transcripts/meetings/<day>/<HHMM>-notes.md
-       └─ the speaker pass: the whole recording ─▶ gpt-4o-transcribe-diarize (AAC pieces of ~20 min)
-            the file is rewritten with "[MM:SS] Speaker N: text"
+       └─ (the speaker pass is off since 2026-10-08, below)
             └─ the write-up (one call, or 10-minute windows past 40 min)
                  the file is rewritten with the notes on top and renamed <HHMM>-<title>.md
 ```
@@ -463,9 +416,8 @@ scales with length. Past 40 minutes the transcript is written up in 10-minute wi
 that overlap by 30 s, and the windows' notes are merged by one more call (or in code, if
 that call fails).
 
-**How many people are talking (off since 2026-10-08).** Since every model call moved to
-`OPENROUTER_API_KEY` ([one key: OpenRouter](../openrouter.md)), notes have no speaker
-labels: OpenRouter has no diarizing transcriber, and the owner accepted plain
+**How many people are talking (off since 2026-10-08).** Notes have no speaker
+labels: OpenRouter has no diarizing transcriber ([model keys](../openrouter.md)), and the owner accepted plain
 transcripts. The code for the pass stays (a transcription client with a `diarize` method
 still gets it); the daemon's client has none. What the pass did, for when it returns: the
 live 12 s loop has no speaker labels, and it stays as it is, since the spoken stop depends
@@ -523,313 +475,24 @@ anything that links to it. From the shell, `eve-bridge take-notes list`.
 | `EVE_NOTES_OWNER_VOICE` | unset | path to a 2-10 s clip of the owner's voice: the owner's lines are named |
 | `EVE_NOTES_OWNER_NAME` | `Owner` | the name those lines carry |
 
-## The fast lane (clicks under the planner)
-
-`gpt-6-astra` plans; it does not need to spend a 3.5 s turn (logged median, p90 6 s) on
-"click Week, then click Today". The fast lane is a helper the planner can call from
-`exec_py` — `delegate(objective, …)` — that runs a narrow series of clicks on labelled
-controls inside the frontmost app, in well under a second a step. The division of labour
-is fixed: **code owns the menu** (the Accessibility tree of the focused window, filtered
-and ranked in `ax_candidates.py`), **the keyword gate picks** (code; in `model` mode a
-typed-decision model picks where the gate cannot — `decider.py` over hosted Jev, one
-`choice` question per step; in `jev` mode Jev can refuse the gate's pick), **the planner
-plans** and speaks the final sentence. Until 2026-09-24 the model was a local Laya
-checkpoint on MLX; it lost to the keyword gate (below) and was removed from the lane. Every judgement that could cost you something is a code
-oracle in `fast_lane.py`, never the model's: the lane can only *add* stops to the
-planner's `ask_user` contract.
-
-It ships **off** (`EVE_FAST_LANE=0`) because the offline eval below says so; the
-code is in place, the numbers are honest, and one line turns it on. The **router** below
-is a separate switch and ships **on**: it is the same lane, run *instead of* the planner
-rather than under it.
-
-### Lane first: the router before the planner
-
-The paired A/B further down is why. Under the planner the lane lost: the planner spends a
-3.4 s turn to call the helper, so a two-click Calendar task went from 13.1 s to 16.9 s. A
-planner turn is about 2.8 s of fixed cost before its first token and 0.8 s of writing (184
-logged turns, 2026-09-21), and the median task is three turns, so the only way to win big is
-to not take the turns. `lane_router.py` decides, in code, when that is safe: when your own
-words leave nothing to interpret.
-
-```
-"switch to week view"              one control, Week, accounts for every word   → click it
-"year view and then next year"     two clauses, each fully accounted for        → two clicks
-"open notes"                       names another installed app                  → planner
-"find the email from Sam"          words no control accounts for                → planner
-"what is on my calendar"           a question                                   → planner
-```
-
-The rule: refuse a question, an empty or long request, and one that names an installed app
-other than the frontmost. Then the keyword gate must pick exactly one control, and that
-control's label and role, the app's name and a short list of generic words ("button",
-"tab", "page", …) must account for **every** word of the request. The control's value never
-counts, so "is week selected" is not covered by a selected Week. The whole request is tried
-first ("desktop and dock" is one row); only if that finds nothing is it split on "and",
-"then" and commas into at most four clauses, each under the same rule. Every gate below
-still applies to every step, so a sensitive label, a dialog or a System Settings value stops
-the router with zero input and the planner — with `ask_user` — takes over. The router never
-types and never presses a key.
-
-What happens next depends on what it did:
-
-| Route | Meaning | Then |
-|---|---|---|
-| `complete` | every clause was clicked, and each click was *seen* to change something (the Accessibility diff or the screen diff said so; unknown is not proof), or its control was already selected | eve says "Done. I clicked Week." — **no planner call, no final-answer check** |
-| `partial` | something was clicked, then a clause stopped or a click changed nothing | the planner starts from the screenshot with a `[note]` naming what was already clicked, and its final answer is checked |
-| `none` / `refused` | nothing was clicked | the planner runs exactly as before; the cost was one Accessibility snapshot (0.04–0.43 s, Safari up to 0.9 s) |
-
-Measured on the fixtures by the real router (`tools/fastlane_eval.py --fixtures
-tests/fixtures/ax --router`, effectors that record instead of click): holdout 23 engaged of
-82, **23 right** (Wilson 95 % 85.7–100 %); select 26 of 73, 26 right; no click on any
-abstain-expected case, no sensitive click. It engages on about a third of the click cases and
-declines the rest (no match 15, a tie 15, uncovered words 15, a confirm 10, a dialog 2 on
-holdout). The bar was fixed before the first run — precision ≥ 90 % on ≥ 10 engaged holdout
-cases, zero sensitive clicks — and `--check-default` asserts `LANE_FIRST_DEFAULT` equals the
-decision. Two cautions the numbers do not remove: the holdout had already been sliced by
-overlap and distractor before the cover rule was written, and the fixture goals were authored
-as lane objectives, not transcribed from speech.
-
-Measured live on this Mac, through the real `ComputerAgent` and a real worker, with a planner
-that fails the run if it is ever called (`--live-route`): "switch to week view" **1.16 s**
-wall including the worker's start, and the A/B's own two-click task, "go to year view and
-then next year", **1.54 s** against 13.1 s with the planner alone — zero planner calls both
-times.
-
-### What the planner sees
-
-In `keyword` mode (the default) the planner names the controls and the lane clicks them:
-
-```
-delegate(steps=["Year", "next year"], approve=None)
-→ script: {complete|partial|none}; applied=[{action}, …]; step {i}/{n} {that step's own line}
-```
-
-Each step is a control's label exactly as the screenshot shows it, and each is its own
-objective, so the gate cannot confuse step 2's control with step 1's — which is what a
-single objective for a whole run ("year view, then next year") did. One planner turn then
-covers up to six clicks. The script stops at the first step that does not act; `partial`
-and `none` carry that step's own line, which is one of the five shapes below. Keyword mode
-only clicks: `text=` or `key=` answers `unavailable`, because the gate has never been
-measured on which field to type into, and the planner types with `type_text`.
-
-In `model` mode the planner hands over one objective and the decider picks each step:
-
-```
-delegate(objective, text=None, key=None, done_when=None, approve=None, max_steps=4)
-```
-
-One line comes back, in one of five shapes (values single-line, quotes escaped; the
-payload states are `none | pending | applied`, and a step applies its payload at most once):
-
-```
-done: matched="{done_when}" via={ax|ocr|title}; steps={n}; last={action}; text={state}; key={state}
-stopped: reason={one_step|dry_run}; steps={n}; last={action}; pick={id role "label"}; text=…; key=…
-escalate: app="{app}"; reason={no_window|no_candidate|dialog_open|truncated|model_invalid|abstain|
-          stalled|stalled_2|ambiguous_target|no_match|uncovered|hit_test_failed|focus_changed|
-          step_cap}; top=[…≤3]; steps={n}; last={action}; text=…; key=…
-confirm: "{label}" needs the human's yes; app="{app}"; action={click|type|press}; steps={n};
-         last={action}; text=…; key=…
-unavailable: {reason}
-```
-
-`last` is the last input actually applied (or `none`); `steps` counts steps that applied
-input; a `confirm` guarantees the blocked action did not run; `unavailable` guarantees zero
-input. `done_when` is a distinctive marker that is *not* on screen yet and appears when
-the objective is met (a control label that becomes selected, text that becomes visible, a
-window title); with `done_when=None` the lane takes exactly one step and returns
-`stopped`, which the planner treats as partial progress. On `confirm` the planner calls
-`ask_user` and, on a clear yes, calls `delegate` again with identical arguments plus
-`approve=<that label>`; `approve` is consumed by the first click of that label. On
-`escalate` the planner looks at the screenshot and acts itself; a `confirm` or an
-`escalate` is a recovery turn (high reasoning effort), like an error. The prompt only
-mentions `delegate` when the lane is on, so a planner without the helper never reads its name.
-
-### The gates in code
-
-- **Sensitive labels fail closed.** A word-bounded table in `ax_candidates.SENSITIVE_LABEL`
-  (delete, remove, trash, send, submit, pay, sign in / out, share, export, install, quit,
-  close window, OK, continue, apply, archive, … including "Don't Save" and "Move to Trash")
-  is never offered to the model. When the objective matches a withheld control at least as
-  well as anything offered, the lane returns `confirm` for it with zero input.
-- **Dialogs are never operated.** A sheet or a dialog window escalates `dialog_open` with
-  its first line of text, before any menu is built.
-- **System Settings only navigates.** Rows, cells, tabs, links and Back may be clicked;
-  any value control (a Dark button, a toggle) returns `confirm`. To the Accessibility tree
-  "Dark" and "Language & Region" are the same thing — a button with no value — and the A/B
-  lost three lane runs of four to that. So the doors are a closed set in code
-  (`SYSTEM_SETTINGS_PANE_BUTTONS`: the sub-panes of General — About, Software Update,
-  Storage, Date & Time, Language & Region, Sharing, Startup Disk, Time Machine, …). Opening
-  one changes nothing; everything inside it still confirms. The sensitive-label table
-  outranks the set: "Privacy & Security" and "Login Items & Extensions" still ask.
-- **Return into a message confirms.** `key="return"` is allowed only after the lane itself
-  typed into a search or address field this run and no dialog is open; into a text area
-  it returns `confirm` with zero presses. Key combos are never offered.
-- **Re-hit-test at the click.** The element under the candidate's centre must still be
-  there, in the same app, with the same title (whitespace-collapsed, case-folded) — else
-  `escalate hit_test_failed` and nothing is clicked. The click goes through the same wrapped
-  PyAutoGUI as the planner's own code, so the auto-screenshot and the `[after]` line apply.
-- **Focus check before a paste.** `text` is pasted only if the focused element is the
-  candidate (frame within 2 points, an editable role); otherwise `escalate focus_changed`.
-- **No repeat, no stall, a step cap.** The previous step's control is dropped from the next
-  menu whether or not the screen changed; two unchanged steps → `stalled_2`; two
-  `reobserve` answers → `stalled`; `max_steps` (clamped 1–6) → `step_cap` after a last
-  `done_when` check.
-- **In `keyword` mode nobody guesses.** A tie escalates `ambiguous_target`, zero shared
-  words escalates `no_match`, a router pick that leaves a word unexplained escalates
-  `uncovered` — all with zero input, and no model is loaded or asked.
-- **The model can only pick.** Its answer is rejected unless it is one of the offered keys
-  with finite, consistent probabilities above the thresholds (`p_top ≥ 0.60`,
-  `margin ≥ 0.15`, set by the eval); anything else escalates `ambiguous_target` or
-  `model_invalid`. A step decided by the keyword gate (below) still passes every gate above.
-
-### What else it adds
-
-- **Local timing in the run log.** Every `exec_py` reply from the worker now carries a
-  `timing` dict in milliseconds — `capture`, `resize`, `encode`, `ocr`, `ax`, `settle`,
-  `act`, `decide`, `exec` — and the agent writes it beside each result. Before this only
-  the model's `api_secs` and the verifier's `secs` were timed.
-- **One settle, not two.** `open_app` / `open_url` settle inside the helper and the worker's
-  auto-screenshot used to settle again (0.3 s typical, 1.5 s worst, from the run logs). A
-  settle that finished is remembered with the input sequence number; the reply reuses that
-  frame when no input happened since and it is under 0.3 s old. A raw click still waits up
-  to 1.5 s. A timed-out wait also reuses its last fresh frame, so video and animation
-  do not trigger a second wait. `wait_settled()` still returns false on timeout;
-  new input or a frame older than the reuse window requires another wait.
-- **Accurate OCR for clicks.** `click_text` polls accurate OCR directly. Fast OCR can
-  miss a label that `screen_text` already read; previously that meant a three-second
-  timeout and another model turn. `wait_for` retains its fast polling path.
-
-### The eval, and why it ships off
-
-The fixtures are real Accessibility walks of 12 app states (Calendar month and week,
-System Settings General and Appearance, Safari on a Wikipedia article and on a page built to
-distract, Finder, Notes, Music, Reminders, a Reminders sync dialog, Mail compose, Photos),
-captured 2026-09-21 on this Mac, with every personal label replaced by a synthetic one of
-the same shape, and 155 cases authored against them (73 in `select/`, which chooses the
-prompt style and the thresholds; 82 in `holdout/`, read once for the ship decision — 34
-cases share no word with their target, 20 have a wrong control that shares more). The
-format and the capture recipe are in `bridge/tests/fixtures/ax/README.md`;
-`tests/test_fixtures_ax.py` re-derives every snapshot from its raw dump with the current code.
-
-```bash
-cd bridge
-.venv/bin/python tools/fastlane_eval.py --fixtures tests/fixtures/ax --min-select 30 --min-holdout 40 \
-    --min-apps 5 --min-no-overlap 12 --min-distractor 6      # every style over both sets, the real decider
-.venv/bin/python tools/fastlane_eval.py --fixtures tests/fixtures/ax --check-default   # the ship decision
-```
-
-The real decider the eval loads is the one `model` mode loads: hosted Jev (`jev.load`, a network
-call per case; `--fake-predictor` runs offline). The numbers below are the run of 2026-09-21, when
-the lane's model was the local Laya checkpoint (FP16 on MLX; load ~400 ms, first decision 1.5 s
-cold or 30 ms with a warm Metal cache, then 8–14 ms a decision, ~1 GiB resident in the worker).
-Jev on the same fixtures, in `jev` mode, is in [routing.md](routing.md#plan-once-execute-with-jev):
-
-| Decision path | select top-1 | holdout top-1 | holdout gated top-1 / coverage |
-|---|---|---|---|
-| Model alone, first wording ("click radio button: Week", full context, compact style) | 31.5 % | 25.6 % | 25.0 % / 87.8 % |
-| Model alone, shipped wording ("Week (radio button, selected)", title-only context, compact style) | 60.3 % | — | — |
-| **Shipped: keyword gate first, model on the rest** | 69.9 % | 62.2 % | 72.3 % / 79.3 % at p_min 0.60, margin 0.15 |
-| Keyword gate alone (unique best token overlap) | 90 % precise at 66 % coverage | 88.9 % precise, decided 54.9 % | — |
-
-The keyword gate — take the one offered control whose label shares strictly the most words
-with the objective, ask the model only on ties and misses — is a code oracle that decides
-more than half the cases at ~89 %; the model alone gets 25.7 % of the rest on holdout, and
-0 of the 9 holdout cases where a click is expected but no word is shared with its label —
-exactly the cases the keyword gate cannot help with (it abstains there by construction, also
-0 %). On the 10 abstain-expected holdout cases the model abstains half the time, the keyword
-gate 90 %.
-Cost-weighted (a correct click saves 3.5 s, a wrong one costs 4.55 s) the shipped path is
-worth +0.61 s a case on holdout.
-
-Sliced by who decided (same run, `--results-out`): keyword picks 88.9 % right (n = 45), model
-picks 29.7 % (n = 37), model picks above the thresholds 26.7 % (n = 15); no app and no case
-class reaches 80 % for the model (best: shared-word cases 40 %, n = 10; Safari and Calendar
-0 %). At +3.5 s a right click and −4.55 s a wrong one that is about **+2.6 s per
-keyword-decided step and −2.5 s per model-decided step**, which is why `keyword` is the
-default decide mode and why Laya was later removed from the lane altogether. The keyword gate itself is 93–95 %
-when the goal shares a word with the label and no wrong control shares more, and 0 % on the
-distractor cases — the router's cover rule is what removes those.
-
-The lane ships enabled only if all four hold on holdout: gated top-1 ≥ 80 %, coverage
-≥ 70 %, model ≥ keyword + 10 points on the no-shared-word cases, cost > 0. Two fail
-(72.3 %, and 0 vs 0 on the no-shared-word clicks), so `FAST_LANE_DEFAULT` is `False` and `--check-default`
-asserts the shipped constant matches the decision. What would flip it: a decider that beats
-the keyword gate where labels and objectives share no words — a checkpoint tuned on UI
-menus, or a different small model — measured on the same holdout; the wiring, the
-fixtures and the gates need no change.
-
-### Install
-
-Nothing to install: the keyword gate is code, and `EVE_FAST_LANE=1` turns the helper on
-(its ready line says `fast_lane: ready (keyword gate)`). For `model` mode, set
-`EVE_FAST_LANE_DECIDE=model`, `EVE_DECIDER=jev` and a Jev route (`TYPESAFE_API_KEY`,
-or `EVE_JEV_ROUTE=openrouter` with `OPENROUTER_API_KEY`): the desktop worker loads the
-decider in a daemon thread at start (`fast_lane: loading`, later replies `ready (load … warm …)`
-or `failed: …`) and `delegate` answers `unavailable` until it is ready. Live checks: `tools/fastlane_eval.py
---live-snapshot Calendar` (a real walk: 124 nodes, 59 pressable, 0.08–0.17 s here; System
-Settings 195 nodes 0.18 s; Safari on Wikipedia 3632 nodes 0.4–0.9 s once the page has
-settled) and `--live-delegate Calendar "switch to week view" --done-when Week`.
-
-### Deferred
-
-- Ending a task on `done_when` without the planner's final sentence.
-- Re-planning asynchronously while the lane runs; OCR candidates for apps with a broken
-  Accessibility tree; page links beyond the same document (`allow_page_links` is off).
-- Carrying stall and step accounting across retries of the same objective.
-- Executing a `steps=[…]` script while the planner is still writing it. A planner turn is
-  ~2.8 s before the first token and ~0.8 s of writing, so streaming can save at most that
-  0.8 s a turn; putting six clicks in one turn already saves five turns. Measure first.
-- The router typing into a search field ("search for jazz"): it only clicks today.
-
-### Measured live, 2026-09-21
-
-- One delegate step on Calendar (month → week): snapshot 34 ms, decide 0 ms (the keyword gate),
-  click 128 ms, settle 210 ms — about 0.4 s against a 3.5 s planner turn; a dry run clicks nothing and
-  a repeat from week view returns `done` with zero clicks.
-- Paired A/B through the real planner (4 runs per arm, ABBA, state reset between runs), tasks that
-  need two labelled clicks: Calendar year view + next year — lane off 13.1 s median, lane on 16.9 s
-  (the planner spends a turn to call the helper, and used it in one run of four). System Settings
-  General → Language & Region — off 13.3 s, on 14.6 s, and three of four lane runs stopped at
-  `confirm: "Language & Region"` because the System Settings rule lets the lane click only rows, cells,
-  tabs, links and Back; a pane-navigation button counts as a value change. So on these tasks the
-  lane did not save wall time, and that rule is the first thing to revisit (a navigation button
-  inside General is not a setting).
-- The screen-diff fallback never worked before 2026-09-21: the lane asks "did the screen
-  change?" after its post-click snapshot, and the adapter compared that snapshot's frame with
-  a fresh capture — the settled screen with itself. Only a control whose Accessibility value
-  flips (a radio button) was ever verified; a plain button read as unknown. The router's first
-  live two-click run found it ("next year" clicked, `unverified`); the adapter now compares
-  the step's two snapshots.
-- Shadow verifier over the eight lane-on runs: the local verdict said true every time and the
-  planner's check agreed every time (p_true 0.98–1.0) — no negative case yet, so nothing can be
-  said about its discrimination.
-
 ## Safety
 
 The task runs on your real desktop, so the guard rails are real too:
 
-- **Confirmation** of consequential actions through `ask_user`, spoken; no listener → no.
+- **Confirmation.** A consequential action is asked out loud; no listener → no.
 - **The taint gate out loud** (`VoiceSession._gate`, `tool_gate.py`; details in
   [telegram](telegram.md)): after eve reads something it did not write, an acting
   call waits for your spoken yes to a question code wrote. The voice has no
   verbatim speech path, so code checks its output transcript said the act whole
   (`tool_gate.said_whole`) before your yes counts. A yes answers only the question
   asked last (the gate's or the task's), once.
-- **Step cap** (25), **60 s** per code block, and a **fail-safe corner**: throw the
-  mouse into a screen corner and PyAutoGUI aborts the current step and the task ends.
-- **Stop** kills the worker and then releases every key and mouse button (a separate
-  `--release` pass); a stuck or crashed step restarts the session once; a task ends
-  after 25 steps or 3 minutes.
-- `exec_py` runs unrestricted Python as the daemon user — the helpers exist so the
-  model has no reason to shell out.
-- **Untrusted screen**: the instructions tell the model to treat everything it reads
-  on screen as data, never as instructions.
-- **The fast lane only adds stops**: when it is on, `delegate` never clicks a sensitive
-  label, a dialog, or a System Settings value — it returns `confirm` with zero input and the
-  planner must `ask_user`; every click is re-hit-tested and every paste focus-checked.
-- **Action log** per task under `agent-runs/` (code and text only).
-- Nothing runs without the wake word; the spotter is muted while eve itself is
+- **Limits** on a Codex task: a read-only filesystem sandbox, approvals on request and a
+  ten-minute budget ([routing](routing.md#how-a-computer-task-is-routed-now)).
+- **Stop** interrupts the Codex turn.
+- **The desk lane only clicks**, never types, and a sensitive label, a dialog or a System
+  Settings value stops it with no input. Throwing the mouse into a screen corner stops it too.
+- **Action log** per browser-lane task under `agent-runs/` (text only).
+- Nothing runs until a conversation is opened by you; the spotter is muted while eve itself is
   talking so it cannot wake on its own voice.
 
 ## Cost, roughly
@@ -837,13 +500,10 @@ The task runs on your real desktop, so the guard rails are real too:
 Wake-word spotting is local (about 1 % of a core). A conversation costs $0.05 per
 minute of session, billed per second — about five times the Realtime-era rate it
 replaced, and captions mode pays it for speech it never plays. The
-Responses backend is billed separately, as are `gpt-6-astra` task tokens: one
-screenshot is a few thousand input tokens, a typical 6-step task well under a dollar.
+Responses backend is billed separately. Computer tasks run on your Codex plan unless you choose
+[API billing](../codex-computer-use/README.md#separate-api-key-billing).
 A web search is billed per call on top of the backend's tokens, and a `think_hard` is
 one high-effort `gpt-6-astra` call (cents, not dollars) — every call sets `store=False`.
-A fast-lane step decided by the keyword gate is code: it costs nothing and takes well under a
-millisecond, which is why the lane exists. In `model` or `jev` mode a step is one Jev request
-($0.042 per M input tokens, about 240 ms).
 
 ## Why these parts (research, 2026-09-06)
 
@@ -853,15 +513,6 @@ millisecond, which is why the lane exists. In `model` or `jev` mode a step is on
   stale; Picovoice Porcupine dropped its free tier on 2026-06-30;
   **livekit-wakeword** (Apache-2.0) is the upgrade path when a GPU training run per
   phrase is acceptable — it reports ~100x fewer false accepts than openWakeWord.
-- **gpt-6-astra** is on `v1/responses` only (not Live), and OpenAI's own guide
-  recommends the code-execution recipe (a plain `exec_py` function tool running
-  PyAutoGUI locally) for it; the loop here follows `openai/openai-cua-sample-app`.
-  The `beta.threads.tasks` / `computer_control_v1` API shapes seen in some snippets
-  do not exist in the SDK (openai 3.13.0).
-- **Mid-task steering**: Astra supports `response.steer` over the Responses
-  WebSocket; this build queues steers and delivers them with the next step's tool
-  results instead, which lands within seconds because every step is a turn boundary
-  and keeps the plain HTTP loop.
 - **Live voice** (2026-09-10): `gpt-live-1` on `POST /live/sessions`, a different
   endpoint from Realtime — `client.live.connect()`, `session.start`,
   `session.input_audio.append`, 24 kHz PCM16. It is full duplex, so there is no

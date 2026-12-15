@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from test_telegram import FakeApi, FakeCreate, Rig, run_rig, say, update
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.computer.computer_agent import (
     TLS_BACKOFF,
     TLS_RETRIES,
@@ -290,7 +290,7 @@ def test_a_turn_the_retries_cannot_save_says_the_connection_dropped(caplog: pyte
     rig = rig_with_seam(made)
     with caplog.at_level(logging.WARNING):
         run_rig(rig)
-    assert [t for _, t in rig.api.sent] == [telegram.DROPPED_LINE]
+    assert [t for _, t in rig.api.sent] == [chat_lines.DROPPED_LINE]
     assert made.used == [0, 1, 2]
     assert "turn failed: SSLError" in caplog.text
     assert caplog.text.count("TLS dropped mid-request") == TLS_RETRIES
@@ -299,5 +299,5 @@ def test_a_turn_the_retries_cannot_save_says_the_connection_dropped(caplog: pyte
 def test_any_other_failure_keeps_the_generic_line() -> None:
     rig = Rig(FakeApi([update("hello?")]), FakeCreate(RuntimeError("503")))
     run_rig(rig)
-    assert [t for _, t in rig.api.sent] == [telegram.FAILED_LINE]
+    assert [t for _, t in rig.api.sent] == [chat_lines.FAILED_LINE]
 

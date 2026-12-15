@@ -3,17 +3,15 @@
 
 Today "hey eve, look left" goes voice → gpt-6-astra backend → `move_head(yaw, pitch, relative)`:
 about 3.2 s from the end of the words to the head moving (daemon log, 2026-09-20 16:42). The pose
-is a closed set, so this asks three cheaper deciders the same question on the same utterances
+is a closed set, so this asks two cheaper deciders the same question on the same utterances
 (tests/fixtures/routes/head_moves.json, written by an author who saw no code):
 
     rule   a keyword parser, microseconds, nothing leaves the Mac
-    laya   the local typed-decision model (laya-mlx), ~10 ms, nothing leaves the Mac
     jev    TypeSafe's hosted model, 200–400 ms, the utterance leaves the Mac
 
     .venv/bin/python tools/head_eval.py                 # the rule
-    .venv/bin/python tools/head_eval.py --model laya     # asked in ITS idiom (typed_ask.py), cut-offs fitted
-    .venv/bin/python tools/head_eval.py --model jev      # asked in ITS idiom, cut-offs fitted
-    .venv/bin/python tools/head_eval.py --model laya --uniform   # the contrast: one 16-option question, p ≥ 0.80
+    .venv/bin/python tools/head_eval.py --model jev      # asked in its own idiom (typed_ask.py), cut-offs fitted
+    .venv/bin/python tools/head_eval.py --model jev --uniform    # the contrast: one 16-option question, p ≥ 0.80
 
 A native arm is scored honestly: the utterances are split in two by position (even = calibration, odd =
 test); the model's cut-offs are fitted on the calibration half (typed_ask.fit_gates, zero false moves
@@ -94,22 +92,11 @@ def rule(text: str) -> str:
     return d
 
 
-def raw_predict(name: str):
+def raw_predict():
     """The model's own predict(state, questions), with nothing of ours wrapped round it."""
     from eve_bridge.core.envfile import load_env_file
 
     load_env_file()
-    if name == "laya":
-        import os
-
-        import laya_mlx
-        from laya_decider import model_path
-
-        agent = laya_mlx.Agent(os.path.expanduser(model_path()), dtype="float16", device="gpu", batch_size=16,
-                               compile=True, cache_prompts=False)
-        agent.predict({"owner said": "look left"}, {"q": {"type": "choice", "instructions": "which way?",
-                                                           "criteria": {"left": "left", "right": "right"}}})   # warm
-        return agent.predict
     import os
 
     from eve_bridge.models import jev
@@ -118,19 +105,14 @@ def raw_predict(name: str):
     return jev.make_predict(url, key, model, timeout_s=8.0)
 
 
-def load_uniform(name: str) -> Callable[[str], tuple[str, float, float]]:
-    """The contrast arm: both models asked the same 16-option question through decider.Decider."""
+def load_uniform() -> Callable[[str], tuple[str, float, float]]:
+    """The contrast arm: the same 16-option question through decider.Decider."""
     from eve_bridge.core.envfile import load_env_file
 
     load_env_file()
-    if name == "laya":
-        import laya_decider
+    from eve_bridge.models import jev
 
-        decider = laya_decider.load(style="compact")
-    else:
-        from eve_bridge.models import jev
-
-        decider = jev.load(style="compact")
+    decider = jev.load(style="compact")
 
     def choose(text: str) -> tuple[str, float, float]:
         t0 = time.perf_counter()
@@ -168,7 +150,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     from eve_bridge.models import typed_ask as ta
 
     p = argparse.ArgumentParser(prog="head_eval", description=__doc__.split("\n\n")[0])
-    p.add_argument("--model", choices=("laya", "jev"))
+    p.add_argument("--model", choices=("jev",))
     p.add_argument("--uniform", action="store_true", help="the one-size-fits-all contrast arm")
     p.add_argument("--data", default=str(DATA))
     p.add_argument("--show", action="store_true", help="print every miss")
@@ -180,20 +162,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         each = (time.perf_counter() - t0) * 1000.0 / len(cases)
         report("rule (keywords, untuned)", cases, got, [each] * len(cases), args.show)
     elif args.uniform:
-        choose = load_uniform(args.model)
+        choose = load_uniform()
         out = [choose(c["text"]) for c in cases]
         got = [k if conf >= ACT_AT and k not in ("reobserve", "abstain") else "none" for k, conf, _ in out]
         report(f"{args.model}, UNIFORM (one 16-option question, p ≥ {ACT_AT:.2f})", cases, got, [m for *_, m in out], args.show)
     else:
-        predict = raw_predict(args.model)
-        ask = ta.ask_laya_head if args.model == "laya" else ta.ask_jev_head
-        questions = ta.LAYA_HEAD_QUESTIONS if args.model == "laya" else ta.JEV_HEAD_QUESTIONS
-        answers = [ask(predict, c["text"], time.perf_counter) for c in cases]
+        predict = raw_predict()
+        answers = [ta.ask_jev_head(predict, c["text"], time.perf_counter) for c in cases]
         errors = sum(1 for a in answers if a.error)
         calib = list(range(0, len(cases), 2))
         test = list(range(1, len(cases), 2))
         gates = ta.fit_gates([answers[i] for i in calib], [cases[i]["label"] for i in calib])
-        print(f"protocol for {args.model}: {ta.describe(questions)}")
+        print(f"protocol for {args.model}: {ta.describe(ta.JEV_HEAD_QUESTIONS)}")
         print(f"cut-offs fitted on the {len(calib)} calibration utterances (zero false moves allowed): "
               f"gate ≥ {gates.gate:.2f}, direction ≥ {gates.direction:.2f}; model errors {errors}")
         report(f"{args.model}, NATIVE protocol / calibration half", [cases[i] for i in calib],

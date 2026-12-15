@@ -12,8 +12,8 @@ from typing import Any
 import pytest
 from test_watch import Clock, make_watcher, tm_event
 
-from eve_bridge.services import watch
-from eve_bridge.services.watch import FetchError
+from eve_bridge.services import page_readings, watch, watch_rules
+from eve_bridge.services.page_fetch import FetchError
 
 
 def tm_add(w: watch.Watcher, target: str, label: str) -> dict[str, Any]:
@@ -98,14 +98,14 @@ def test_an_exact_name_with_a_tribute_word_is_the_act_itself() -> None:
     payload = {"_embedded": {"attractions": [
         {"id": "K1", "name": "The Jimi Hendrix Experience", "upcomingEvents": {"_total": 3}},
         {"id": "T1", "name": "Experience Unlimited", "upcomingEvents": {"_total": 9}}]}}
-    assert watch.pick_attraction("The Jimi Hendrix Experience", payload) == "K1"
-    assert watch.pick_attraction("Experience Unlimited", payload) == "T1"
+    assert page_readings.pick_attraction("The Jimi Hendrix Experience", payload) == "K1"
+    assert page_readings.pick_attraction("Experience Unlimited", payload) == "T1"
     # still skipped: the name adds a tribute word the owner's words lack
     tribute = {"_embedded": {"attractions": [
         {"id": "T2", "name": "Jimi Hendrix Experience Tribute", "aliases": ["the jimi hendrix experience"]}]}}
-    assert watch.pick_attraction("The Jimi Hendrix Experience", tribute) == ""
+    assert page_readings.pick_attraction("The Jimi Hendrix Experience", tribute) == ""
     big = {"_embedded": {"attractions": [{"id": "T3", "name": "Big Band Tribute", "aliases": ["big band"]}]}}
-    assert watch.pick_attraction("big band", big) == ""
+    assert page_readings.pick_attraction("big band", big) == ""
 
 
 def test_the_keyword_search_keeps_games(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -128,7 +128,7 @@ def test_the_keyword_search_keeps_games(tmp_path: Path, monkeypatch: pytest.Monk
 
     w = make_watcher(tmp_path / "w.json", fetch=fetch, clock=Clock(now), ticketmaster=True)
     for words in ("Warriors vs Lakers", "LA Lakers"):
-        item = watch.Watch(id="w1", kind="ticketmaster", condition="available", label=words, target=words)
+        item = watch_rules.Watch(id="w1", kind="ticketmaster", condition="available", label=words, target=words)
         r = asyncio.run(w.read(item))
         assert item.ref == "-" and r.available is True, words
 
@@ -139,5 +139,5 @@ def test_the_keyword_search_keeps_games(tmp_path: Path, monkeypatch: pytest.Monk
 
     # a music tribute billed "X vs Y" is still dropped when the owner asked for the band
     w2 = make_watcher(tmp_path / "w2.json", fetch=fetch_show, clock=Clock(now), ticketmaster=True)
-    item = watch.Watch(id="w2", kind="ticketmaster", condition="available", label="Beatles", target="Beatles")
+    item = watch_rules.Watch(id="w2", kind="ticketmaster", condition="available", label="Beatles", target="Beatles")
     assert asyncio.run(w2.read(item)).available is False

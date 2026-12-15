@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from eve_bridge.apps import app_registry, movement, phone_location, places
-from eve_bridge.link import link_chat
+from eve_bridge.link import link_cards, link_chat
 
 PT = ZoneInfo("America/Los_Angeles")
 # made-up points in Chicago, none of them anyone's
@@ -278,7 +278,7 @@ def test_it_is_registered_as_a_native_phone_sheet_with_no_model_tools() -> None:
 
 def test_the_phone_lists_it_with_its_native_sheet(tmp_path: Path) -> None:
     hub = movement.Movement(env(tmp_path), now=clock)
-    listing = link_chat.controls_listing(lambda n: hub if n == "movement" else None)
+    listing = link_cards.controls_listing(lambda n: hub if n == "movement" else None)
     assert listing["apps"] == [{"id": "movement", "title": "Movement", "symbol": "figure.walk",
                                 "detail": "Where you moved", "sheet": "native"}]
     assert "movement" not in listing                                          # no legacy key for a newer app

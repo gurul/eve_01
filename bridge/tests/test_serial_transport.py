@@ -380,9 +380,9 @@ def test_when_the_usb_list_fails_a_skip_is_never_guessed_past(monkeypatch: pytes
     assert serial_transport._resolve_port("/dev/cu.usbmodem*") == CONTROLLER.device   # no skip: as before
 
 
-def test_unplugged_board_warning_backs_off_to_ten_minutes(monkeypatch: pytest.MonkeyPatch,
-                                                         caplog: pytest.LogCaptureFixture) -> None:
-    """With the board off the bus for hours, the warning comes at most every 10 minutes. The back-off
+def test_unplugged_board_warning_backs_off(monkeypatch: pytest.MonkeyPatch,
+                                           caplog: pytest.LogCaptureFixture) -> None:
+    """With the board off the bus for hours, the warning comes at doubling gaps, up to every 6 hours. The back-off
     compared total time missing with the capped gap, so after 600 s every 3 s pass warned: 70k of the
     log's 106k lines by 2026-10-13."""
     clock = [0.0]
@@ -404,8 +404,96 @@ def test_unplugged_board_warning_backs_off_to_ten_minutes(monkeypatch: pytest.Mo
         _run(asyncio.wait_for(bs.run(), 10))
     warned = [r.getMessage() for r in caplog.records if "no port matching" in r.getMessage()]
     assert passes[0] >= 1990
-    # 30 s, then doubling to the 600 s cap: 30, 90, 210, 450, 930, 1530 … 5730 → 13 warnings.
-    assert len(warned) == 13, warned
+    # 30 s, then doubling: 30, 90, 210, 450, 930, 1890, 3810 s → 7 warnings in 6000 s.
+    assert len(warned) == 7, warned
+
+
+def test_an_absent_board_costs_no_usb_list_until_a_node_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every 3 s the whole USB list was read for a board that was not there. With the same device nodes the answer is
+    still no; a new node, or the same name replugged (a new inode), is looked at at once, and so is everything every
+    30 s."""
+    clock, looks, nodes = [0.0], [], [frozenset({("/dev/cu.usbmodem1", 10, 5)})]
+    monkeypatch.setattr(serial_transport, "time", types.SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(serial_transport, "_device_nodes", lambda _p: nodes[0])
+    monkeypatch.setattr(serial_transport, "_resolve_port", lambda _p, _s: looks.append(clock[0]))
+    absent = serial_transport._Absent()
+
+    def passes(n: int) -> list[float]:
+        looks.clear()
+        for _ in range(n):
+            clock[0] += 3.0
+            assert serial_transport._find_port("/dev/cu.usbmodem*", frozenset(), absent) is None
+        return list(looks)
+
+    assert passes(3) == [3.0, 6.0, 9.0]                   # settling: the node may be there before its serial number
+    assert passes(20) == [39.0, 69.0]                     # 60 s: two full looks, not twenty
+    nodes[0] = frozenset({("/dev/cu.usbmodem1", 11, 5)})
+    assert len(passes(3)) == 3                            # replugged under the same name
+    nodes[0] = None                                       # a plain path: never held back
+    assert len(passes(6)) == 6
+    monkeypatch.setattr(serial_transport, "_resolve_port", lambda _p, _s: "/dev/cu.usbmodem1")
+    assert serial_transport._find_port("/dev/cu.usbmodem*", frozenset(), absent) == "/dev/cu.usbmodem1"
+
+
+def test_device_nodes_name_the_nodes_a_pattern_could_mean(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "cu.a").touch()
+    first = serial_transport._device_nodes(str(tmp_path / "cu.*"))
+    assert first is not None and {p for p, _i, _d in first} == {str(tmp_path / "cu.a")}
+    assert serial_transport._device_nodes(str(tmp_path / "cu.*")) == first
+    (tmp_path / "cu.b").touch()
+    assert serial_transport._device_nodes(str(tmp_path / "cu.*")) != first
+    assert serial_transport._device_nodes("/dev/fake") is None
+    asked: list[str] = []
+    monkeypatch.setattr(serial_transport.glob, "glob", lambda p: asked.append(p) or [])
+    assert serial_transport._device_nodes("usbsn:AA:BB") == frozenset() and asked == ["/dev/cu.*"]
+
+
+def test_a_deaf_board_is_reset_ever_more_rarely_and_a_steady_link_forgets_it() -> None:
+    bs = EveSerial(on_message=_noop, port="/dev/fake")
+    waits = []
+    for n in range(8):
+        bs._futile_resets = n
+        waits.append(bs._reopen_wait())
+    assert waits == [3.0, 3.0, 3.0, 6.0, 12.0, 24.0, 30.0, 30.0]
+    bs._steady("/dev/fake")
+    assert bs._reopen_wait() == 3.0
+
+
+def test_a_flapping_link_logs_each_line_once_and_then_that_it_is_steady(
+        fast_watchdog: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    """2026-11-17: a board that would not drain cost 5 lines every 5 s for 20 hours."""
+    opened: list[FakeSerial] = []
+
+    class Healthy(FakeSerial):
+        def read(self, _n: int = 1) -> bytes:
+            return b"[alive]\n"
+
+    def opener(*_a: Any, **_k: Any) -> FakeSerial:
+        opened.append(FakeSerial([]) if len(opened) < 5 else Healthy([]))    # five silent opens, then well
+        return opened[-1]
+
+    _patch_port(monkeypatch, opener)
+    monkeypatch.setattr(serial_transport, "_reset_board", lambda _ser: None)
+    monkeypatch.setattr(serial_transport, "STEADY_SECS", 0.1)
+    with caplog.at_level("INFO", logger=serial_transport.log.name):
+        _run(_drive(EveSerial(on_message=_noop, port="/dev/fake"), 1.0))
+    said = [r.getMessage() for r in caplog.records]
+    assert len(opened) == 6
+    for start in ("serial connected", "serial: no data from board", "serial: RTS-resetting"):
+        assert sum(s.startswith(start) for s in said) == 1, said
+    assert said[-1] == "serial: link steady again at /dev/fake; 9 more line(s) of that trouble were not logged" \
+        or "dropping link" in said[-1] and "9 more line(s)" in said[-2], said
+
+
+def test_the_boards_error_lines_repeat_by_count_and_a_new_one_is_always_logged(caplog: pytest.LogCaptureFixture) -> None:
+    bs = EveSerial(on_message=_noop, port="/dev/fake")
+    with caplog.at_level("INFO", logger=serial_transport.log.name):
+        for n in range(50):
+            bs._dispatch_line(b"E (%d) i2c.master: I2C transaction failed" % (1000 + n))
+        bs._dispatch_line(b"Guru Meditation Error: Core 0 panic'ed (LoadProhibited)")
+    assert [r.getMessage() for r in caplog.records] == [
+        "stick: E (1000) i2c.master: I2C transaction failed",
+        "stick: Guru Meditation Error: Core 0 panic'ed (LoadProhibited)"]
 
 
 def test_handler_tasks_are_held_until_done(fast_watchdog: None, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif" role="img" aria-label="eve: the daemon on the Mac in the middle, the phone and desk devices on the left, the room (lights, Spotify, the Fire TV and Pika, the robot car), Mac agents, memory and OpenRouter on the right">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif" role="img" aria-label="eve: the daemon on the Mac in the middle, the phone and desk devices on the left, the room (lights, Spotify, the Fire TV and Pika, the robot car), Mac agents, memory and the model providers on the right">
 <rect width="1200" height="740" fill="#000"/>
 <line x1="310" y1="222.0" x2="515.8" y2="324.2" stroke="#5c5c5c" stroke-width="1.2"/>
 <line x1="310" y1="294.0" x2="508.8" y2="343.3" stroke="#5c5c5c" stroke-width="1.2"/>
@@ -51,8 +51,8 @@
 <text x="910" y="540" fill="#9a9a9a" font-size="13">on the Mac, editable</text>
 <text x="890" y="581" fill="#6e6e6e" font-size="12" letter-spacing="1.6">MODELS</text>
 <rect x="890" y="595" width="250" height="58" rx="14" fill="#000" stroke="#ffffff" stroke-opacity="0.85" stroke-width="1.2"/>
-<text x="910" y="620" fill="#fff" font-size="16" font-weight="600">OpenRouter</text>
-<text x="910" y="640" fill="#9a9a9a" font-size="13">one key, every model</text>
+<text x="910" y="620" fill="#fff" font-size="16" font-weight="600">Model providers</text>
+<text x="910" y="640" fill="#9a9a9a" font-size="13">Claude, OpenAI, OpenRouter</text>
 <circle cx="600" cy="366" r="86" fill="#fff"/>
 <rect x="552.0" y="348.0" width="40" height="20" rx="10.0" fill="#000"/>
 <rect x="608.0" y="348.0" width="40" height="20" rx="10.0" fill="#000"/>

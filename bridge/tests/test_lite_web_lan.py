@@ -1,4 +1,4 @@
-"""lite_web.LanServer: the door phones and laptops on the same Wi-Fi use (docs/plans/eve-lite.md, M4 and M5).
+"""lite_web.LanServer: the door phones and laptops on the same Wi-Fi use (docs/lite.md).
 
 Real TLS with the rig's own local CA (lite_tls.LocalTls) on loopback ports, and clients that trust that CA, as a phone
 that installed it does. The rig is test_lite_web_local.Rig: the Mac's page adds the phone, the phone pairs here."""
@@ -25,7 +25,7 @@ from test_lite_web_local import (
     until,
 )
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import bot_api
 from eve_bridge.lite import lan_net, lite_web, web_auth
 
 WINDOW_GONE = lite_web.NO_WINDOW
@@ -36,7 +36,7 @@ def _plain_logging():
     """The sign-ins hand their key or token to telegram.hide_token, which redacts it in every log record for the
     rest of the process: undone after each test, as test_onboarding does."""
     yield
-    telegram.unhide_tokens()
+    bot_api.unhide_tokens()
 
 
 def client_hello() -> bytes:

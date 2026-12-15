@@ -76,7 +76,6 @@ CEILING_SECS = 45.0
 AFTER = ("research", "assess")    # the step kinds whose result may change the plan
 ADDABLE = ("research", "assess")  # the step kinds a replan may add: read and weigh, never act
 DECISIONS = ("keep", "revise", "finish")
-TRIGGERS = ("new_information", "check_not_confirmed", "step_failed")
 MAX_WHY_CHARS = 200
 MAX_DONE_TEXT = 900               # what one step returned, as the replanner sees it
 MAX_OUTPUT_TOKENS = 900

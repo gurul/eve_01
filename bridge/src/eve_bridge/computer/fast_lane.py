@@ -1,13 +1,13 @@
 """The fast lane: a narrow run of clicks on labelled controls, decided without the planner.
 
-`run_delegate(objective, ...)` is what the `delegate` helper calls from exec_py. Per
+`run_delegate(objective, ...)` is one run: the browser and the desk lane call it one step at a time. Per
 step it takes an accessibility snapshot (ax_candidates), builds a bounded menu in
 code, picks the option that advances the objective (the keyword gate in code, or a
 typed-decision model — see `decide` below), gates the answer in code, acts through injected effectors, settles, and
 checks `done_when`. The model only ranks: every judgement that can cost the human
 something — sensitive labels, dialogs, System Settings values, return into a message,
 a hit-test miss, a focus change, a repeat, a stall — is a code oracle here, and the
-lane can only ADD stops to the planner's ask_user contract, never remove one.
+lane can only ADD stops to the ask-the-human contract, never remove one.
 
 Measured cost floor of a step on this Mac (PLAN §0): AX snapshot 0.04-0.43 s, a keyword
 decide well under a millisecond (a hosted Jev answer ~240 ms p50), hit-test ≤ 24 ms, settle 0.33-1.0 s — against a replaced planner turn of
@@ -24,7 +24,7 @@ scored best (decider.py has the numbers). Every gate after the pick (sensitive, 
 hit-test) applies to a keyword pick exactly as to a model pick; Step.via says which one
 decided.
 
-Senses protocol (the adapter lives in desktop_helpers.Helpers.delegate):
+Senses protocol (the adapter lives in desktop_helpers._LaneAdapter; browser_lane._Page is the browser's):
 
     snapshot() -> Snapshot            the frontmost app's focused window, a fresh seq each call
     text_visible(s: str) -> bool      fast OCR plus AX labels/values, right now
@@ -62,17 +62,15 @@ the rest; or "jev", the gate proposes and Jev's step asker can refuse (run_deleg
 call with `text` or `key` answers unavailable, because the gate has never been measured on
 which field to type into.
 
-`run_script(objectives, …)` is the unit both callers above the lane use: an ordered list of
-objectives, one keyword-decided click each, a fresh snapshot per step, stopping at the first
-step that does not act. The planner sends exact labels in order (`delegate(steps=[…])`), so
-each step's objective is its own label and the gate cannot confuse step 2's control with step
-1's; the router (lane_router.py) sends the human's own clauses, with `require_cover`. Its line:
+`run_script(objectives, …)` is what the router (lane_router.py) calls with the human's own clauses and
+`require_cover`: an ordered list of objectives, one keyword-decided click each, a fresh snapshot per step, stopping
+at the first step that does not act. Its line:
 
     script: {complete|partial|none}; applied=[{action}, …]; step {i}/{n} {that step's own line}
 
 `complete` means every step either applied input that the Accessibility tree or the screen
 diff saw change something, or found its control already selected. Anything less is partial
-(something was applied) or none (nothing was), and the caller hands the rest to the planner.
+(something was applied) or none (nothing was), and the caller hands the rest to Codex.
 """
 
 from __future__ import annotations
@@ -94,7 +92,7 @@ from ..computer.ax_candidates import (
 from ..models.decider import RESERVED, Choice, render_option
 from ..models.typed_ask import JEV_STEP_GATES, StepAnswer, StepGates
 
-# The shipped default for EVE_FAST_LANE. The holdout eval (tools/fastlane_eval.py
+# Whether `model` mode may pick clicks. The holdout eval (tools/fastlane_eval.py
 # --check-default, gate G6) decides it: enabled only if gated top-1 ≥ 0.80, coverage ≥ 0.70,
 # real ≥ keyword + 0.10 on overlap:false cases and the cost-weighted score > 0. The last run
 # (holdout, 82 cases, 2026-09-21) was of a local checkpoint since removed from the lane: gated
@@ -102,14 +100,13 @@ from ..models.typed_ask import JEV_STEP_GATES, StepAnswer, StepGates
 # keyword gate alone decided 54.9% of holdout at 88.9%.
 FAST_LANE_DEFAULT: bool = False
 # Who decides a step. "keyword": the keyword gate alone — a tie or zero shared words escalates,
-# no model is asked or loaded. "model": the gate first, the decider on the rest (EVE_DECIDER=jev;
-# desktop_worker.start_fast_lane). "jev": the gate proposes and Jev's step asker can refuse. Sliced by
+# no model is asked or loaded. "model": the gate first, the decider on the rest (only
+# tools/fastlane_eval.py runs it). "jev": the gate proposes and Jev's step asker can refuse. Sliced by
 # decision path on holdout (2026-09-21): keyword picks 88.9% right (n=45) against 29.7% for the model
 # picks of that run, so the default keeps any model out of the click path.
 DECIDE_MODES = ("keyword", "model", "jev")
 DEFAULT_DECIDE = "keyword"
-# The shipped default for EVE_LANE_FIRST (lane_router.py: the lane runs before the planner's
-# first turn). tools/fastlane_eval.py --router runs the real router over the fixtures and
+# Whether the router (lane_router.py) may run before Codex; desk_lane.py's EVE_DESK_LANE turns it off. tools/fastlane_eval.py --router runs the real router over the fixtures and
 # --check-default asserts this constant equals its decision. The bar was fixed before the first
 # run: precision ≥ 0.90 on ≥ 10 engaged holdout cases, zero sensitive clicks. Measured 2026-09-21:
 # holdout 23 engaged of 82, 23 right (Wilson 95% 85.7–100%), select 26 of 73, 26 right; no click on
@@ -117,7 +114,7 @@ DEFAULT_DECIDE = "keyword"
 # declines the rest (no match, a tie, uncovered words, a confirm) for one AX snapshot each.
 # Two cautions the numbers do not remove: the holdout had been sliced by overlap and distractor
 # before the cover rule was written, and the fixture goals were authored as lane objectives, not
-# transcribed from speech. tools/fastlane_eval.py --live-route is the check on a real desktop.
+# transcribed from speech.
 LANE_FIRST_DEFAULT: bool = True
 MAX_SCRIPT_STEPS = 6
 # "jev" mode's menu. Jev reads 255 options, and on select the right control is on a 25-menu in 60 of 69
@@ -210,6 +207,7 @@ class MenuItem:
 
 # ---- formatting ------------------------------------------------------------------------
 
+
 def _q(value: Any) -> str:
     """A value as one line inside double quotes: backslashes and quotes escaped, newlines spaced."""
     text = " ".join(str(value).split()).replace(";", ",")   # ';' separates fields: a label may not forge one
@@ -262,6 +260,7 @@ def _clip(text: str, limit: int = MAX_LOG_CHARS) -> str:
 
 # ---- the pure gate (step 5) --------------------------------------------------------------
 
+
 def gate(choice: Choice, item: Optional[MenuItem], *, thresholds: Thresholds, approve: Optional[str],
          approve_used: bool, search_typed: bool, dialog_open: bool, reobserve_count: int) -> tuple[str, str]:
     """(verdict, reason) for one model answer. Pure: every rule is a code judgement.
@@ -295,6 +294,7 @@ def gate(choice: Choice, item: Optional[MenuItem], *, thresholds: Thresholds, ap
 
 # ---- helpers ---------------------------------------------------------------------------
 
+
 def is_search_field(c: Candidate) -> bool:
     if c.role == "search field":
         return True
@@ -310,11 +310,6 @@ def editable_pool(snapshot: Snapshot, allow_page_links: bool = False) -> list[Ca
     (a web form) only when the caller allowed page content."""
     return [c for c in snapshot.elements if c.editable and c.enabled and c.label.strip() and not c.secure
             and not c.in_dialog and (allow_page_links or not c.in_content)]
-
-
-def _shares_token(c: Candidate, tokens: list[str]) -> bool:
-    hay = f"{c.label} {c.value}".casefold()
-    return any(t in hay for t in tokens)
 
 
 def lane_context(snapshot: Snapshot) -> str:
@@ -445,6 +440,7 @@ def _valid_key(key: Optional[str]) -> tuple[Optional[str], str]:
 
 
 # ---- the loop --------------------------------------------------------------------------
+
 
 class _Run:
     """One run_delegate call: the state the templates need, and the step log."""
@@ -633,7 +629,7 @@ def run_delegate(objective: str, *, senses: Any, effectors: Any, decider: Any, t
     # step 0: the baseline the ocr and title oracles compare against
     try:
         snapshot, snapshot_ms = _timed_snapshot(run, senses)
-    except Exception as e:  # noqa: BLE001 — no snapshot means no lane, not a traceback in exec_py
+    except Exception as e:  # noqa: BLE001 — no snapshot means no lane, not a traceback
         run.app = ""
         return run.escalate(f"no_window ({type(e).__name__})")
     run.app = snapshot.app
@@ -848,6 +844,7 @@ def run_delegate(objective: str, *, senses: Any, effectors: Any, decider: Any, t
 
 
 # ---- scripts: an ordered list of objectives ----------------------------------------------
+
 
 @dataclass
 class ScriptResult:

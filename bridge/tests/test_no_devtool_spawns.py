@@ -1,4 +1,4 @@
-"""Every place eve's code names a developer-tool shim as a program to run is known (docs/plans/eve-lite.md WP-2).
+"""Every place eve's code names a developer-tool shim as a program to run is known (docs/lite.md).
 
 On a Mac without Xcode's tools, running any of /usr/bin's shims (toolchain.SHIMS: git, clang, make, python3,
 install_name_tool, ... and Xcode's own, toolchain.XCODE_SHIMS) opens the "install developer tools" dialog. The scan
@@ -33,15 +33,14 @@ _ARGV_PARENTS = (ast.Call, ast.keyword, ast.Assign, ast.AnnAssign, ast.Return)
 # (file, shim) -> (how many functions there name it, why none can open the developer-tools dialog in eve lite).
 # Counted per file, not by function name, so a rename elsewhere in a file does not fail this; a new site does.
 KNOWN_SITES: dict[tuple[str, str], tuple[int, str]] = {
-    ("daemon.py", "git"): (1, "code_origin: full eve's start-up line naming its checkout; lite never imports "
-                              "daemon.py"),
+    ("host/startup.py", "git"): (1, "code_origin: full eve's start-up line naming its checkout; lite never imports "
+                                    "daemon.py or host/"),
     ("apps/obsbot_usb.py", "clang"): (1, "build: the OBSBOT camera's helper; EVE_OBSBOT is forced off in lite, and its "
                                     "firewall refuses clang"),
     ("memory/records.py", "git"): (3, "_git runs every git the records need, after toolchain.git_usable (False in lite, and "
                                "for the shim without the tools); ensure_repo and squash_history only look it up"),
     ("chat/self_context.py", "git"): (1, "the running commit: answered '' in lite before any process starts"),
     ("core/toolchain.py", "git"): (1, "git_usable looks git up on the PATH (toolchain.which): it starts nothing"),
-    ("core/update.py", "git"): (3, "eve-bridge update, a checkout's git pull, which lite refuses"),
 }
 
 

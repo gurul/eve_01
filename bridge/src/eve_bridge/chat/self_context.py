@@ -27,7 +27,7 @@ daemon builds its doors from, so it cannot drift from what runs:
   auto once its capture eval has passed). Off, the block is byte for byte what it was (P4, 2026-09-29). What the
   chief is doing lives in each turn's note (chief.for_turn), never here: this block is fixed from boot.
 
-eve lite (EVE_PROFILE=lite, profile.py; docs/plans/eve-lite.md M2) has a block of its own (``_lite_lines``): the
+eve lite (EVE_PROFILE=lite, profile.py; docs/lite.md) has a block of its own (``_lite_lines``): the
 chat brain of eve's web app and think_hard, web search, the watcher, memory, the web app as its one door, and its
 Composio Connect apps while the owner is signed in there. A part eve lite does not have gets no line at all, and no
 git is started for the commit line. With EVE_PROFILE unset every line above is what it was.
@@ -72,10 +72,12 @@ LIGHT_BRANDS = {"govee": "Govee", "wiz": "WiZ", "triones": "HappyLighting", "tuy
 # is shown as the router gives it.
 PROVIDER_WORDS = {"tinyfish": "TinyFish", "firecrawl": "Firecrawl"}
 # The modules whose configured() this reads: their warnings were already logged once when the daemon built them.
-_QUIET = ("telegram", "voice_agent", "think", "miniapp", "websearch", "web_reader", "watch", "lights", "ears",
-          "meet", "transcripts", "mem0_memory", "second_brain", "recall", "search_router", "jev", "tinyfish",
-          "firecrawl", "browser_router", "computer_agent", "chief", "canvas", "agentcard", "apps_mcp",
-          "composio_tools", "share")
+_QUIET = ("apps.canvas", "apps.lights", "chat.share", "chat.telegram", "chief.chief",
+          "computer.computer_agent", "computer.web_reader", "link.miniapp", "memory.mem0_memory",
+          "memory.recall", "memory.second_brain", "memory.transcripts", "models.jev", "models.think",
+          "routing.browser_router", "routing.search_router", "services.agentcard", "services.apps_mcp",
+          "services.composio_tools", "services.firecrawl", "services.tinyfish", "services.watch",
+          "services.websearch", "voice.ears", "voice.meet", "voice.voice_agent")
 
 _building = threading.local()          # a configured() that builds the block reads other configured()s: no loop
 
@@ -88,7 +90,7 @@ def _join(words: list[str]) -> str:
 def _quiet() -> Iterator[None]:
     """The configured() calls below log their warnings a second time otherwise: drop them while the block is
     built (a filter on those modules' own loggers, nothing else)."""
-    loggers = [logging.getLogger(f"{__package__}.{name}") for name in _QUIET]
+    loggers = [logging.getLogger(f"eve_bridge.{name}") for name in _QUIET]
     drop = logging.Filter(name="\0")    # a filter whose name matches no logger: every record is dropped
     for lg in loggers:
         lg.addFilter(drop)
@@ -130,11 +132,11 @@ def _models(env: Mapping[str, str]) -> list[str]:
     from ..link import miniapp
     from ..models import openrouter, think
     from ..voice import ears, voice_agent
-    from . import telegram
+    from . import config as chat_config
 
     key = openrouter.available(env)
     out = []
-    tg = telegram.configured(env)
+    tg = chat_config.configured(env)
     if tg.enabled:
         out.append(f"Telegram brain (texts, calls, desk push-to-talk): {tg.model}, {tg.effort} effort.")
     if ears.configured(env).enabled and voice_agent.live_available(env):
@@ -254,9 +256,9 @@ def _memory(env: Mapping[str, str]) -> str:
 def _doors(env: Mapping[str, str]) -> str:
     from ..link import miniapp
     from ..voice import ears, meet, voice_agent
-    from . import telegram
+    from . import config as chat_config
 
-    tg = telegram.configured(env).enabled
+    tg = chat_config.configured(env).enabled
     doors = (["Telegram"] if tg else []) + (["the Mini App"] if miniapp.configured(env).enabled else []) + (
         ["the Meet notetaker"] if tg and meet.configured(env).enabled else []) + (
         ["voice (wake word)"] if ears.configured(env).enabled and voice_agent.live_available(env) else [])
@@ -267,9 +269,9 @@ def _canvas(env: Mapping[str, str]) -> list[str]:
     """One line while Canvas is set up (canvas.configured: CANVAS_BASE_URL and CANVAS_API_TOKEN), else none, so a
     eve without it has the block it had. The school's address is not named: the line says what, not where."""
     from ..apps import canvas
-    from . import telegram
+    from . import config as chat_config
 
-    on = canvas.configured(env).enabled and telegram.configured(env).enabled
+    on = canvas.configured(env).enabled and chat_config.configured(env).enabled
     return ["Canvas (school courses): on, read only."] if on else []
 
 
@@ -285,10 +287,10 @@ def _agentcard(env: Mapping[str, str]) -> list[str]:
     """Only capability state, with no token, address, cart or purchase history in the stable prompt."""
     from ..models import openrouter
     from ..services import agentcard
-    from . import telegram
+    from . import config as chat_config
 
     try:
-        on = (telegram.configured(env).enabled and openrouter.available(env)
+        on = (chat_config.configured(env).enabled and openrouter.available(env)
               and agentcard.configured(env).enabled)
     except ValueError:
         on = False
@@ -304,9 +306,9 @@ def _apps(env: Mapping[str, str]) -> list[str]:
     """The owner's apps, one line per kind, only while the Telegram brain (their only door) is on: the direct ones
     that are signed in, with their write rule; Composio's toolkits while it has a key and an owner."""
     from ..services import apps_mcp, composio_tools
-    from . import telegram
+    from . import config as chat_config
 
-    tg = telegram.configured(env)
+    tg = chat_config.configured(env)
     if not tg.enabled:
         return []
     out = []
@@ -325,9 +327,10 @@ def _apps(env: Mapping[str, str]) -> list[str]:
 
 def _sharing(env: Mapping[str, str]) -> list[str]:
     """File sharing, one line while on (with Telegram, its door)."""
-    from . import share, telegram
+    from . import config as chat_config
+    from . import share
 
-    if not telegram.configured(env).enabled:
+    if not chat_config.configured(env).enabled:
         return []
     out = []
     sc = share.configured(env)
@@ -379,9 +382,9 @@ LITE_APPS = "Apps: the owner's apps connected in Composio, through the COMPOSIO 
 def _lite_models(env: Mapping[str, str]) -> list[str]:
     """The chat brain (telegram.py's, the web app's only brain, for texts and push-to-talk alike) and think_hard."""
     from ..models import openrouter, think
-    from . import telegram
+    from . import config as chat_config
 
-    tg = telegram.configured(env)
+    tg = chat_config.configured(env)
     out = [f"Chat brain (eve's web app: texts and push-to-talk): {tg.model}, {tg.effort} effort."]
     tc = think.configured(env)
     if tc.enabled and openrouter.available(env):

@@ -47,7 +47,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Optional, Protocol
 
-from ..core import spend
+from ..core import files, spend
 from ..voice.notes import _items
 
 log = logging.getLogger(__name__)
@@ -552,11 +552,7 @@ class NotesFile:
             parts += ["> The write-up failed, so this is the transcript alone.", ""]
         parts += ["## Transcript", "", "<!-- Meet's live captions: expect wrong words; the names are Meet's -->", ""]
         parts += [line_text(ln) for ln in self.lines] or ["(nothing was said while eve was in the call)"]
-        tmp = self.path.with_suffix(".tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write("\n".join(parts) + "\n")
-        os.replace(tmp, self.path)
+        files.write_text(self.path, "\n".join(parts) + "\n")
 
 
 def summary_message(label: str, ended: str, summary: dict[str, Any], lines: int, path: Optional[Path]) -> str:

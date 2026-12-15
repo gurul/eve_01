@@ -20,22 +20,16 @@ import httpx
 import pytest
 from initdata import sign_init_data
 
-from eve_bridge.link import apps_maker
+from eve_bridge.link import apps_maker, apps_prompt, apps_store
 from eve_bridge.link.app_check import CheckReport
-from eve_bridge.link.apps_maker import (
-    MAKER_PROMPT,
+from eve_bridge.link.apps_maker import AppMaker, ChatMaker, Generated, apply_edits, claude_generate
+from eve_bridge.link.apps_page import serve_app_html
+from eve_bridge.link.apps_prompt import MAKER_PROMPT, SKELETON, owner_context
+from eve_bridge.link.apps_store import (
     MAX_VERSIONS,
-    SKELETON,
-    AppMaker,
     AppStore,
-    ChatMaker,
-    Generated,
-    apply_edits,
-    claude_generate,
     data_sample,
     extract_html,
-    owner_context,
-    serve_app_html,
     slugify,
     static_issues,
 )
@@ -114,7 +108,7 @@ def test_a_data_sample_keeps_the_shape_and_shortens_the_bulk() -> None:
     assert json.loads(data_sample(small)) == small
     big = {"v": 2, "log": [{"day": f"2026-01-{i:02d}", "note": "x" * 300} for i in range(1, 29)] * 20}
     out = data_sample(big)
-    assert len(out) <= apps_maker.DATA_SAMPLE_CHARS + 10 and "more items" in out and '"v": 2' in out
+    assert len(out) <= apps_store.DATA_SAMPLE_CHARS + 10 and "more items" in out and '"v": 2' in out
 
 
 # ---- the prompt ---------------------------------------------------------------------------------
@@ -161,7 +155,7 @@ def test_eve_js_sends_one_save_at_a_time_and_the_newest_value_wins() -> None:
     pytest.importorskip("playwright.async_api")
     from playwright.async_api import async_playwright
 
-    from eve_bridge.link.apps_maker import EVE_JS
+    from eve_bridge.link.apps_page import EVE_JS
 
     harness = """window.sent = []; window.inFlight = 0; window.most = 0;
     window.fetch = (path, init) => { inFlight++; most = Math.max(most, inFlight);
@@ -942,7 +936,7 @@ def test_undo_from_the_chat_says_when_newer_entries_may_not_open(tmp_path: Path)
 ])
 def test_a_library_must_be_an_npm_package_at_an_exact_version(url: str, ok: bool) -> None:
     page = DOC.replace("hi", f'<script src="{url}"></script>')
-    assert (apps_maker.load_issues(page) == []) is ok and (static_issues(page) == []) is ok
+    assert (apps_store.load_issues(page) == []) is ok and (static_issues(page) == []) is ok
 
 
 def test_a_version_that_loads_outside_code_is_never_saved(tmp_path: Path) -> None:
@@ -1014,7 +1008,7 @@ def test_back_on_an_apps_first_view_goes_home_and_elsewhere_runs_the_apps_own_ha
     pytest.importorskip("playwright.async_api")
     from playwright.async_api import async_playwright
 
-    from eve_bridge.link.apps_maker import EVE_JS
+    from eve_bridge.link.apps_page import EVE_JS
 
     # Telegram's BackButton as its script builds it: one native button, handlers kept by Telegram.
     stub = """window.Telegram = { WebApp: { isVersionAtLeast: () => true, BackButton: (() => {
@@ -1078,8 +1072,8 @@ def test_the_prompt_asks_for_journeys_and_the_skeletons_parse() -> None:
 
     for must in ("```journeys", '"do": "tap"', "literal", "fresh app with no saved data", "aria-label"):
         assert must in MAKER_PROMPT, must
-    found, problems = jev_verify.parse_journeys(json.loads(apps_maker.SKELETON_JOURNEYS))
-    assert problems == [] and len(found) == 3 and apps_maker.SKELETON_JOURNEYS in MAKER_PROMPT
+    found, problems = jev_verify.parse_journeys(json.loads(apps_prompt.SKELETON_JOURNEYS))
+    assert problems == [] and len(found) == 3 and apps_prompt.SKELETON_JOURNEYS in MAKER_PROMPT
 
 
 def test_a_build_keeps_its_journeys_and_undo_restores_the_pair(tmp_path: Path) -> None:
@@ -1137,7 +1131,7 @@ def test_the_skeleton_walks_its_own_journeys_with_a_literal_verifier() -> None:
     from eve_bridge.link import jev_verify
     from eve_bridge.link.app_check import check_app
 
-    found, _ = jev_verify.parse_journeys(json.loads(apps_maker.SKELETON_JOURNEYS))
+    found, _ = jev_verify.parse_journeys(json.loads(apps_prompt.SKELETON_JOURNEYS))
     r = asyncio.run(check_app(SKELETON, journeys=found, verifier=jev_verify.Verifier(LiteralJev())))
     assert r.journeys.passed == 3, r.journeys.as_dict()
     assert r.ok and "journeys 3/3" in r.summary()
@@ -1149,12 +1143,12 @@ def test_an_old_versions_journeys_go_with_it_when_it_is_pruned(tmp_path: Path) -
     store = AppStore(tmp_path / "apps")
     found, _ = jev_verify.parse_journeys(JOURNEY)
     info = store.save(doc("v0"), "make it", journeys=found)
-    for n in range(1, apps_maker.MAX_VERSIONS + 3):
+    for n in range(1, apps_store.MAX_VERSIONS + 3):
         store.save(doc(f"v{n}"), f"change {n}", info.slug, journeys=found if n % 2 else None)
     vdir = tmp_path / "apps" / info.slug / "versions"
     pages = {p.stem for p in vdir.glob("*.html")}
     kept = {p.name.split(".")[0] for p in vdir.glob("*.journeys.json")}
-    assert len(pages) == apps_maker.MAX_VERSIONS and kept <= pages          # no journeys outlive their page
+    assert len(pages) == apps_store.MAX_VERSIONS and kept <= pages          # no journeys outlive their page
     assert store.journeys(info.slug) is None                                # the last save had none
 
 
@@ -1190,7 +1184,7 @@ def test_each_build_records_its_version_check_journeys_and_cost_for_the_change_c
     assert first["check"] == "passed: 1 fields filled, 3 taps, 2 saves, journeys 3/3" and first["tested"]
     assert first["journeys"] == {"passed": 3, "total": 3, "not_run": ""}
     assert first["usd"] == pytest.approx(ONE, abs=1e-4) and first["problems"] == 0 and first["rounds"] == 0
-    assert set(first) == set(apps_maker._RESULT_KEYS)
+    assert set(first) == set(apps_store._RESULT_KEYS)
     meta = json.loads((tmp_path / "apps" / "habit-tracker" / "meta.json").read_text())
     assert meta["version"] == 2 and len(meta["builds"]) == 2
     assert [r["text"] for r in store.requests("habit-tracker")] == ["a habit tracker", "make the buttons bigger"]
@@ -1246,10 +1240,10 @@ def test_the_thread_keeps_undos_and_requests_from_before_results_and_stays_bound
     assert thread[-1]["result"]["version"] == 3                   # two builds before it (the undo is not one)
     store.revert("habit-tracker")
     assert store.thread("habit-tracker")[-1]["kind"] == "undo"
-    for n in range(apps_maker.MAX_BUILDS + 5):
+    for n in range(apps_store.MAX_BUILDS + 5):
         store.record_build("habit-tracker", f"try {n}", {"ok": False, "reason": "no"})
     meta = json.loads((d / "meta.json").read_text())
-    assert len(meta["builds"]) == apps_maker.MAX_BUILDS and meta["builds"][-1]["request"] == f"try {apps_maker.MAX_BUILDS + 4}"
+    assert len(meta["builds"]) == apps_store.MAX_BUILDS and meta["builds"][-1]["request"] == f"try {apps_store.MAX_BUILDS + 4}"
     with pytest.raises(KeyError):
         store.thread("no-such-app")
     with pytest.raises(KeyError):
@@ -1262,7 +1256,7 @@ def test_inside_an_app_a_pencil_and_telegrams_settings_item_lead_to_its_change_c
     pytest.importorskip("playwright.async_api")
     from playwright.async_api import async_playwright
 
-    from eve_bridge.link.apps_maker import EVE_JS
+    from eve_bridge.link.apps_page import EVE_JS
 
     stub = """window.Telegram = { WebApp: { isVersionAtLeast: (v) => parseFloat(v) <= 7.0,
       BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
@@ -1309,7 +1303,7 @@ def test_without_telegrams_settings_item_the_pencil_still_leads_there() -> None:
     pytest.importorskip("playwright.async_api")
     from playwright.async_api import async_playwright
 
-    from eve_bridge.link.apps_maker import EVE_JS
+    from eve_bridge.link.apps_page import EVE_JS
 
     old = "window.Telegram = { WebApp: { isVersionAtLeast: (v) => parseFloat(v) <= 6.9 } };"
     page_html = f"<html><head><script>{old}</script><script>{EVE_JS}</script></head><body>app</body></html>"
@@ -1440,10 +1434,10 @@ def test_the_owner_reads_journey_problems_in_plain_words_and_long_lines_end_in_a
     run = JourneyRun(results=[failed], total=1)
     long_one = "Uncaught error while tapping: " + "x" * 400
     report = CheckReport(ok=False, issues=run.issues() + [long_one], journeys=run)
-    rec = apps_maker.build_record(ok=True, report=report, issues=report.issues, usd=0.1, secs=5, rounds=1)
+    rec = apps_store.build_record(ok=True, report=report, issues=report.issues, usd=0.1, secs=5, rounds=1)
     assert rec["issues"][0] == 'Couldn\'t tap "Add expense" in "Split a dinner".'
     assert len(rec["issues"][1]) == 300 and rec["issues"][1].endswith("…")
-    assert apps_maker.owner_issues(report, report.issues)[0] == rec["issues"][0]
+    assert apps_store.owner_issues(report, report.issues)[0] == rec["issues"][0]
 
 
 def test_a_chat_build_caption_names_a_journey_problem_in_plain_words(tmp_path: Path) -> None:
@@ -1495,7 +1489,7 @@ def test_the_pencil_steps_aside_for_an_apps_own_control_in_its_corner() -> None:
     pytest.importorskip("playwright.async_api")
     from playwright.async_api import async_playwright
 
-    from eve_bridge.link.apps_maker import EVE_JS
+    from eve_bridge.link.apps_page import EVE_JS
 
     stub = "window.Telegram = { WebApp: { isVersionAtLeast: () => false } };"
     body = """<header style="display:flex;padding:12px 16px 0"><h1 style="flex:1;margin:0">Budget</h1>

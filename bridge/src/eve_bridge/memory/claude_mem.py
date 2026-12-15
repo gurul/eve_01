@@ -43,6 +43,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Optional
 
+from ..core.log_repeat import Repeats
+
 log = logging.getLogger(__name__)
 
 DEFAULT_PORT = 37777
@@ -272,6 +274,10 @@ def recall(query: str, limit: int = 5, url: Optional[str] = None, timeout: float
 # it spun about two million times a second holding the GIL, starving the daemon's event loop (Telegram
 # replies lagged, 2026-09-24) and never reading another event. A quiet stream now means reconnect.
 IDLE_SECS = 30.0
+# A worker that cannot be reached is tried again after reconnect_secs, doubling up to this. claude-mem was uninstalled
+# from this Mac on 2026-10-23 and the mirror then tried every 5 s, 17,000 times a day, for 53 days. The address is
+# read again each time: a reinstalled worker may listen on another port.
+MAX_RECONNECT_SECS = 300.0
 
 
 class ClaudeMemMirror:
@@ -280,6 +286,7 @@ class ClaudeMemMirror:
     def __init__(self, bus: Any, url: Optional[str] = None, reconnect_secs: float = 5.0,
                  skip_project: str = "eve", read_timeout: float = IDLE_SECS) -> None:
         self.bus = bus
+        self._fixed_url = url
         self.url = (url or worker_url()).rstrip("/")
         self.reconnect_secs = reconnect_secs
         self.skip_project = skip_project
@@ -287,7 +294,8 @@ class ClaudeMemMirror:
         self.stats: dict[str, int] = {"mirrored": 0, "reconnects": 0}
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
-        self._last_warned = float("-inf")
+        self._trouble = Repeats(log, max_gap=86400.0)
+        self._failures = 0                                # tries in a row that did not reach the worker
         self._live: Any = None                            # the open stream, so stop() can end a blocked read
 
     def start(self) -> None:
@@ -313,23 +321,35 @@ class ClaudeMemMirror:
         while not self._stop.is_set():
             if not first and not quiet:                  # a quiet stream reconnects at once, uncounted
                 self.stats["reconnects"] += 1
-                if self._stop.wait(self.reconnect_secs):
+                if self._stop.wait(self._wait_secs()):
                     return
+                if self._fixed_url is None:
+                    self.url = worker_url()
             first, quiet = False, False
             try:
                 quiet = self._read_stream()
             except Exception as e:  # noqa: BLE001 — reconnect, never raise
-                now = time.monotonic()
-                if now - self._last_warned >= _WARN_EVERY_SECS:
-                    self._last_warned = now
-                    log.warning("claude-mem: mirror lost %s/stream (%s: %s); retrying every %.0f s",
-                                self.url, type(e).__name__, e, self.reconnect_secs)
+                self._failures += 1
+                self._trouble.hit(logging.WARNING, "lost", "claude-mem: mirror lost %s/stream (%s: %s); retrying, at "
+                                  "most every %.0f s", self.url, type(e).__name__, e, MAX_RECONNECT_SECS)
+
+    def _wait_secs(self) -> float:
+        """The wait before the next try: reconnect_secs, doubled for each failed try in a row past the first."""
+        return min(self.reconnect_secs * 2 ** min(max(self._failures - 1, 0), 16),
+                   max(MAX_RECONNECT_SECS, self.reconnect_secs))
+
+    def _reached(self) -> None:
+        if self._failures:
+            log.info("claude-mem: mirror back at %s after %d failed tries", self.url, self._failures)
+            self._failures = 0
+            self._trouble.clear()
 
     def _read_stream(self) -> bool:
         """Read the stream until it ends (False) or stays quiet for read_timeout (True: reconnect at once)."""
         req = urllib.request.Request(self.url + "/stream", headers={"Accept": "text/event-stream"})
         with urllib.request.urlopen(req, timeout=self.read_timeout) as resp:
             self._live = resp
+            self._reached()
             try:
                 while not self._stop.is_set():
                     try:

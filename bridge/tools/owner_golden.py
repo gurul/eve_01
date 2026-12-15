@@ -1,6 +1,6 @@
 """The owner golden: what full eve's brain is told and offered, how its Composio gate decides, the launchd plist it
 is installed with, and what `eve-bridge daemon` builds, recorded once from main's code (WP-1 of
-docs/plans/eve-lite.md).
+docs/lite.md).
 
 eve lite (EVE_PROFILE=lite) lives inside files the owner's daemon also runs: telegram.py, composio_tools.py,
 tool_gate.py, self_context.py, cli.py and _service_launchd.py. Every lite branch sits behind profile.is_lite(), and

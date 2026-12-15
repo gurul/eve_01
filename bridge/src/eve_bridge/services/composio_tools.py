@@ -6,7 +6,7 @@ DIRECT_TOOLKITS are kept out of its session even when connected, so each app has
 Calendar are the exception that proves it (owner, 2026-10-05: "keep composio for the second gmail"): the owner's
 own account is direct, and Composio holds only their OTHER accounts (OTHER_ACCOUNT_TOOLKITS), each call naming one. What follows is the original design, unchanged for those apps.
 
-eve lite (EVE_PROFILE=lite, docs/plans/eve-lite.md M2): Composio Connect is its only way to any app, the owner's own
+eve lite (EVE_PROFILE=lite, docs/lite.md): Composio Connect is its only way to any app, the owner's own
 Gmail and Calendar included, so its verdicts are ``decide_lite``'s: ``decide`` with ``personal_direct=False``, and a
 question before COMPOSIO_MANAGE_CONNECTIONS unless the call only checks or links (``manage_needs_yes``).
 
@@ -45,7 +45,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
-from ..core import tool_gate
+from ..core import files, tool_gate
 
 log = logging.getLogger(__name__)
 
@@ -226,7 +226,6 @@ def _multi_execute_tools(args: Mapping[str, Any]) -> list[dict[str, Any]]:
 # like a multi-execute slug; anything that reaches out another way, or hides what it calls, still asks.
 WORKBENCH = "COMPOSIO_REMOTE_WORKBENCH"
 WORKBENCH_TOOL_HELPER = "run_composio_tool"
-WORKBENCH_READ_HELPERS = frozenset({"invoke_llm", "web_search", "smart_file_extract"})
 WORKBENCH_ASK_HELPERS = frozenset({"upload_local_file", "proxy_execute"})     # publish a file / a raw API call
 # Standard modules for working on data; anything else imported (requests, subprocess, os, socket…) asks.
 WORKBENCH_IMPORTS = frozenset({
@@ -537,23 +536,9 @@ def describe_whole(name: str, args: Mapping[str, Any], limit: int) -> Optional[s
 
 
 # -- the bridge: one session, resumed across restarts --
-def _read_state(path: Path) -> dict[str, Any]:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def _write_state(path: Path, state: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(dict(state), f, indent=2)
-        f.write("\n")
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, path)
+    files.write_text(path, json.dumps(dict(state), indent=2) + "\n")
 
 
 def _as_dict(result: Any) -> dict[str, Any]:
@@ -603,7 +588,7 @@ class ComposioBridge:
         SDK cannot create a session at all (no key, no network): the caller decides what that means."""
         self._client = self._make_client()
         sessions = self._client.sessions
-        state = _read_state(self.config.state_path)
+        state = files.read_dict(self.config.state_path)
         stored = str(state.get("session_id") or "")
         session = None
         # Which toolkits a session has is fixed when it is made, so one made with another list is not resumed.

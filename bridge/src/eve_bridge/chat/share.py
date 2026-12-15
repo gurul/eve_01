@@ -209,7 +209,7 @@ def human_size(n: int) -> str:
 
 def resolve_file(raw: str, home: Optional[Path] = None) -> tuple[Optional[Path], str]:
     """The owner-path rules of telegram.send_file: a regular file in the owner's home, no hidden folder."""
-    from ..chat.telegram import resolve_owner_path  # lazy: telegram imports this module
+    from .owner_files import resolve_owner_path
 
     real, why = resolve_owner_path(raw, home)
     if real is None:

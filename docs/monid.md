@@ -88,8 +88,8 @@ global folders. It adds Homebrew's folders to the CLI's PATH, because
 - No call raises. Every failure comes back as `{ok: false, reason}`.
 
 `monid.run(provider, endpoint, body, wait_secs)`, `monid.balance()` and
-`monid.available()` are the general calls. `arun` and `abalance` run them off
-the event loop.
+`monid.available()` are the general calls. They block, so
+call them off the event loop.
 
 ## Privacy
 

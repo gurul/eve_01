@@ -40,7 +40,6 @@ from typing import Any, Mapping, Optional
 # against live 72.6% (bar 88%), events 12/12, restaurant_booking 12/12, tv_control 12/12, zero acting fires on hard
 # negatives, zero provider errors (docs/toolset-router.md). EVE_MENU_TOOLS=off turns it off.
 SHIPPED = True
-MODES = ("on", "off")
 
 
 def enabled(environ: Optional[Mapping[str, str]] = None) -> bool:

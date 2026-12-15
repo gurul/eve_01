@@ -60,7 +60,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Optional, Protocol, Sequence
 
-from ..core import spend
+from ..core import files, spend
 from ..robot import photos
 from ..robot.explore import (
     ERROR_LOG_INTERVAL_SECS,
@@ -402,9 +402,7 @@ class Memory:
     def rewrite(self) -> None:
         """Persist every record (after last_accessed / importance updates)."""
         self._ensure_dir()
-        tmp = self.memory_path.with_suffix(".tmp")
-        tmp.write_text("".join(r.to_json() + "\n" for r in self.records), encoding="utf-8")
-        tmp.replace(self.memory_path)
+        files.write_text(self.memory_path, "".join(r.to_json() + "\n" for r in self.records))
 
     def save_profile(self, text: str) -> None:
         self._ensure_dir()

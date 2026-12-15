@@ -35,6 +35,8 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 from urllib.parse import quote
 
+from ..core import files
+
 log = logging.getLogger(__name__)
 
 PAIR_PATH = "/stick"
@@ -54,19 +56,12 @@ class LinkToken:
         self.path = Path(path)
 
     def current(self) -> str:
-        try:
-            token = json.loads(self.path.read_text()).get("token", "")
-        except (OSError, ValueError, AttributeError):
-            return ""
+        token = files.read_dict(self.path).get("token", "")
         return token if isinstance(token, str) and len(token) >= 32 else ""
 
     def _write(self, token: str) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
-            json.dump({"token": token, "created": int(time.time())}, f)
-        os.replace(tmp, self.path)
+        files.write_text(self.path, json.dumps({"token": token, "created": int(time.time())}))
 
     def ensure(self) -> str:
         return self.current() or self.rotate()

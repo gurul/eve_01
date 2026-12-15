@@ -22,7 +22,9 @@ everything we have and suggest things", "just actionable things", no weather, "a
    every week of a recurring meeting is the one meeting. The store stays small because a dismissal whose item no
    source has returned for ``DISMISSED_KEEP_DAYS`` is dropped, and there are at most ``DISMISSED_MAX``.
    A rebuild that loses a source (failed, or off when it was read before) keeps that source's old cards and is not
-   counted as fresh (``Updates._rebuild``). The hidden words are checked again whenever the cards are served.
+   counted as fresh (``Updates._rebuild``). A rebuild the loop starts makes no model call while the snapshot is the
+   one the model answered last, on the same day (``asked_key``). The hidden words are checked again whenever the
+   cards are served.
 4. ``Updates`` is what link_chat serves (``GET /api/link/updates``, ``POST .../dismiss``, ``POST .../refresh``) and
    what the daemon's ``loop`` refreshes: every ``EVE_UPDATES_EVERY_MIN`` (120) minutes between 07:00 and 22:00, and
    once at start when the cache is older than that. One refresh at a time; a second ask while one runs is told
@@ -806,6 +808,14 @@ def reply(snapshot: Mapping[str, Any], client: Any, system: Optional[str] = None
     return raw
 
 
+def asked_key(snapshot: Mapping[str, Any], client: Any) -> str:
+    """What one model call was asked: the model, the instructions, and the snapshot with its clock cut to the day.
+    The same key is the same question. The day stays in, because the model reads relative dates and passed deadlines
+    against it; the time of day does not, because an event that has started leaves the calendar's items by itself."""
+    asked = prompt_input({**snapshot, "now": str(snapshot.get("now") or "")[:10]})
+    return hashlib.sha256("\0".join((str(getattr(client, "model", "")), EFFORT, SYSTEM, asked)).encode()).hexdigest()
+
+
 class Client:
     """The suggester's model: one strict-JSON Responses call through OpenRouter, ``store=False`` (the owner's mail
     is not kept on the provider's side), its spend recorded. ``last_cost`` is the reply's reported cost, if any."""
@@ -857,7 +867,8 @@ def make_client(environ: Optional[Mapping[str, str]] = None) -> Optional[Client]
 
 class UpdatesStore:
     """``{"cards", "generated_at", "dismissed": {key: "YYYY-MM-DD"}, "seen": {key: "YYYY-MM-DD"}, "sources": {kind:
-    status}, "recent": {id: {"refs", "day"}}}`` in one file (0600, its folder 0700), written whole and atomically.
+    status}, "recent": {id: {"refs", "day"}}, "asked": {"key", "cards"}}`` in one file (0600, its folder 0700),
+    written whole and atomically. ``asked`` is the last question the model answered (``asked_key``) and its cards.
     ``dismissed`` holds each dismissed item's ``item_key`` and the day it was dismissed; ``seen`` the last day a
     source still returned it (``mark_seen``). ``sources`` is what each source said at the last full build;
     ``recent`` keeps the refs of cards a rebuild replaced, so a card the phone still shows can be dismissed by its
@@ -900,8 +911,13 @@ class UpdatesStore:
                       if isinstance(k, str) and isinstance(v, dict) and isinstance(v.get("refs"), list)
                       and isinstance(v.get("day"), str) and _due(v["day"])} \
                 if isinstance(got.get("recent"), dict) else {}
+            asked = got.get("asked")
+            if not (isinstance(asked, dict) and isinstance(asked.get("key"), str) and isinstance(asked.get("cards"), list)
+                    and all(isinstance(c, dict) and isinstance(c.get("id"), str) and isinstance(c.get("refs"), list)
+                            for c in asked["cards"])):
+                asked = {}
             return {"cards": cards, "generated_at": at, "dismissed": dismissed, "seen": seen, "sources": sources,
-                    "recent": recent}
+                    "recent": recent, "asked": asked}
 
     def save(self, state: Mapping[str, Any]) -> None:
         with self._lock:
@@ -912,7 +928,8 @@ class UpdatesStore:
                     json.dump({"cards": state.get("cards") or [], "generated_at": state.get("generated_at"),
                                "dismissed": state.get("dismissed") or {}, "seen": state.get("seen") or {},
                                "sources": state.get("sources") or {},
-                               "recent": state.get("recent") or {}}, f, ensure_ascii=False)
+                               "recent": state.get("recent") or {},
+                               "asked": state.get("asked") or {}}, f, ensure_ascii=False)
                     f.flush()
                     os.fsync(f.fileno())
                 os.chmod(tmp, 0o600)
@@ -923,11 +940,13 @@ class UpdatesStore:
                 raise
 
     def put_cards(self, cards: list[dict[str, Any]], generated_at: Optional[str],
-                  sources: Optional[Mapping[str, str]] = None, today: Optional[date] = None) -> None:
+                  sources: Optional[Mapping[str, str]] = None, today: Optional[date] = None,
+                  asked: Optional[Mapping[str, Any]] = None) -> None:
         """Replace the cards. ``generated_at`` None keeps the time of the last full build (a build that lost a
-        source); ``sources`` None keeps the statuses of that build. The replaced cards' refs go in ``recent``. A card
-        citing a dismissed item is not kept: the snapshot left every dismissed item out, so it was written from one
-        the owner dismissed while the rebuild ran (checked here, under the lock a dismiss takes too)."""
+        source); ``sources`` None keeps the statuses of that build; ``asked`` None keeps the last question. The
+        replaced cards' refs go in ``recent``. A card citing a dismissed item is not kept: the snapshot left every
+        dismissed item out, so it was written from one the owner dismissed while the rebuild ran (checked here, under
+        the lock a dismiss takes too)."""
         with self._lock:
             state = self.load()
             gone = set(state["dismissed"])
@@ -947,6 +966,8 @@ class UpdatesStore:
                 state["generated_at"] = generated_at
             if sources is not None:
                 state["sources"] = dict(sources)
+            if asked is not None:
+                state["asked"] = dict(asked)
             self.save(state)
 
     def dismiss(self, cid: str, today: date) -> int:
@@ -1104,9 +1125,10 @@ class Updates:
         log.info("updates: dismissed %d ref(s)", n)
         return n > 0
 
-    def refresh(self) -> bool:
+    def refresh(self, *, reuse: bool = False) -> bool:
         """Start one rebuild in the background (on the running loop) → False when one already runs, the feature
-        is off or there is no model. Never waits for the model."""
+        is off or there is no model. Never waits for the model. ``reuse`` (the loop's own rebuilds): an unchanged
+        snapshot keeps the model's last cards without asking it again. The owner's pull always asks."""
         if not self.enabled or self.refreshing:
             return False
         self._next_try = time.monotonic() + every_secs(self._env)
@@ -1114,11 +1136,11 @@ class Updates:
         if client is None:
             log.info("updates: no model (OPENROUTER_API_KEY); not refreshed")
             return False
-        self._task = asyncio.get_running_loop().create_task(self._rebuild(client), name="updates-refresh")
+        self._task = asyncio.get_running_loop().create_task(self._rebuild(client, reuse), name="updates-refresh")
         self._task.add_done_callback(lambda t: t.cancelled() or t.exception())   # never "not retrieved"
         return True
 
-    async def _rebuild(self, client: Any) -> int:
+    async def _rebuild(self, client: Any, reuse: bool = False) -> int:
         """gather → suggest → store. → cards kept.
 
         On any failure (the model, the store) the cards already kept stay as they were. A source that failed, or
@@ -1144,24 +1166,29 @@ class Updates:
                 self._retry_soon(lost)
                 log.info("updates: no item read and %s lost; the cards kept are unchanged", ", ".join(sorted(lost)))
                 return 0
-            cards = await asyncio.to_thread(suggest, snapshot, client)
+            key = asked_key(snapshot, client)
+            same = reuse and bool(snapshot["items"]) and state["asked"].get("key") == key
+            cards = list(state["asked"]["cards"]) if same else await asyncio.to_thread(suggest, snapshot, client)
+            asked = {"key": key, "cards": cards}
             now = self._now()
             full = not lost or self._last_full_is_old(state["generated_at"], now)
             if full:
-                await asyncio.to_thread(self.store.put_cards, cards, now.isoformat(timespec="seconds"), status, today)
+                await asyncio.to_thread(self.store.put_cards, cards, now.isoformat(timespec="seconds"), status, today,
+                                        asked)
                 self._lost_runs = 0
             else:
                 kept = [c for c in state["cards"] if any(ref_kind(r) in lost for r in c["refs"])]
                 cards = merge_cards(cards, kept)
-                await asyncio.to_thread(self.store.put_cards, cards, None, None, today)
+                await asyncio.to_thread(self.store.put_cards, cards, None, None, today, asked)
                 self._retry_soon(lost)
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 — the type only; the old cards stay
             log.warning("updates: the refresh failed (%s); the cards kept are unchanged", type(e).__name__)
             return 0
-        log.info("updates: %d card(s) from %d item(s) in %.1f s%s", len(cards), len(snapshot["items"]),
-                 time.monotonic() - started, "" if full else f"; {', '.join(sorted(lost))} lost, old cards kept")
+        log.info("updates: %d card(s) from %d item(s) in %.1f s%s%s", len(cards), len(snapshot["items"]),
+                 time.monotonic() - started, ", nothing new: the model was not asked" if same else "",
+                 "" if full else f"; {', '.join(sorted(lost))} lost, old cards kept")
         return len(cards)
 
     def _retry_soon(self, lost: set[str]) -> None:
@@ -1195,7 +1222,7 @@ class Updates:
         while not shutdown.is_set():
             try:
                 if not self.refreshing and self.due(self._now(), starting=starting):
-                    self.refresh()
+                    self.refresh(reuse=True)
             except Exception as e:  # noqa: BLE001
                 log.warning("updates: the loop's check failed (%s)", type(e).__name__)
             starting = False

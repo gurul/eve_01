@@ -55,14 +55,13 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
-from ..core import spend, toolchain
+from ..core import files, spend, toolchain
 from ..memory.recall import RecallConfig
 
 log = logging.getLogger(__name__)
@@ -288,16 +287,7 @@ def load_records(cfg: RecallConfig) -> dict[str, Record]:
 def _write(path: Path, text: str) -> None:
     """Whole-file write, atomic (a reader never sees half a record), private to this user."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, path)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.unlink(tmp)
-        raise
+    files.write_text(path, text)
 
 
 def _make_dir(folder: Path) -> None:

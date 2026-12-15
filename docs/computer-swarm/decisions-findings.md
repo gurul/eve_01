@@ -1,6 +1,6 @@
 # Decisions observation improvements
 
-The retained `docs/decisions-live-results.json` shows the literal Calculator request
+The retained `docs/history/decisions-live-results.json` shows the literal Calculator request
 `click seven` changing the display from `0` to `7`, while the route returned
 `partial / unverified`. This establishes a delivered action and a verification
 failure; it does not establish why the model rejected it. The baseline captured

@@ -2552,6 +2552,7 @@ class _FakeTV:
 
 
 def test_the_tv_is_offered_out_loud_only_when_paired_never_in_a_lesson_and_without_the_screenshot() -> None:
+    from eve_bridge.apps import app_registry
     from eve_bridge.voice import voice_agent
 
     names = lambda cfg: [t.get("name") for t in cfg["delegation"]["responses"]["tools"]]  # noqa: E731
@@ -2563,7 +2564,7 @@ def test_the_tv_is_offered_out_loud_only_when_paired_never_in_a_lesson_and_witho
     assert {"firetv_status", "firetv_control"} <= set(names(on))
     assert "firetv_screenshot" not in names(on)            # its picture goes to a chat; a voice has none
     assert "firetv_control" in on["delegation"]["responses"]["instructions"]
-    assert voice_agent.VOICE_FIRETV_NOTE in on["delegation"]["responses"]["instructions"]
+    assert app_registry.get("firetv").voice_note in on["delegation"]["responses"]["instructions"]
     assert "firetv_screenshot" not in on["delegation"]["responses"]["instructions"]   # no tool it doesn't have
     lesson = voice_agent.session_config(cfg, think_aloud={"id": "l1", "topic": "fractions"}, firetv=_FakeTV())
     assert not {"firetv_status", "firetv_control", "firetv_screenshot"} & set(names(lesson))

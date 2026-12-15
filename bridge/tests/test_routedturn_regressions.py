@@ -23,7 +23,8 @@ import threading
 from test_telegram import OWNER, FakeApi, FakeCreate, call, update
 from test_telegram_toolsets import routed, run_until
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import lines as chat_lines
+from eve_bridge.chat import telegram, tool_offer
 from eve_bridge.routing import toolset_router
 
 ASKED = "when is the dentist on my calendar"    # the keywords alone open the calendar; not a rundown
@@ -74,7 +75,7 @@ def telegram_say(text: str) -> dict:
 def test_a_call_with_an_empty_name_is_refused_and_the_turn_goes_on() -> None:
     rig = routed(FakeApi([update("hi there", update_id=1)]), FakeCreate(call("", {}), telegram_say("Hi!")), None)
     run_until(rig, requests=2)
-    assert telegram.FAILED_LINE not in [t for _, t in rig.api.sent]
+    assert chat_lines.FAILED_LINE not in [t for _, t in rig.api.sent]
     assert rig.api.sent == [(OWNER, "Hi!")]
     second = rig.create.requests[1]
     assert json.loads(second["input"][-1]["output"])["ok"] is False
@@ -87,7 +88,7 @@ def test_a_call_in_the_out_of_rounds_summary_does_not_fail_the_turn() -> None:
                               "content": [{"type": "output_text", "text": "Here is what I found."}]})
     rig = routed(FakeApi([update("hi there", update_id=1)]), FakeCreate(*wrong, summary), None)
     run_until(rig, requests=telegram.MAX_TOOL_ROUNDS + 1)
-    assert telegram.FAILED_LINE not in [t for _, t in rig.api.sent]
+    assert chat_lines.FAILED_LINE not in [t for _, t in rig.api.sent]
     assert rig.api.sent == [(OWNER, "Here is what I found.")]
 
 
@@ -101,7 +102,7 @@ def test_a_turn_without_the_robot_body_names_none_of_its_tools(monkeypatch) -> N
     run_until(rig, requests=1)
     first = rig.create.requests[0]
     offered = {str(t.get("name")) for t in first["tools"]}
-    body = {n for n in telegram.ROBOT_BODY_TOOLS if "_" in n}      # look / find are plain words too
+    body = {n for n in tool_offer.ROBOT_BODY_TOOLS if "_" in n}      # look / find are plain words too
     assert body and not body & offered                               # the robot is off: none of them is offered
     named = {n for n in body if re.search(rf"\b{n}\b", first["instructions"])}
     assert named == set(), sorted(named)

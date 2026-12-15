@@ -1,4 +1,4 @@
-"""eve lite end to end in a real browser (docs/plans/eve-lite.md WP-16; gate L16 in docs/lite-gates.md).
+"""eve lite end to end in a real browser (docs/lite.md; gate L16 in docs/history/lite-gates.md).
 
 Headless Chromium against the real lite composition: a LiteDaemon on a temporary home, its Mac page and its LAN door
 (TLS) on loopback and on ephemeral ports, serving the web app built now from ios/EveLink/Web. The brain and the voice
@@ -61,7 +61,7 @@ from test_link_chat import FakeInlet, store_at
 from test_lite_daemon import ask, http, mac_sign_in, until
 from test_lite_rtc_loopback import ToneVoice, dominant_hz
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import bot_api, telegram
 from eve_bridge.core import envfile, profile, spend_sync
 from eve_bridge.link import link_chat
 from eve_bridge.lite import lan_net, lite, lite_rtc, lite_web, onboarding, web_auth
@@ -260,7 +260,7 @@ def png(width: int = 64, height: int = 48, rgb: tuple[int, int, int] = (200, 40,
 def _browsers_path() -> Optional[str]:
     """Where `python -m playwright install chromium` put the browsers for this account. The `home` fixture moves
     HOME to a temporary folder right after asking, and Playwright looks under $HOME, so the folder found here is
-    always handed on, even when it is under the HOME of the moment (docs/lite-gates.md).
+    always handed on, even when it is under the HOME of the moment (docs/history/lite-gates.md).
     None when PLAYWRIGHT_BROWSERS_PATH is set already or no browsers are installed."""
     if os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
         return None
@@ -329,7 +329,7 @@ def home(tmp_path: Path, web_dir: Path) -> Iterator[Path]:
     finally:
         os.environ.clear()
         os.environ.update(saved)
-        telegram.unhide_tokens()
+        bot_api.unhide_tokens()
 
 
 @pytest.fixture

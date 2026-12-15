@@ -186,7 +186,7 @@ gets them as silent context, and the backend gets them through
 
 The tutor uses **OpenRouter** with `OPENROUTER_API_KEY` and the model
 `openai/gpt-6-astra`, like every other model call in eve
-([one key: OpenRouter](openrouter.md)). Until 2026-10-08 the default was OpenAI
+([model keys](openrouter.md)). Until 2026-10-08 the default was OpenAI
 with `OPENAI_API_KEY`; that path is gone, and a leftover
 `EVE_LEARNING_PROVIDER=openai` now also means OpenRouter. Put the key in
 `~/.config/eve-bridge/env` (on Windows:

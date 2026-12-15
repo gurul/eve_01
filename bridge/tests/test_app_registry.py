@@ -1,6 +1,6 @@
 """eve's apps, declared once (app_registry.py): the registry is complete, every wiring site reads it, the order the
 models see is today's, an app switched off is gone everywhere, and `eve-bridge app new` writes an app that passes its
-own tests and registers cleanly (docs/app-registry-gates.md, A1)."""
+own tests and registers cleanly (docs/history/app-registry-gates.md, A1)."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from eve_bridge.apps import app_registry
 from eve_bridge.apps.app_registry import APPS
 from eve_bridge.chat import telegram
 from eve_bridge.core import tool_gate
-from eve_bridge.link import link_chat
+from eve_bridge.link import link_cards, link_chat
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "bridge" / "src" / "eve_bridge"
@@ -258,7 +258,7 @@ def test_an_app_switched_off_is_gone_everywhere(app: app_registry.App, monkeypat
     for hub in present.values():
         if hub is not None:
             hub.listing = lambda: [{"name": "desk lamp"}]
-    listing = link_chat.controls_listing(lambda n: present.get(n))
+    listing = link_cards.controls_listing(lambda n: present.get(n))
     assert not listing.get(app.slot)
     assert app.slot not in [row["id"] for row in listing["apps"]]
     # a hidden app (screen live) has routes and never a row, on or off

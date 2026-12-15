@@ -1,4 +1,4 @@
-// webPost (docs/plans/eve-lite.md, M7): the bridge messages the chat page posts (nativeBridge.OutboundMessage),
+// webPost (docs/lite.md): the bridge messages the chat page posts (nativeBridge.OutboundMessage),
 // handled in the browser. App.tsx, llm.ts, storage.ts and nativeBridge.ts are the iOS page's own, unchanged; this
 // file plays the part the iOS app's native code plays there (App/ChatWebView.swift's ChatModel and
 // Shared/ChatTransport.swift), over the WebRTC link or HTTPS (transport.ts).

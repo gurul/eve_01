@@ -35,6 +35,7 @@ from typing import Any, Awaitable, Callable, Mapping, Optional
 
 import serial  # pyserial
 
+from ..core.log_repeat import Repeats
 from ..robot.protocol import encode
 
 log = logging.getLogger(__name__)
@@ -42,6 +43,16 @@ log = logging.getLogger(__name__)
 IncomingHandler = Callable[[dict[str, Any]], Awaitable[None]]
 
 RECONNECT_SECS = 3.0
+# A link that stayed up this long is steady: the trouble before it is over.
+STEADY_SECS = 300.0
+# RTS resets that did not bring a steady link double the wait before the next open, from the third one on, up to
+# this. On 2026-11-17 and 18 a deaf board was reopened every 5 s and reset every 16 s for 20 hours, and none of the
+# 4,535 resets helped (a replug did); a board that has been closed for longer is also the one that came back (FORCED_HOLDOFF_SECS).
+MAX_HOLDOFF_SECS = 30.0
+# With the board off the bus and the same USB nodes there as before, the USB list is read again only this often.
+ABSENT_RECHECK_SECS = 30.0
+ABSENT_SETTLE = 3               # … after this many full looks: a node can appear before IOKit knows its serial number
+MISSING_WARN_MAX_SECS = 6 * 3600.0
 # After an ack-loss forced reconnect, hold the port CLOSED this long before
 # reopening. Field evidence: the only things that ever revived the deaf-board
 # wedge short of a reflash were daemon restarts — i.e. tens of seconds of
@@ -65,6 +76,8 @@ _IS_CRASH = re.compile(
     r"StoreProhibited|LoadProhibited|rst:0x|E \(\d+\)|CORRUPT HEAP|stack overflow",
     re.IGNORECASE,
 )
+
+_UPTIME = re.compile(r"\bE \(\d+\)")
 
 # The board rebooted underneath an unbroken link. A CH340-bridged board reset
 # does NOT re-enumerate USB, so no reconnect fires and the on-connect resync
@@ -170,7 +183,7 @@ def _resolve_port(pattern: str, skip_serials: frozenset[str] = frozenset()) -> O
         vids = {p.device: p.vid for p in ports if p.device in hits}
     except Exception:  # noqa: BLE001 - IOKit can throw mid-enumeration; fall back to the glob alone
         if skip_serials:
-            # Without the serials there is no telling the robot from the controller (Eve/PortPick.lean):
+            # Without the serials there is no telling the robot from the controller:
             # wait for the next open rather than guess, which could open the controller as the robot.
             return None
         vids = {}
@@ -189,6 +202,47 @@ def _resolve_port(pattern: str, skip_serials: frozenset[str] = frozenset()) -> O
         log.warning("serial: %d nodes match %s — picking %s",
                     len(hits), pattern, hits[0])
     return hits[0]
+
+
+class _Absent:
+    """The last looks that found no board: which device nodes there were, how many looks in a row saw exactly those,
+    and when to look in full again whatever they say."""
+
+    def __init__(self) -> None:
+        self.nodes: Optional[frozenset[tuple[str, int, int]]] = None
+        self.looks = 0
+        self.full_at = 0.0
+
+
+def _device_nodes(pattern: str) -> Optional[frozenset[tuple[str, int, int]]]:
+    """The device nodes the board could be behind, each with its inode and device number (a replugged board gets a new
+    inode, under the same name too). None for a plain path, which needs no look."""
+    if pattern.startswith(USB_SERIAL_PREFIX):
+        pattern = "/dev/cu.*"
+    elif "*" not in pattern:
+        return None
+    nodes = set()
+    for path in glob.glob(pattern):
+        try:
+            st = os.stat(path)
+        except OSError:
+            continue
+        nodes.add((path, st.st_ino, st.st_rdev))
+    return frozenset(nodes)
+
+
+def _find_port(pattern: str, skip_serials: frozenset[str], absent: _Absent) -> Optional[str]:
+    """Worker thread. ``_resolve_port``, without reading the whole USB list every 3 s for a board that is not there:
+    while the device nodes are the ones of the last looks, the answer is still no."""
+    nodes, now = _device_nodes(pattern), time.monotonic()
+    same = nodes is not None and nodes == absent.nodes
+    if same and absent.looks >= ABSENT_SETTLE and now < absent.full_at:
+        return None
+    port = _resolve_port(pattern, skip_serials)
+    absent.nodes = nodes if port is None else None
+    absent.looks = absent.looks + 1 if same else 1
+    absent.full_at = now + ABSENT_RECHECK_SECS
+    return port
 
 
 def _reset_board(ser: serial.Serial) -> None:
@@ -263,6 +317,12 @@ class EveSerial:
         self._pulse_on_open = False              # RTS-reset the board on next open
         self._pulse_why = ""                     # why, when it is not the silent-reopen count
         self._tasks: set[asyncio.Future[Any]] = set()  # on_message / on_boot handlers still running
+        self._absent = _Absent()
+        self._futile_resets = 0                  # RTS resets since the link was last steady
+        # A flapping link says the same four lines every 5 s: each in full once, then counted (log_repeat.py)
+        # until the link is steady. The board's own error lines are counted apart: they come on a steady link too.
+        self._trouble = Repeats(log, clock=lambda: time.monotonic())
+        self._chatter = Repeats(log, clock=lambda: time.monotonic())
 
     @property
     def connected(self) -> bool:
@@ -293,7 +353,7 @@ class EveSerial:
                 await self._write_holding_lock(fut, ser)
             return True
         except Exception as e:  # noqa: BLE001
-            log.warning("serial send failed: %s", e)
+            self._trouble.hit(logging.WARNING, f"send {type(e).__name__}", "serial send failed: %s", e)
             # Only condemn the handle the failure belongs to — a write that
             # raises late must not tear down a fresh reopened connection.
             if self._ser is ser:
@@ -321,7 +381,7 @@ class EveSerial:
         if cancelled:
             err = None if fut.cancelled() else fut.exception()
             if err is not None:
-                log.warning("serial send failed: %s", err)
+                self._trouble.hit(logging.WARNING, f"send {type(err).__name__}", "serial send failed: %s", err)
                 if self._ser is ser:
                     self._note_deaf(ser, err)
                     self._request_drop(f"send failed: {err}")
@@ -336,7 +396,7 @@ class EveSerial:
         while not self._stop.is_set():
             # Off the loop: with the board off the bus, IOKit's enumeration (list_ports.comports) takes 2-3 s,
             # and on the loop it froze every door, Telegram included (1,543+ stall reports, 2026-09-23/24).
-            port = await asyncio.to_thread(_resolve_port, self.port_pattern, self.skip_serials)
+            port = await asyncio.to_thread(_find_port, self.port_pattern, self.skip_serials, self._absent)
             if port is None:
                 # Device off the bus: say so, loudly then backing off. The
                 # 52-minute silent log hole of 2026-08-05 04:43 was this path
@@ -352,7 +412,7 @@ class EveSerial:
                     log.warning(
                         "serial: no port matching %s for %.0fs — board unplugged?",
                         self.port_pattern, now - missing_since)
-                    next_missing_warn = min(next_missing_warn * 2, 600.0)
+                    next_missing_warn = min(next_missing_warn * 2, MISSING_WARN_MAX_SECS)
                     warn_at = now + next_missing_warn
                 await asyncio.sleep(RECONNECT_SECS)
                 continue
@@ -360,6 +420,7 @@ class EveSerial:
                 log.info("serial: device reappeared at %s after %.0fs away",
                          port, time.monotonic() - missing_since)
                 missing_since = None
+                self._futile_resets = 0          # plugged in again: a fresh start
             # Opening the port, the RTS pulse's 0.1 s sleep and the buffer reset all block, so they run
             # on a worker thread: on the loop they would stall every door for as long as the open takes.
             pulse, self._pulse_on_open = self._pulse_on_open, False
@@ -368,39 +429,48 @@ class EveSerial:
                 # Escalation for the enumerated-but-silent board: pulse RTS on
                 # the FRESH handle (pulsing before reopen is a no-op — the old
                 # handle is already gone). Logs unconditionally: this line's
-                # absence from a log is proof the pulse never ran.
-                log.warning(
-                    "serial: RTS-resetting the board — %s",
+                # absence from a log is proof the pulse never ran (or that it
+                # ran many times: the first is always there, then a count).
+                self._futile_resets += 1
+                self._trouble.hit(
+                    logging.WARNING, f"reset {why}", "serial: RTS-resetting the board — %s",
                     why or "%d silent or deaf reopens of %s within %.0f min" % (
                         RX_TRIP_PULSE_COUNT, port, RX_TRIP_WINDOW_SECS / 60))
             try:
                 ser = await asyncio.to_thread(_open_port, port, self.baud, pulse)
             except Exception as e:  # noqa: BLE001
-                log.warning("serial open %s failed: %s", port, e)
+                self._trouble.hit(logging.WARNING, f"open {port} {type(e).__name__}",
+                                  "serial open %s failed: %s", port, e)
                 await asyncio.sleep(RECONNECT_SECS)
                 continue
 
             self._drop_reason = None
             self._ser = ser
             self._connected_evt.set()
-            log.info("serial connected: %s @ %d", port, self.baud)
+            self._trouble.hit(logging.INFO, f"connected {port}", "serial connected: %s @ %d", port, self.baud)
             buf = b""
+            steady_at = time.monotonic() + STEADY_SECS
+            steady = False
             # Grace period starts now: a board mid-boot hasn't printed yet.
             last_rx = time.monotonic()
             try:
                 while not self._stop.is_set():
                     chunk = await loop.run_in_executor(None, _read_chunk, ser)
                     if self._drop_reason is not None:
-                        log.warning("serial: dropping link — %s", self._drop_reason)
+                        self._trouble.hit(logging.WARNING, f"drop {self._drop_reason}",
+                                          "serial: dropping link — %s", self._drop_reason)
                         break
+                    if not steady and time.monotonic() >= steady_at:
+                        steady = True
+                        self._steady(port)
                     if not chunk:
                         # read returned on its 1s timeout (or a
                         # cancel_read). Silence past the watchdog means a stale
                         # fd or a hung board — drop and let the outer loop
                         # re-resolve the glob and reopen.
                         if time.monotonic() - last_rx > RX_SILENCE_SECS:
-                            log.warning(
-                                "serial: no data from board for %.0fs — assuming stale "
+                            self._trouble.hit(
+                                logging.WARNING, "silent", "serial: no data from board for %.0fs — assuming stale "
                                 "handle (USB re-enumeration?), reconnecting",
                                 RX_SILENCE_SECS,
                             )
@@ -421,12 +491,25 @@ class EveSerial:
                         log.warning("serial: %d bytes without a newline — discarding", len(buf))
                         buf = b""
             except Exception as e:  # noqa: BLE001
-                log.warning("serial read error (%s) — reconnecting", e)
+                self._trouble.hit(logging.WARNING, f"read {type(e).__name__}",
+                                  "serial read error (%s) — reconnecting", e)
             finally:
                 self._close_current()
-            holdoff = self._reopen_holdoff or RECONNECT_SECS
+            holdoff = max(self._reopen_holdoff, self._reopen_wait())
             self._reopen_holdoff = 0.0
             await asyncio.sleep(holdoff)
+
+    def _reopen_wait(self) -> float:
+        """Closed time before the next open: RECONNECT_SECS, doubled for each reset past the second that brought no
+        steady link, up to MAX_HOLDOFF_SECS."""
+        return min(RECONNECT_SECS * 2 ** min(max(self._futile_resets - 2, 0), 8), max(MAX_HOLDOFF_SECS, RECONNECT_SECS))
+
+    def _steady(self, port: str) -> None:
+        """The link has been up for STEADY_SECS: say so when lines were held back, and log the next trouble in full."""
+        self._futile_resets = 0
+        held = self._trouble.clear()
+        if held:
+            log.info("serial: link steady again at %s; %d more line(s) of that trouble were not logged", port, held)
 
     def _dispatch_line(self, line: bytes) -> None:
         """Loop thread. One complete line off the wire: JSON to on_message,
@@ -448,7 +531,11 @@ class EveSerial:
                     level = logging.WARNING
                 elif _IS_MOTION.search(text):
                     level = logging.INFO
-                log.log(level, "stick: %s", text)
+                if level == logging.WARNING:
+                    # an ESP-IDF error line repeats with only its uptime changed: "E (1234) i2c.master: …"
+                    self._chatter.hit(level, _UPTIME.sub("E", text), "stick: %s", text)
+                else:
+                    log.log(level, "stick: %s", text)
                 if (self.on_boot is not None
                         and _IS_BOOT.search(text)
                         and time.monotonic() - self._last_boot_hook > 5.0):

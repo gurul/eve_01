@@ -13,7 +13,7 @@ So eve does the drawing, after the answer:
 * ``has_shape`` is code: only an answer with a table, a list of three or more items or a set of steps is worth a card.
   Talk, a short fact and an explanation in sentences go to the app exactly as Muse wrote them, with no model call.
 * ``to_card`` is one model call (``DEFAULT_MODEL``, the chat's own, which writes eve's cards): the answer in, the same
-  answer as one sentence and one block out, or the word PLAIN. The reference is the chat's own (link_chat.app_block).
+  answer as one sentence and one block out, or the word PLAIN. The reference is the chat's own (link_cards.app_block).
 * Nothing the model adds reaches the owner: the block must be patch lines the app reads, and every number in the reply
   must be a number in Muse's answer (``faithful``). Any failure, a timeout, a missing key: Muse's own words, unchanged.
 
@@ -33,7 +33,7 @@ import re
 import time
 from typing import Any, Mapping, Optional
 
-from ..link import link_chat
+from ..link import link_cards
 
 log = logging.getLogger("eve_bridge")
 
@@ -144,7 +144,7 @@ def well_formed(reply: str) -> bool:
     if len(blocks) != 1 or reply.count(FENCE) != 1:
         return False
     lines = [ln.strip() for ln in blocks[0].split("\n") if ln.strip()]
-    if len(lines) < 2 or not all(link_chat._is_patch(ln) for ln in lines):
+    if len(lines) < 2 or not all(link_cards._is_patch(ln) for ln in lines):
         return False
     return json.loads(lines[0]).get("path") == "/root"
 
@@ -170,7 +170,7 @@ async def to_card(question: str, answer: str, *, client: Any = None, environ: Op
     from ..models import openrouter
 
     if reference is None:
-        reference = link_chat.app_block(engine=link_chat.ENGINE_JSON)
+        reference = link_cards.app_block(engine=link_cards.ENGINE_JSON)
     if not reference:
         return answer                                    # no card reference on this Mac: never ask for a card
     model_id = openrouter.model(model_name(environ))
@@ -201,7 +201,7 @@ async def to_card(question: str, answer: str, *, client: Any = None, environ: Op
         if not reply or reply == PLAIN:
             why = "plain"
         else:
-            reply = link_chat.repair_cards(reply)
+            reply = link_cards.repair_cards(reply)
             why = "" if well_formed(reply) else "malformed"
             if not why and not faithful(reply, answer):
                 why = "unfaithful"

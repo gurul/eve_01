@@ -88,6 +88,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Optional, Sequence
 
+from ..core import files
 from ..routing import spoken_names
 
 log = logging.getLogger(__name__)
@@ -223,11 +224,8 @@ def clean(text: Any, cap: int = CLEAN_CAP) -> str:
 
 def load(path: Optional[Path] = None) -> dict[str, Any]:
     p = (path or CONFIG_PATH).expanduser()
-    try:
-        d = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(d, dict) or not str(d.get("host") or "").strip():
+    d = files.read_dict(p)
+    if not str(d.get("host") or "").strip():
         return {}
     try:
         port = int(d.get("port") or DEFAULT_PORT)
@@ -240,12 +238,7 @@ def save(cfg: dict[str, Any], path: Optional[Path] = None) -> Path:
     """Written private (600) from the first byte: the TV's address and serial are the owner's home."""
     p = (path or CONFIG_PATH).expanduser()
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, p)
+    files.write_text(p, json.dumps(cfg, indent=2))
     return p
 
 

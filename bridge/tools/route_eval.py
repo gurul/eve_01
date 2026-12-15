@@ -3,7 +3,6 @@
 
     .venv/bin/python tools/route_eval.py                      # the rules, and the ship decision
     .venv/bin/python tools/route_eval.py --check-default      # …and assert task_router.REFLEX_DEFAULT equals it
-    .venv/bin/python tools/route_eval.py --model laya         # a typed-decision model asked the same thing
     .venv/bin/python tools/route_eval.py --model jev          # the contrast: one relative question (sends the request TEXT out)
     .venv/bin/python tools/route_eval.py --model jev --native # Jev asked in its own idiom (typed_ask.py), alone and after the rules
     .venv/bin/python tools/route_eval.py --search             # which provider answers a web search (search_router.py)
@@ -49,7 +48,7 @@ PLANNER_ONLY = ("astra",)           # a label whose tiers are exactly this must 
 
 # One `choice` question, options written as plain descriptions (TypeSafe: "filter in code first",
 # "add an other option"); the two reserved keys are decider.Decider's contract.
-MODEL_OPTIONS = {       # the CONTRAST arm only: one relative question, the way neither model should be asked
+MODEL_OPTIONS = {       # the CONTRAST arm only: one relative question, the way Jev should not be asked
     "launch": "open or launch one named application, and nothing else",
     "search": "run a web search for a stated query and show the results",
     "navigate": "click a labelled control inside the app that is already open",
@@ -160,21 +159,14 @@ def print_summary(title: str, s: dict[str, Any]) -> None:
         print(f"   miss  {line}")
 
 
-def load_model(name: str) -> Callable[[str], tuple[str, float]]:
+def load_model() -> Callable[[str], tuple[str, float]]:
     """A `choose(goal) -> (key, p_top)` over MODEL_OPTIONS, through decider.Decider."""
     from eve_bridge.core.envfile import load_env_file
 
     load_env_file()
-    if name == "laya":
-        import laya_decider
+    from eve_bridge.models import jev
 
-        decider = laya_decider.load(style="compact")
-    elif name == "jev":
-        from eve_bridge.models import jev
-
-        decider = jev.load(style="compact")
-    else:
-        raise SystemExit(f"unknown model {name!r}")
+    decider = jev.load(style="compact")
 
     def choose(goal: str) -> tuple[str, float]:
         c = decider.choose("which kind of request is this?", app="eve", context=f"the human said: {goal}",
@@ -184,33 +176,23 @@ def load_model(name: str) -> Callable[[str], tuple[str, float]]:
     return choose
 
 
-def native_jev(tuning: dict[str, Any], seen: list[dict[str, Any]], holdout: Optional[dict[str, Any]], apps: list[str],
-               model_name: str = "jev") -> int:
-    """A model in its own idiom (typed_ask.py), fitted on every set that has been read, tested on the one
-    that has not. Jev: absolute nouls, the app from the installed list. laya: one short ranking, the app
-    from a code shortlist, on this Mac."""
+def native_jev(tuning: dict[str, Any], seen: list[dict[str, Any]], holdout: Optional[dict[str, Any]], apps: list[str]) -> int:
+    """Jev in its own idiom (typed_ask.py: absolute nouls, the app from the installed list), fitted on every set
+    that has been read, tested on the one that has not."""
     import os
     import statistics
     import time
 
     from eve_bridge.core.envfile import load_env_file
+    from eve_bridge.models import jev
     from eve_bridge.models import typed_ask as ta
 
     load_env_file()
-    if model_name == "laya":
-        import laya_decider
-
-        predict = laya_decider.load(style="compact")._predict
-        asker = ta.ask_laya_request
-    else:
-        from eve_bridge.models import jev
-
-        url, key, model = jev.route_config(os.environ)
-        predict = jev.make_predict(url, key, model, timeout_s=8.0)
-        asker = ta.ask_jev_request
+    url, key, model = jev.route_config(os.environ)
+    predict = jev.make_predict(url, key, model, timeout_s=8.0)
 
     def ask(cases: list[dict[str, Any]]) -> list[ta.RequestAnswer]:
-        return [asker(predict, c["goal"], apps, time.perf_counter) for c in cases]
+        return [ta.ask_jev_request(predict, c["goal"], apps, time.perf_counter) for c in cases]
 
     def complete_truth(c: dict[str, Any]) -> str:        # this arm only ever fires a COMPLETE reflex
         return c["kind"] if c["tiers"] == ["reflex"] and c["kind"] in ("launch", "search") else "other"
@@ -220,7 +202,7 @@ def native_jev(tuning: dict[str, Any], seen: list[dict[str, Any]], holdout: Opti
     gates = ta.fit_request_gates(fit_answers, [complete_truth(c) for c in fit_cases],
                                  [tuple(c["tiers"]) == PLANNER_ONLY for c in fit_cases],
                                  [a.app == c.get("app") for a, c in zip(fit_answers, fit_cases, strict=True)])
-    print(f"{model_name} native: cut-offs fitted on {len(fit_cases)} seen requests (zero unsafe, zero wrong allowed): {gates}")
+    print(f"jev native: cut-offs fitted on {len(fit_cases)} seen requests (zero unsafe, zero wrong allowed): {gates}")
     if holdout is None:
         print("NO_HOLDOUT")
         return 0
@@ -246,7 +228,7 @@ def native_jev(tuning: dict[str, Any], seen: list[dict[str, Any]], holdout: Opti
 
     jev_said = [ta.decide_request(a, gates) for a in answers]
     jev_app_ok = [a.app == c.get("app") for a, c in zip(answers, cases, strict=True)]
-    score(f"{model_name} NATIVE alone", jev_said, jev_app_ok)
+    score("jev NATIVE alone", jev_said, jev_app_ok)
     plans = [tr.classify(c["goal"], apps=apps) for c in cases]
     rule_said = [p.kind if p.complete else "other" for p in plans]
     rule_ok = [p.app == c.get("app") for p, c in zip(plans, cases, strict=True)]
@@ -265,7 +247,7 @@ def native_jev(tuning: dict[str, Any], seen: list[dict[str, Any]], holdout: Opti
         else:
             both.append("other")
             both_ok.append(True)
-    score(f"rules, then {model_name} NATIVE for a bare launch the rules did not recognise", both, both_ok)
+    score("rules, then jev NATIVE for a bare launch the rules did not recognise", both, both_ok)
     print("ROUTE_NATIVE_EVAL_COMPLETE")
     return 0
 
@@ -519,11 +501,10 @@ def _rows(cases: list[dict[str, Any]], apps: list[str], args: argparse.Namespace
 def main(argv: Optional[list[str]] = None) -> int:
     p = argparse.ArgumentParser(prog="route_eval", description=__doc__.split("\n\n")[0])
     p.add_argument("--data", default=str(DEFAULT_DATA), help="the TUNING set; holdout.json beside it decides")
-    p.add_argument("--model", choices=("laya", "jev"), help="score a typed-decision model instead of the rules")
+    p.add_argument("--model", choices=("jev",), help="score a typed-decision model instead of the rules")
     p.add_argument("--native", action="store_true",
-                   help="the model asked in its own idiom (typed_ask.py; jev: absolute nouls, the app from the installed "
-                        "list; laya: one short ranking, the app from a code shortlist), cut-offs fitted on the tuning sets "
-                        "only; alone and with the rules")
+                   help="the model asked in its own idiom (typed_ask.py: absolute nouls, the app from the installed list), "
+                        "cut-offs fitted on the tuning sets only; alone and with the rules")
     p.add_argument("--browser", action="store_true", help="score the owner-computer / web-reader router (browser_holdout.json)")
     p.add_argument("--search", action="store_true",
                    help="score the web-search provider router (search_tuning.json + search_holdout.json fit, "
@@ -550,8 +531,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         if path.exists():
             burned_sets.append((f"{seen[:-5]} (seen: now tuning)", json.loads(path.read_text(encoding="utf-8"))))
     if args.model and args.native:
-        return native_jev(tuning, [d for _n, d in burned_sets], holdout, apps, args.model)
-    choose = load_model(args.model) if args.model else None
+        return native_jev(tuning, [d for _n, d in burned_sets], holdout, apps)
+    choose = load_model() if args.model else None
     if args.model:
         arm = f"model {args.model} alone (acts at p ≥ {ACT_AT:.2f}, else abstains)"
     else:

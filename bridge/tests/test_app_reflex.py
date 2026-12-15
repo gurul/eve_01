@@ -216,7 +216,7 @@ def test_the_door_note_never_steers_the_route() -> None:
     """Production 2026-09-26: Telegram's file hint says "open it in a browser", and read with the goal it sent
     every Telegram task to the Chrome lane and made "open Spotify" too long to be a launch. The note now goes
     beside the goal: the reflex and the router read the owner's words, the body gets both."""
-    from eve_bridge.chat.telegram import TASK_FILE_HINT
+    from eve_bridge.chat.owner_files import TASK_FILE_HINT
 
     agent, codex, chrome, opened = _routed_rig()
     assert asyncio.run(agent.run("Open up Spotify.", note=TASK_FILE_HINT)) == "Opened Spotify."

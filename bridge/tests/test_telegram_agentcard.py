@@ -27,8 +27,10 @@ from test_telegram import (
     update,
 )
 
-from eve_bridge.chat import self_context, telegram
+from eve_bridge.chat import bot_api, choices, self_context, telegram
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.daemon import Daemon
+from eve_bridge.host.doors import DoorsHost
 from eve_bridge.services import agentcard
 from eve_bridge.voice import phone_call
 
@@ -94,12 +96,12 @@ def test_long_purchase_preview_is_read_completely_on_the_call() -> None:
         rig = Rig(FakeApi(), FakeCreate(), agentcard=service)
         spoken: list[str] = []
         rig.inlet._call_say = spoken.append
-        telegram._FROM_CALL.set(spoken.append)  # the call's own work: only that is read on it (CallScope.lean)
+        telegram._FROM_CALL.set(spoken.append)  # the call's own work: only that is read on it
         task = asyncio.create_task(rig.inlet._tool("agentcard_confirm", ARGS, OWNER))
         await until(lambda: bool(rig.api.keyboards))
         rendered = " ".join(sentence for piece in spoken
                             for sentence in phone_call.sentences(phone_call.speakable(piece)))
-        assert rendered == " ".join(telegram.spoken_question(preview, telegram.YES_NO).split())
+        assert rendered == " ".join(choices.spoken_question(preview, choices.YES_NO).split())
         assert "The rest is in the chat" not in rendered
         assert service.confirmed == []
         rig.inlet.hear("no")
@@ -141,7 +143,7 @@ def test_purchase_preview_is_firm_spoken_and_only_safe_about_enters_model_histor
         rig = Rig(api, create, agentcard=service, memory=FakeMemory(tmp_path))
         spoken: list[str] = []
         rig.inlet._call_say = spoken.append
-        telegram._FROM_CALL.set(spoken.append)  # the call's own work: only that is read on it (CallScope.lean)
+        telegram._FROM_CALL.set(spoken.append)  # the call's own work: only that is read on it
         turn = asyncio.create_task(rig.inlet._turn(telegram.Inbound(OWNER, OWNER, "buy paper", message_id=1)))
         await until(lambda: bool(api.keyboards))
         asked = rig.inlet._live_question()
@@ -223,7 +225,7 @@ def test_button_send_failure_stays_firm_and_shutdown_withdraws_approval() -> Non
     async def run() -> None:
         service, api = Service(), FakeApi()
         async def broken(*args: Any, **kwargs: Any) -> int:
-            raise telegram.BotApiError(400, "mock button refusal")
+            raise bot_api.BotApiError(400, "mock button refusal")
         api.send_inline = broken
         rig = Rig(api, FakeCreate(), agentcard=service)
         job = asyncio.create_task(rig.inlet._tool("agentcard_confirm", dict(ARGS), OWNER))
@@ -372,7 +374,7 @@ def test_daemon_prerequisites_factory_and_safe_self_context(monkeypatch: pytest.
     monkeypatch.setattr(agentcard, "make_agentcard", factory)
     assert Daemon._make_telegram(_bare_daemon()) is None and not built
     monkeypatch.setenv("OPENROUTER_API_KEY", "mock-openrouter")
-    monkeypatch.setattr(Daemon, "_make_chief", lambda *args: None)
+    monkeypatch.setattr(DoorsHost, "_make_chief", lambda *args: None)
     lent: list[Any] = []
     def inlet_factory(config: Any, **kwargs: Any) -> Any:
         lent.append(kwargs)
@@ -415,6 +417,6 @@ def test_tainted_chat_purchase_has_only_the_final_cart_approval(approve: bool) -
         await task
         assert len(service.confirmed) == int(approve)
         assert len([t for t in rig.api.titled if "PRIVATE_PREVIEW" in t[2]]) == 1
-        assert not any(t[0] == telegram.GATE_TITLE for t in rig.api.titled)
+        assert not any(t[0] == chat_lines.GATE_TITLE for t in rig.api.titled)
         await clean(rig.inlet)
     asyncio.run(run())

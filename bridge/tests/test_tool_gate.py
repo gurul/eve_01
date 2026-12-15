@@ -12,7 +12,8 @@ from typing import Any
 import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say, settle
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import choices, inlet_questions, telegram, turn_state
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.core import tool_gate
 from eve_bridge.routing import menu_tools
 from eve_bridge.services import apps_mcp, websearch
@@ -116,7 +117,7 @@ def test_a_call_too_long_to_show_is_refused_unasked(monkeypatch: pytest.MonkeyPa
         return await rig.inlet._gate("start_task", {"goal": "z " * tool_gate.SHOW_CHARS}, OWNER) or {}
 
     assert asyncio.run(go()) == tool_gate.TOO_LONG
-    assert not any(t[0] == telegram.GATE_TITLE for t in rig.api.titled)
+    assert not any(t[0] == chat_lines.GATE_TITLE for t in rig.api.titled)
 
 
 # ---- carried taint: outside words in a later turn's prompt ------------------------------------------------------
@@ -163,7 +164,7 @@ def test_a_tainted_turn_s_reply_taints_the_next_turn_while_its_history_shows_it(
 
     asyncio.run(go())
     assert rig.agents == []                                           # the next turn asked, and the no held
-    asked = [t for t in rig.api.titled if t[0] == telegram.GATE_TITLE]
+    asked = [t for t in rig.api.titled if t[0] == chat_lines.GATE_TITLE]
     assert len(asked) == 1 and tool_gate.CARRIED in asked[0][2]
 
 
@@ -198,7 +199,7 @@ def test_an_attached_picture_taints_the_turn_from_its_start(tmp_path: Path) -> N
 
     asyncio.run(go())
     assert rig.agents == []
-    asked = next(t for t in rig.api.titled if t[0] == telegram.GATE_TITLE)
+    asked = next(t for t in rig.api.titled if t[0] == chat_lines.GATE_TITLE)
     assert tool_gate.PICTURE in asked[2]
 
 
@@ -210,7 +211,7 @@ def test_remember_after_a_read_runs_without_an_extra_approval(tmp_path: Path, mo
     rig = Rig(FakeApi(), create, memory=memory)
     asyncio.run(rig.inlet._turn(_in("look it up and remember I prefer matinees")))
     assert memory.stars == ["I prefer matinees."]
-    assert not any(t[0] == telegram.GATE_TITLE for t in rig.api.titled)
+    assert not any(t[0] == chat_lines.GATE_TITLE for t in rig.api.titled)
     assert rig.inlet._taint == "a web search"
 
 
@@ -231,8 +232,8 @@ def test_an_injection_in_a_web_result_cannot_delete_without_the_owner(monkeypatc
 
     asyncio.run(go())
     assert rig.agents == []                                           # the task never started
-    assert rig.api.titled and any(t[0] == telegram.GATE_TITLE for t in rig.api.titled)
-    asked = next(t for t in rig.api.titled if t[0] == telegram.GATE_TITLE)
+    assert rig.api.titled and any(t[0] == chat_lines.GATE_TITLE for t in rig.api.titled)
+    asked = next(t for t in rig.api.titled if t[0] == chat_lines.GATE_TITLE)
     assert "a web search" in asked[2] and "drop@example.invalid" in asked[2]   # the owner sees exactly what
     outputs = [i for i in create.requests[2]["input"] if i.get("type") == "function_call_output"]
     assert json.loads(outputs[-1]["output"]) == tool_gate.REFUSED
@@ -259,7 +260,7 @@ def test_the_owner_s_own_words_are_not_tainted() -> None:
     create = FakeCreate(call("start_task", {"goal": "open the calculator"}))
     rig = Rig(FakeApi(), create)
     asyncio.run(rig.inlet._turn(_in("open the calculator")))
-    assert rig.agents and not any(t[0] == telegram.GATE_TITLE for t in rig.api.titled)
+    assert rig.agents and not any(t[0] == chat_lines.GATE_TITLE for t in rig.api.titled)
 
 
 def test_a_call_in_the_same_round_as_the_read_was_written_before_it(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -271,7 +272,7 @@ def test_a_call_in_the_same_round_as_the_read_was_written_before_it(monkeypatch:
     create = FakeCreate(both, say("Started."))
     rig = Rig(FakeApi(), create)
     asyncio.run(rig.inlet._turn(_in("search x and open the calculator")))
-    assert rig.agents and not any(t[0] == telegram.GATE_TITLE for t in rig.api.titled)
+    assert rig.agents and not any(t[0] == chat_lines.GATE_TITLE for t in rig.api.titled)
 
 
 def test_reads_stay_free_after_a_read(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -279,7 +280,7 @@ def test_reads_stay_free_after_a_read(monkeypatch: pytest.MonkeyPatch) -> None:
     create = FakeCreate(call("web_search", {"query": "a"}), call("web_search", {"query": "b"}), say("Done."))
     rig = Rig(FakeApi(), create)
     asyncio.run(rig.inlet._turn(_in("look up a then b")))
-    assert len(create.requests) == 3 and not any(t[0] == telegram.GATE_TITLE for t in rig.api.titled)
+    assert len(create.requests) == 3 and not any(t[0] == chat_lines.GATE_TITLE for t in rig.api.titled)
 
 
 def test_a_routine_menu_setting_after_an_events_read_does_not_ask(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -302,7 +303,7 @@ def test_a_routine_menu_setting_after_an_events_read_does_not_ask(monkeypatch: p
 
     asyncio.run(go())
     assert rig.inlet.stealth is True
-    assert not any(t[0] == telegram.GATE_TITLE for t in rig.api.titled)
+    assert not any(t[0] == chat_lines.GATE_TITLE for t in rig.api.titled)
     assert rig.inlet._taint == "Ticketmaster's listings"
 
 
@@ -318,7 +319,7 @@ def test_an_attached_file_taints_the_turn_from_its_start(tmp_path: Path) -> None
 
     asyncio.run(go())
     assert rig.agents == []
-    asked = next(t for t in rig.api.titled if t[0] == telegram.GATE_TITLE)
+    asked = next(t for t in rig.api.titled if t[0] == chat_lines.GATE_TITLE)
     assert tool_gate.ATTACHED in asked[2]
 
 
@@ -335,7 +336,7 @@ def test_a_gated_call_while_another_question_waits_asks_nothing(monkeypatch: pyt
         return out or {}
 
     out = asyncio.run(go())
-    assert out == {"ok": False, "reason": telegram.QUESTION_WAITING_REASON}
+    assert out == {"ok": False, "reason": inlet_questions.QUESTION_WAITING_REASON}
 
 
 class _Direct:
@@ -437,7 +438,7 @@ def test_a_spotify_play_taints_the_rest_of_the_turn(tmp_path: Path) -> None:
 
     asyncio.run(go())
     assert rig.agents == []
-    asked = next(t for t in rig.api.titled if t[0] == telegram.GATE_TITLE)
+    asked = next(t for t in rig.api.titled if t[0] == chat_lines.GATE_TITLE)
     assert "Spotify" in asked[2]
 
 
@@ -507,10 +508,10 @@ class _MaxTurns(dict):
 
 
 def _withdraw_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(telegram.GATE_WITHDRAW_ENV, "1")
+    monkeypatch.setenv(turn_state.GATE_WITHDRAW_ENV, "1")
 
 
-async def _asked(rig: Rig) -> telegram._Question:
+async def _asked(rig: Rig) -> choices._Question:
     """The question the owner sees now, once its buttons are on the screen."""
     for _ in range(500):
         live = rig.inlet._live_question()
@@ -529,10 +530,10 @@ def _outputs(request: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def test_withdraw_the_switch_reads_one_and_nothing_else() -> None:
-    assert telegram._gate_withdraw({}) is False
-    assert telegram._gate_withdraw({"EVE_GATE_WITHDRAW": "0"}) is False
-    assert telegram._gate_withdraw({"EVE_GATE_WITHDRAW": ""}) is False
-    assert telegram._gate_withdraw({"EVE_GATE_WITHDRAW": "1"}) is True
+    assert turn_state._gate_withdraw({}) is False
+    assert turn_state._gate_withdraw({"EVE_GATE_WITHDRAW": "0"}) is False
+    assert turn_state._gate_withdraw({"EVE_GATE_WITHDRAW": ""}) is False
+    assert turn_state._gate_withdraw({"EVE_GATE_WITHDRAW": "1"}) is True
 
 
 @pytest.mark.parametrize("words", ["yes", "ok", "go ahead please", "yes, send it", "sure", CORRECTION, ""])
@@ -577,8 +578,8 @@ def test_withdraw_a_typed_correction_steers_the_same_turn_and_the_act_never_runs
     assert _outputs(create.requests[1])[-1] == tool_gate.withdrawn(CORRECTION)
     assert rig.inlet._open_turns.most == 1                                # never a second turn
     assert rig.api.sent[-1] == (OWNER, "Okay, I kept that and will do Bob's instead.")
-    assert any(telegram.WITHDRAWN_LINE in text for _m, text in rig.api.edits)        # the board says withdrawn
-    assert not any(telegram.UNANSWERED_LINE in text for _c, text in rig.api.sent)
+    assert any(chat_lines.WITHDRAWN_LINE in text for _m, text in rig.api.edits)        # the board says withdrawn
+    assert not any(chat_lines.UNANSWERED_LINE in text for _c, text in rig.api.sent)
     # the words reach the history only through the call's result, never as a user turn of their own
     assert not any(who == "user" and CORRECTION in text for who, text in rig.inlet.turns)
     assert rig.inlet._live_question() is None
@@ -602,12 +603,12 @@ def test_withdraw_a_bare_yes_still_runs_the_act_exactly_once(monkeypatch: pytest
     assert [c[0] for c in memory.calls].count("forget_apply") == 1
     assert _outputs(create.requests[1])[-1] == {"ok": True}
     assert rig.inlet._open_turns.most == 1
-    assert not any(telegram.WITHDRAWN_LINE in text for _m, text in rig.api.edits)
+    assert not any(chat_lines.WITHDRAWN_LINE in text for _m, text in rig.api.edits)
 
 
 def test_withdraw_with_the_switch_off_the_correction_queues_as_before(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.delenv(telegram.GATE_WITHDRAW_ENV, raising=False)
+    monkeypatch.delenv(turn_state.GATE_WITHDRAW_ENV, raising=False)
     memory = FakeMemory(tmp_path)
     create = FakeCreate(call("forget_apply", {"token": "t-sam"}), say("Okay, not forgotten."), say("Bob's it is."))
     rig = Rig(FakeApi(), create, memory=memory)
@@ -747,12 +748,12 @@ def test_withdraw_never_touches_the_chief_go_a_share_or_a_work_session(monkeypat
         rig.inlet._handle(_typed("no", message_id=11))
         assert await share == "no"
         # a Work session's gate
-        mark = telegram._SESSION.set({"sid": "s1", "unanswered": False})
+        mark = turn_state._SESSION.set({"sid": "s1", "unanswered": False})
         try:
             gated = asyncio.ensure_future(rig.inlet._gate("forget_apply", {"token": "t"}, OWNER,
-                                                          read=telegram.SESSION_READ))
+                                                          read=inlet_questions.SESSION_READ))
         finally:
-            telegram._SESSION.reset(mark)
+            turn_state._SESSION.reset(mark)
         assert not (await _asked(rig)).withdrawable
         rig.inlet._handle(_typed("not that one", message_id=12))
         await _jobs(rig)
@@ -778,11 +779,11 @@ def test_withdraw_never_settles_a_question_in_another_chat_or_one_opened_later(m
         await _jobs(rig)
         assert not gated.done() and len(create.requests) == 1
         # a message that arrived before this question opened (held while "claude on" decided, replayed now)
-        mark = telegram._ARRIVED.set(asked.seq - 1)
+        mark = turn_state._ARRIVED.set(asked.seq - 1)
         try:
             rig.inlet._handle(_typed(CORRECTION, message_id=9))
         finally:
-            telegram._ARRIVED.reset(mark)
+            turn_state._ARRIVED.reset(mark)
         await _jobs(rig)
         assert not gated.done() and len(create.requests) == 2
         # the same words, now, in its own chat: withdrawn

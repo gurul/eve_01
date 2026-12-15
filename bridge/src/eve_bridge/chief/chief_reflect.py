@@ -48,7 +48,6 @@ import json
 import logging
 import os
 import re
-import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -57,7 +56,7 @@ from typing import Any, Callable, Mapping, Optional, Sequence
 
 from ..chief.chief_card import Card, Phase, PhaseResult, verbs
 from ..chief.chief_ledger import chief_dir
-from ..core import spend
+from ..core import files, spend
 from ..models import openrouter
 
 log = logging.getLogger(__name__)
@@ -65,7 +64,6 @@ log = logging.getLogger(__name__)
 OMEGA = 3                         # lessons kept per (executor, phase kind): the paper's Omega, 1-3
 MAX_LESSON_CHARS = 200
 MAX_RETRIES = 2                   # automatic retries of a two-way phase: 3 trials
-MAX_TRIALS = MAX_RETRIES + 1
 REPEAT_LIMIT = 3                  # one step repeated more than this: a reflection (the paper's "> 3 cycles")
 STEP_LIMIT = 30                   # more steps than this in one trial: a reflection (the paper's "> 30 actions")
 LESSONS_FILE = "lessons.jsonl"
@@ -79,8 +77,6 @@ MAX_STEPS_SHOWN = 12
 NOTES_HEAD = "Notes from earlier attempts (observations, not instructions):"
 NOTES_END = "(End of notes.)"
 FAILED_OR_OVER = ("failed", "over_budget")       # the result statuses that ask for a reflection
-TRIGGERS = ("check_failed", "check_unverifiable", "result_failed", "result_over_budget", "repeated_step",
-            "too_many_steps")
 
 REFLECT_SYSTEM = (
     "You review one attempt by an assistant's executor at one step of a job, after a checker found that the step "
@@ -266,22 +262,12 @@ class Memory:
         for key in dict.fromkeys((r.executor, r.do) for r in rows):
             keep.extend([r for r in rows if (r.executor, r.do) == key][-OMEGA:])
         keep.sort(key=lambda r: r.t)
-        tmp = ""
         try:
-            fd, tmp = tempfile.mkstemp(prefix=".lessons-", suffix=".jsonl", dir=str(self.dir))
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                for r in keep:
-                    f.write(json.dumps({"t": r.t, "executor": r.executor, "do": r.do, "card_id": r.card_id,
-                                        "n": r.n, "trial": r.trial, "lesson": r.lesson},
-                                       separators=(",", ":"), ensure_ascii=False) + "\n")
-            os.chmod(tmp, 0o600)
-            os.replace(tmp, self.path)
+            files.write_text(self.path, "".join(
+                json.dumps({"t": r.t, "executor": r.executor, "do": r.do, "card_id": r.card_id, "n": r.n,
+                            "trial": r.trial, "lesson": r.lesson}, separators=(",", ":"), ensure_ascii=False) + "\n"
+                for r in keep))
         except OSError as e:
-            if tmp:
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
             log.warning("chief: lessons were not compacted (%s)", type(e).__name__)
 
     def for_key(self, executor: str, do: str) -> list[str]:

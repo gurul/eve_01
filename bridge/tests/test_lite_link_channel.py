@@ -1,5 +1,5 @@
 """lite_rtc.LinkChannel: the web app's ``link`` data channel carrying the unchanged LinkChat (link_chat.py) as HTTP
-over messages (docs/plans/eve-lite.md, M6).
+over messages (docs/lite.md).
 
 The real LinkChat, with test_link_chat.py's fake inlet and a real transcript store in a tmp folder. The channel is
 a fake with the surface aiortc's RTCDataChannel gives LinkChannel (send, readyState, bufferedAmount and its low
@@ -19,7 +19,8 @@ from pyee.asyncio import AsyncIOEventEmitter
 from test_link_chat import FakeInlet, events, store_at, two_lines
 
 from eve_bridge.link import link_chat
-from eve_bridge.link.link_chat import HiddenJobs, LinkChat
+from eve_bridge.link.link_chat import LinkChat
+from eve_bridge.link.link_jobs import HiddenJobs
 from eve_bridge.link.link_uploads import UploadStore
 from eve_bridge.lite import lite_rtc
 from eve_bridge.lite.lite_rtc import ChannelWriter, LinkChannel

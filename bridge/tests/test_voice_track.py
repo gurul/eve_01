@@ -1,4 +1,4 @@
-"""lite_rtc.VoiceTrack: eve's voice on the web app's audio track (docs/plans/eve-lite.md, M6). 20 ms frames of 24 kHz
+"""lite_rtc.VoiceTrack: eve's voice on the web app's audio track (docs/lite.md). 20 ms frames of 24 kHz
 mono 16-bit with rising pts, paced in real time on a fake clock, silence while nothing is queued; markers (the
 ``said`` captions) firing when their audio is taken; and aiortc's own track and Opus encoder taking the frames."""
 from __future__ import annotations

@@ -88,8 +88,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, Optional
 
-from ..apps import app_registry, nyt, obsbot_panel, phone_location
-from ..apps import firetv as firetv_mod
+from ..apps import app_registry, nyt, phone_location
 from ..chat import self_context
 from ..computer.agent_contract import AgentEvent
 from ..computer.computer_agent import ComputerAgent
@@ -456,11 +455,7 @@ MEET_TOOLS: list[dict[str, Any]] = [
 ]
 MEET_TOOL_NAMES = frozenset(t["name"] for t in MEET_TOOLS)
 # eve's apps out loud (app_registry.APPS): each app's tools but its voice_omit ones, its block with its
-# voice_kwargs, then its voice_note. These names are the TV's and the webcam's, read from the registry.
-_FIRETV_APP = app_registry.get("firetv")
-VOICE_FIRETV_TOOLS = frozenset(n for n in firetv_mod.TOOL_NAMES if n not in _FIRETV_APP.voice_omit)
-VOICE_FIRETV_NOTE = _FIRETV_APP.voice_note
-VOICE_OBSBOT_TOOLS = obsbot_panel.TOOL_NAMES
+# voice_kwargs, then its voice_note.
 
 
 def _app_voice(listening: bool, hubs: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:
@@ -1456,7 +1451,7 @@ class VoiceSession:
                                  _attr(item, "arguments") or "{}")
         elif et in ("response.completed", "response.failed", "response.incomplete", "error"):
             # A stream `error` is terminal too: no completed/failed follows it, and left active every later
-            # response.create waited forever and the face held "thinking" (Eve/Voice.lean, sub-target A).
+            # response.create waited forever and the face held "thinking".
             if et == "error":
                 log.warning("voice: backend error: %s", _attr(ev, "error") or ev)
             else:
@@ -2191,7 +2186,7 @@ class VoiceSession:
         self._question_turn = self._owner_turns
         self._asked_last = "task"
         # The slot is released on every exit, a failed send included: a question left pending
-        # blocks the idle close and the goodbye for the rest of the session (Eve/Voice.lean, B).
+        # blocks the idle close and the goodbye for the rest of the session.
         try:
             # The backend gets the question as context (no response): it is the half that
             # calls answer_question when the owner replies. The voice gets it to ask.

@@ -8,7 +8,7 @@ that the lane gates on `p_top` and `margin` (from the probabilities), never on t
 that matters — done, risk, repeat, dialog — is a code oracle in fast_lane.py; the model
 only ranks.
 
-The one backend the worker loads is TypeSafe's hosted Jev (jev.load builds a Decider over
+The one backend is TypeSafe's hosted Jev (jev.load builds a Decider over
 jev.make_predict). The seam was written first for a local encoder with a 256-token decision
 head, which is why the wrapper still respects a head budget BEFORE predict: every option
 costs at most 48 tokens, and `choose` trims the last non-reserved option until the head
@@ -23,8 +23,7 @@ How an option is worded decides more than the style (select fixtures, 73 cases,
 "title: …" context scored 0.603. The lane, the planner's outline and the evals all render
 through `render_option`.
 
-A lock serializes every predict, because the worker loads on one thread and serves on
-another.
+A lock serializes every predict. No live path builds a Decider (2026-12-15): the evals do.
 """
 
 from __future__ import annotations

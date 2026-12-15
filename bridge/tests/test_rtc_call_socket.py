@@ -1,5 +1,5 @@
 """lite_rtc.RtcCallSocket and InboundAudio: a push-to-talk call on the web app's ``call`` data channel and the peer's
-audio, as the WebSocket PhoneCalls drives (docs/plans/eve-lite.md, M6).
+audio, as the WebSocket PhoneCalls drives (docs/lite.md).
 
 The channel is test_lite_link_channel.py's fake (aiortc's RTCDataChannel surface); the microphone is fed the way the
 peer's pump feeds it (``RtcCallSocket.audio``, after InboundAudio); eve's voice is a real VoiceTrack, taken a frame

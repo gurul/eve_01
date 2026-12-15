@@ -60,6 +60,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
+from ..core import files
 from ..routing import spoken_names
 
 log = logging.getLogger(__name__)
@@ -115,23 +116,15 @@ def urllib_http(method: str, url: str, headers: dict[str, str], body: Optional[b
 
 def load(path: Optional[Path] = None) -> dict[str, Any]:
     p = (path or CONFIG_PATH).expanduser()
-    try:
-        d = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return d if isinstance(d, dict) and d.get("client_id") and d.get("refresh_token") else {}
+    d = files.read_dict(p)
+    return d if d.get("client_id") and d.get("refresh_token") else {}
 
 
 def save(cfg: dict[str, Any], path: Optional[Path] = None) -> Path:
     """Written private (600) from the first byte: the refresh token is the owner's Spotify account."""
     p = (path or CONFIG_PATH).expanduser()
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, p)
+    files.write_text(p, json.dumps(cfg, indent=2))
     return p
 
 

@@ -21,11 +21,12 @@ import json
 import logging
 import os
 import re
-import tempfile
 import threading
 import time
 from pathlib import Path
 from typing import Any, Iterable, Optional
+
+from ..core import files
 
 GAP_SECS = 45 * 60            # a pause longer than this starts a new topic
 DAYS = 30                     # transcript days read for the cards
@@ -129,10 +130,7 @@ class Bookmarks:
         self.path = Path(path).expanduser()
 
     def load(self) -> dict[str, float]:
-        try:
-            items = json.loads(self.path.read_text()).get("items", {})
-        except (OSError, ValueError, AttributeError):
-            return {}
+        items = files.read_dict(self.path).get("items", {})
         return {k: float(v) for k, v in items.items() if isinstance(k, str) and ID_RE.match(k)
                 and isinstance(v, (int, float))}
 
@@ -143,11 +141,7 @@ class Bookmarks:
         else:
             items.pop(topic_id, None)
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".bookmarks.")
-        with os.fdopen(fd, "w") as f:
-            json.dump({"version": 1, "items": items}, f)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, self.path)
+        files.write_text(self.path, json.dumps({"version": 1, "items": items}))
 
 
 class Titler:
@@ -166,20 +160,12 @@ class Titler:
         self.thread: Optional[threading.Thread] = None
 
     def load(self) -> dict[str, dict[str, Any]]:
-        try:
-            raw = json.loads(self.path.read_text())
-        except (OSError, ValueError):
-            return {}
-        return {k: v for k, v in raw.items() if isinstance(v, dict) and isinstance(v.get("title"), str)} \
-            if isinstance(raw, dict) else {}
+        return {k: v for k, v in files.read_dict(self.path).items()
+                if isinstance(v, dict) and isinstance(v.get("title"), str)}
 
     def _save(self, items: dict[str, dict[str, Any]]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".topic-titles.")
-        with os.fdopen(fd, "w") as f:
-            json.dump(items, f)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, self.path)
+        files.write_text(self.path, json.dumps(items))
 
     def apply(self, topics: list[dict[str, Any]]) -> None:
         known = self.load()

@@ -65,7 +65,6 @@ BODIES: dict[str, Any] = {
                     "anything the owner wants opened, shown or played on their own screen"],
     },
 }
-OPTION_TO_BODY = {"owner_computer": CODEX, "web_reader": WEB}
 
 
 def questions() -> dict[str, Any]:

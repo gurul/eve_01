@@ -66,7 +66,6 @@ TURN_DEGREES = 20                     # a turn with no amount
 BIT_DEGREES = 10                      # "a bit", "a little"
 LOT_DEGREES = 45                      # "a lot", "all the way" is the range's end
 ZOOM_STEP = 25                        # "zoom in" with no amount
-TILT_RANGE = (-int(obsbot.PITCH_RANGE[1]), -int(obsbot.PITCH_RANGE[0]))
 
 TOOLS: list[dict[str, Any]] = [
     {"type": "function", "name": "camera_status", "strict": True,

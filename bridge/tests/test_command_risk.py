@@ -119,7 +119,7 @@ REQ = {"tool_use_id": "t1", "session_id": "s1", "tool_name": "Bash", "hint": "gi
 
 
 def run(d: Any, classify: str, req: dict[str, Any]) -> dict[str, Any]:
-    import eve_bridge.daemon as dm
+    import eve_bridge.host.permissions as dm
 
     original = dm.classify_command
     dm.classify_command = lambda hint, matchers: classify

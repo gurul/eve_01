@@ -5,7 +5,7 @@ clang, cc, make, python3, install_name_tool, swift and the rest. Each one looks 
 Command Line Tools) and runs their copy of itself; finding none, it opens the "install command line developer tools"
 dialog and runs nothing. Sixteen more (xcodebuild, xctrace, ``XCODE_SHIMS``) are a second such binary for Xcode itself,
 and xcrun is the dispatcher both kinds call. So "is there a git" is not ``which git``: on a Mac without the tools,
-/usr/bin/git is there, and running it is the dialog. eve lite is for exactly those Macs (docs/plans/eve-lite.md M1).
+/usr/bin/git is there, and running it is the dialog. eve lite is for exactly those Macs (docs/lite.md).
 
 ``dev_tools_present()`` answers from the places xcode-select looks, in its order: ``$DEVELOPER_DIR``, the choice
 ``xcode-select -s`` saved (/var/db/xcode_select_link), Xcode in /Applications, the Command Line Tools. It starts no

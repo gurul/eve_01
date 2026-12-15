@@ -1309,12 +1309,6 @@ def notes_messages(summary: dict[str, Any], lines: int, minutes: float, path: An
     return pieces
 
 
-def notes_message(summary: dict[str, Any], lines: int, minutes: float, path: Any, transcript: str = "",
-                  speakers: Optional[list[str]] = None) -> str:
-    """notes_messages as one text (the pieces, a blank line apart)."""
-    return "\n\n".join(notes_messages(summary, lines, minutes, path, transcript, speakers))
-
-
 class PhoneNotes:
     """Notes on the phone: one note-taking session (notes.RoomNotes) fed from an Eve Link call, not the desk.
 

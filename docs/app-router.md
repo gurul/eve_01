@@ -175,9 +175,9 @@ TV's in a live check after round 1. Three rules:
 
 1. **Nothing but a launch or a quit.** "Open Spotify" and "quit Slack" are. "Open Spotify and play something" has
    a rest, and "open Spotify on the tv" names a place: neither is, and both are asked.
-2. **The planner's own wording.** It reads `task_router.bare_launch_or_quit`, which is the Mac planner's own
+2. **The Mac launch rule's own wording.** It reads `task_router.bare_launch_or_quit`, which is the request classifier's own
    verdict (`task_router.classify`) that a request is answered by a launch or a quit alone. So the polite and
-   spoken lead-ins the planner knows count: "can you open Spotify", "okay, open Spotify.", "could you quit Slack?".
+   spoken lead-ins the classifier knows count: "can you open Spotify", "okay, open Spotify.", "could you quit Slack?".
 3. **Not for an app whose name is a word for a device or the home.** On a Mac these are the apps named TV, Music
    and Home (`app_router.DEVICE_WORD_APPS`). "Open the tv" or "start the music" may be the device, so they go to
    Jev as they did before the rule.
@@ -429,7 +429,7 @@ and the changes below were made after round 1, on what it showed:
   them up.
 - **The guard** refuses once, lifts when the claimed device's own tool has run, and is dropped with the note
   line and the claim when the owner steers the turn or withdraws a gated question.
-- **The Mac app rule**: nothing but a launch or a quit, the planner's own wording, and not for the apps named
+- **The Mac app rule**: nothing but a launch or a quit, in the launch rule's own wording, and not for the apps named
   TV, Music and Home.
 - **The Limits wording** in the TV's and Spotify's blocks.
 - **The refusal and the note line** for a request the device can't do: neither tells the model to use a tool.

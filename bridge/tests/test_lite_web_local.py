@@ -1,4 +1,4 @@
-"""lite_web.py: eve lite's web doors (docs/plans/eve-lite.md, M4). This file: the Mac's own page (LocalServer) on a
+"""lite_web.py: eve lite's web doors (docs/lite.md). This file: the Mac's own page (LocalServer) on a
 loopback port, and the helpers test_lite_web_lan.py and test_lite_web_security.py share.
 
 A ``Rig`` is a real LocalServer (and, once a phone is added, a real LanServer) on ephemeral ports, with the real
@@ -27,8 +27,9 @@ import httpx
 import pytest
 from test_link_chat import FakeInlet, events, store_at, two_lines
 
-from eve_bridge.chat import telegram
-from eve_bridge.link.link_chat import HiddenJobs, LinkChat
+from eve_bridge.chat import bot_api
+from eve_bridge.link.link_chat import LinkChat
+from eve_bridge.link.link_jobs import HiddenJobs
 from eve_bridge.link.link_uploads import UploadStore
 from eve_bridge.lite import lite_web, onboarding, web_auth
 from eve_bridge.lite.composio_connect import APPS
@@ -326,7 +327,7 @@ def _plain_logging():
     """The sign-ins hand their key or token to telegram.hide_token, which redacts it in every log record for the
     rest of the process: undone after each test, as test_onboarding does."""
     yield
-    telegram.unhide_tokens()
+    bot_api.unhide_tokens()
 
 
 # ---- the page ----------------------------------------------------------------------------------------------------

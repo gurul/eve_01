@@ -179,7 +179,7 @@ def test_an_ending_call_clears_only_its_own_listener() -> None:
         assert inlet.listen(phone_said.append)                  # a second call takes the chat
         assert inlet.listen(None, owner=desk_said.append)       # the first ends: not its listener any more
         assert inlet._call_say == phone_said.append
-        telegram._FROM_CALL.set(phone_said.append)  # the call's own work: only that is read on it (CallScope.lean)
+        telegram._FROM_CALL.set(phone_said.append)  # the call's own work: only that is read on it
         inlet._to_call(OWNER, "still on the phone", None)
         assert phone_said == ["still on the phone"] and desk_said == []
         assert inlet.listen(None, owner=phone_said.append)

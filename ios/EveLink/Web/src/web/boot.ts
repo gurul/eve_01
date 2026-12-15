@@ -1,6 +1,6 @@
 // What main.tsx settles before anything renders, kept apart from the page so it can be tested without a browser.
 //
-// * Which of the Mac's doors served the page. Each speaks one protocol (docs/plans/eve-lite.md, M4): the loopback
+// * Which of the Mac's doors served the page. Each speaks one protocol (docs/lite.md): the loopback
 //   door (LocalServer) only plain http, the LAN door (LanServer) only TLS. So the protocol decides, never the
 //   name: the LAN door's certificate names localhost and 127.0.0.1 too (M5), and https://127.0.0.1 is the LAN door
 //   reached from the Mac itself.

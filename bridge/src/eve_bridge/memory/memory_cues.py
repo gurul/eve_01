@@ -56,6 +56,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Iterable, Optional
 
+from .memory_index import owner_day
+
 log = logging.getLogger(__name__)
 
 SWITCH = "EVE_MEMORY_CUES"
@@ -81,7 +83,6 @@ MIN_TERM_SCORE = 1.0                  # a record fact needs this much to be a ca
 RELEVANCE_AT = 3.0                    # a record fact's term score that counts as fully relevant
 SAME_THING = 0.6                      # share of the shorter line's telling words two lines must share to be one thing
 SAME_THING_LONGER = 0.35              # … and of the longer line's: a short line is not "about" every long line it fits in
-DAY_START_HOUR = 4
 
 HEADER = ("From your memory, found by code from the words of the owner's message before this turn (they did not "
           "ask for them, and some may not matter). Where a line bears on your reply (a taste, a limit, a plan, a "
@@ -177,14 +178,10 @@ def telling(text: str) -> set[str]:
     return {_stem(w) for w in _words(text) if w not in _COMMON and (len(w) > 2 or w.isdigit())}
 
 
-def _owner_day(now: datetime) -> date:
-    return (now - timedelta(hours=DAY_START_HOUR)).date()
-
-
 def time_terms(text: str, now: datetime) -> set[str]:
     """The weekdays a message's time words name, on the owner's 04:00 day."""
     words = set(_words(text))
-    today = _owner_day(now)
+    today = owner_day(now)
     days: set[int] = set()
     if words & {"today", "tonight"} or "this evening" in text.casefold():
         days.add(today.weekday())
@@ -408,7 +405,7 @@ def block(mem: Any, message: str) -> str:
         if not text:
             return ""
         now = mem.transcripts.now()
-        today = _owner_day(now)
+        today = owner_day(now)
         direct, expanded, timed = terms(text, now)
         hide = records_mod.hidden_match(mem.cfg)
         cues = record_cues(records_mod.load_records(mem.cfg), direct, expanded, today, hide, timed)

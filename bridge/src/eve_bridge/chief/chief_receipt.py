@@ -20,7 +20,7 @@ The checks (chief_card.DONE_KINDS_LIVE) and what each reads:
 * ``read_links(n)``  the distinct http(s) links the card's research phases read: the search's sources, the set
                      search_router.keep_read_links trusts (search_router.py:394, 470). n or more confirms.
 * ``cited_pick``     the links the assess phase's pick cites, every one of them in that read set. A pick that
-                     cites a link nobody read fails (the watcher's link lesson, WatchLink.lean).
+                     cites a link nobody read fails (the watcher's link lesson).
 * ``ui_seen(text)``  the UI-state text a Mac executor captured, never its closing sentence: Codex's
                      ``ui_evidence`` (codex_computer.py:385; an empty list means "not verified", 577-578). Only the
                      LAST state of each act is read, the screen the act ended on: a page seen before the act
@@ -28,7 +28,7 @@ The checks (chief_card.DONE_KINDS_LIVE) and what each reads:
                      words (chief_card.MIN_UI_WORDS). Limit:
                      Codex's evidence is any js tool output holding "Window:" (codex_computer.py:381-385), which the
                      agent's own script could print; that is codex_computer's to close, not this oracle's.
-* ``watch_armed``    the watcher's own row id, w<N> (watch.py:2642-2648, returned by Watcher.add, 2704); when the
+* ``watch_armed``    the watcher's own row id, w<N> (watch.py, returned by Watcher.add); when the
                      caller lends the live watch ids, the row must be in them.
 * ``file_exists``    a regular file below the home folder (never the home folder itself), looked at by this code,
                      made or changed at or after the card was: a file that was already there proves nothing.

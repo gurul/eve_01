@@ -90,8 +90,8 @@ def test_the_planner_can_decline() -> None:
 
 
 def test_the_planner_is_shown_labels_and_roles_never_the_title() -> None:
-    text = pc.plan_request_text("make it the week view", app="Calendar", outline=["Week (radio button)"], apps=["Calendar"])
-    assert "Week (radio button)" in text and "Calendar" in text and "title" not in text.casefold()
+    text = pc.plan_request_text("make it the week view", outline=["Week (radio button)"])
+    assert "Week (radio button)" in text and "title" not in text.casefold()
     assert set(pc.PLAN_SCHEMA["properties"]["steps"]["items"]["properties"]["kind"]["enum"]) == set(pc.KINDS)
 
 

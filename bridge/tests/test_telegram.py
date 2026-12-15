@@ -15,27 +15,38 @@ from typing import Any, Optional
 import httpx
 import pytest
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import (
+    bot_api,
+    choices,
+    inlet_history,
+    inlet_messages,
+    inlet_questions,
+    inlet_relay,
+    inlet_tasks,
+    model_call,
+    owner_files,
+    prompts,
+    telegram,
+    tool_offer,
+    work_signs,
+)
+from eve_bridge.chat import config as chat_config
+from eve_bridge.chat import inbound as chat_inbound
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.chat import telegram_format as fmt
-from eve_bridge.chat.telegram import (
+from eve_bridge.chat.bot_api import BotApi, BotApiError
+from eve_bridge.chat.inbound import FORWARDED, NOT_TEXT, OK, accept
+from eve_bridge.chat.inlet_history import HISTORY_TURNS
+from eve_bridge.chat.lines import (
     FAILED_LINE,
-    FORWARDED,
     FORWARDED_LINE,
-    HISTORY_TURNS,
-    MAX_MESSAGE_CHARS,
-    NOT_TEXT,
     NOT_TEXT_LINE,
     NOTHING_TO_STOP_LINE,
-    OK,
     ON_IT_LINE,
     STOPPED_LINE,
-    BotApi,
-    BotApiError,
-    TelegramConfig,
-    TelegramInlet,
-    accept,
-    configured,
 )
+from eve_bridge.chat.telegram import TelegramConfig, TelegramInlet, configured
+from eve_bridge.chat.telegram_format import MAX_MESSAGE_CHARS
 from eve_bridge.computer.computer_agent import AgentEvent
 from eve_bridge.core import system_context
 from eve_bridge.daemon import Daemon
@@ -360,13 +371,13 @@ def run_rig(rig: Rig, during: Any = None) -> None:
 @pytest.fixture(autouse=True)
 def _plain_logging():
     yield
-    telegram.unhide_tokens()
+    bot_api.unhide_tokens()
 
 
 # ---- G3: ships off ----------------------------------------------------------------------------
 
 def test_it_ships_off() -> None:
-    assert telegram.TELEGRAM_DEFAULT is False
+    assert chat_config.TELEGRAM_DEFAULT is False
     assert configured({}).enabled is False
     assert TelegramConfig().enabled is False
     full = configured({"EVE_TELEGRAM": "1", "EVE_TELEGRAM_TOKEN": TOKEN,
@@ -556,10 +567,10 @@ def test_a_text_turn_is_answered_with_the_brief_and_history() -> None:
     assert first["instructions"] == telegram.INSTRUCTIONS + telegram.recall_line(False, False)
     assert "new eyes" not in first["instructions"]
     note = first["input"][0]["content"][0]["text"]
-    assert "new eyes" in note and telegram.BRIEF_RULES.strip() in note and "greeting" not in note
+    assert "new eyes" in note and prompts.BRIEF_RULES.strip() in note and "greeting" not in note
     assert first["store"] is False and first["include"] == ["reasoning.encrypted_content"]
     assert "previous_response_id" not in first
-    assert first["model"] == telegram.DEFAULT_MODEL == "claude-sonnet-5-5" and first["reasoning"] == {"effort": "low"}
+    assert first["model"] == chat_config.DEFAULT_MODEL == "claude-sonnet-5-5" and first["reasoning"] == {"effort": "low"}
     assert first["tools"] == telegram.own_tools() + [{"type": "web_search"}]  # no OpenRouter key in CFG: the hosted search
     assert [i["role"] for i in first["input"]] == ["developer", "user"]
     # the second turn sees the first: the owner's words as input_text, eve's as output_text; the note sits
@@ -648,7 +659,7 @@ def test_a_texted_task_runs_the_agent_and_texts_the_result() -> None:
 
     async def during() -> None:
         assert rig.agents[0].goal == "open the calculator" and rig.inlet.task_running
-        assert rig.agents[0].note == telegram.TASK_FILE_HINT          # beside the goal: the router never reads it
+        assert rig.agents[0].note == owner_files.TASK_FILE_HINT          # beside the goal: the router never reads it
         assert rig.api.sent == [(OWNER, ON_IT_LINE)]      # started, not finished — and no second model call
         assert len(rig.create.requests) == 1
         rig.agents[0].release.set()
@@ -855,9 +866,9 @@ def test_a_task_that_was_asked_to_show_something_arrives_with_the_screen_it_left
     run_rig(rig, during)
     assert rig.api.photos == [] and rig.api.sent[-1] == (OWNER, "Calculator is open.")
     for asks in ("give me a screenshot of the headline", "send me a picture of the screen", "what does my calendar look like"):
-        assert telegram.WANTS_SCREEN.search(asks), asks
+        assert inlet_tasks.WANTS_SCREEN.search(asks), asks
     for plain in ("open the calculator", "play some music", "pause"):
-        assert not telegram.WANTS_SCREEN.search(plain), plain
+        assert not inlet_tasks.WANTS_SCREEN.search(plain), plain
 
 
 def test_a_plain_screenshot_request_is_answered_by_code_even_mid_task(tmp_path: Path) -> None:
@@ -1001,18 +1012,18 @@ def test_files_leave_only_from_the_owners_home_and_never_from_a_hidden_folder(tm
     (tmp_path / "outside.txt").write_text("x")
     (home / "Desktop" / "link").symlink_to(tmp_path / "outside.txt")
     (home / "Desktop" / "sshlink").symlink_to(home / ".ssh" / "id_ed25519")
-    ok, why = telegram.resolve_owner_path(str(home / "Desktop" / "report.pdf"), home)
+    ok, why = owner_files.resolve_owner_path(str(home / "Desktop" / "report.pdf"), home)
     assert ok == (home / "Desktop" / "report.pdf").resolve() and why == ""
     for bad, reason in ((str(home / ".ssh" / "id_ed25519"), "hidden"), (str(home / "Desktop" / ".hidden.txt"), "hidden"),
                         (str(tmp_path / "outside.txt"), "home folder"), (str(home / "Desktop" / "link"), "home folder"),
                         (str(home / "Desktop" / "sshlink"), "hidden"), ("../../etc/passwd", "home folder"),
                         ("", "no path"), (str(home / "nope.txt"), "no such")):
-        real, why = telegram.resolve_owner_path(bad, home)
+        real, why = owner_files.resolve_owner_path(bad, home)
         assert real is None and reason in why, (bad, why)
-    listing = telegram.list_files(str(home / "Desktop"), home)
+    listing = owner_files.list_files(str(home / "Desktop"), home)
     assert [f["name"] for f in listing["files"]] and ".hidden.txt" not in [f["name"] for f in listing["files"]]
-    assert telegram.list_files(str(home / ".ssh"), home)["ok"] is False
-    assert telegram.list_files(str(home / "Desktop" / "report.pdf"), home)["ok"] is False
+    assert owner_files.list_files(str(home / ".ssh"), home)["ok"] is False
+    assert owner_files.list_files(str(home / "Desktop" / "report.pdf"), home)["ok"] is False
 
 
 def test_send_file_sends_a_document_and_refuses_folders_and_big_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1034,7 +1045,7 @@ def test_send_file_sends_a_document_and_refuses_folders_and_big_files(tmp_path: 
     run_rig(rig)
     assert sent == [(OWNER, str(doc.resolve()), "Your notes")]
     assert json.loads(rig.create.requests[1]["input"][-1]["output"]) == {"ok": True, "sent": "notes.txt", "bytes": 5}
-    monkeypatch.setattr(telegram, "MAX_DOCUMENT_BYTES", 0)
+    monkeypatch.setattr(inlet_messages, "MAX_DOCUMENT_BYTES", 0)
     for path, reason in (("~/Documents", "folder"), ("~/Documents/big.bin", "too big"), ("~/.ssh/x", "hidden")):
         rig = Rig(Api([update("send it")]), FakeCreate(call("send_file", {"path": path, "caption": ""}), say("No.")))
         run_rig(rig)
@@ -1105,10 +1116,10 @@ def test_a_text_is_a_word_said_to_the_robot(tmp_path: Path) -> None:
     assert head.moves == [(-60.0, None, False, 15.0)] and notes.calls == ["start"]
     assert sounds == [False] and memory.stars == ["I like ramen"]         # "remember that" stars via memory.star
     assert [t for _, t in rig.api.sent] == ["Looking left.", "Taking notes.", "Muted.", "A desk with a mug."]
-    assert rig.api.reactions == [(OWNER, 4, telegram.STAR_REACTION)]      # starred: a receipt, not a line
+    assert rig.api.reactions == [(OWNER, 4, chat_lines.STAR_REACTION)]      # starred: a receipt, not a line
     assert json.loads(rig.create.requests[8]["input"][-1]["output"])["view"] == "a desk with a mug"
     for name in ("look", "look_around", "find", "move_head", "go_explore", "set_sound", "remember", "take_notes"):
-        assert any(t.get("name") == name for t in telegram.TOOLS), name
+        assert any(t.get("name") == name for t in tool_offer.TOOLS), name
 
 
 def test_take_notes_asks_the_phone_first_and_the_room_answers_what_is_not_the_phones() -> None:
@@ -1194,7 +1205,7 @@ def test_the_robot_shows_what_the_chat_does_unless_stealth(tmp_path: Path) -> No
         # stealth: a code word, no model call; the face goes idle and stays there
         api.feed(update("stealth mode", update_id=2))
         await settle()
-        assert rig.inlet.stealth and rig.states[-1] == "idle" and rig.api.sent[-1] == (OWNER, telegram.STEALTH_ON_LINE)
+        assert rig.inlet.stealth and rig.states[-1] == "idle" and rig.api.sent[-1] == (OWNER, chat_lines.STEALTH_ON_LINE)
         before = (len(captions), len(rig.states))
         api.feed(update("look left", update_id=3))
         await settle()
@@ -1204,7 +1215,7 @@ def test_the_robot_shows_what_the_chat_does_unless_stealth(tmp_path: Path) -> No
         assert (len(captions), len(rig.states)) == before                 # and show nothing
         api.feed(update("wake up", update_id=4))
         await settle()
-        assert not rig.inlet.stealth and rig.api.sent[-1] == (OWNER, telegram.STEALTH_OFF_LINE)
+        assert not rig.inlet.stealth and rig.api.sent[-1] == (OWNER, chat_lines.STEALTH_OFF_LINE)
 
     run_rig(rig, during)
     assert len(rig.create.requests) == 3                                       # task, then the refused look-left turn
@@ -1226,27 +1237,27 @@ def test_the_claude_relay_is_off_until_said_and_forwards_only_while_on() -> None
 
     async def during() -> None:
         inlet = rig.inlet
-        assert inlet.claude is False and api.sent == [(OWNER, telegram.CLAUDE_NOT_ON_LINE)] and typed == []
+        assert inlet.claude is False and api.sent == [(OWNER, chat_lines.CLAUDE_NOT_ON_LINE)] and typed == []
         await inlet.relay_text("I fixed the bug.", "/Users/g/repo")             # off: nothing forwarded
         await inlet.relay_notification("permission_prompt", "Bash needs approval", True)
         assert len(api.sent) == 1
         api.feed(update("claude on", update_id=2))
         await settle()
-        assert inlet.claude is True and api.sent[-1] == (OWNER, telegram.CLAUDE_ON_LINE)
-        assert api.titled[-1][0] == telegram.CLAUDE_ON_TITLE
+        assert inlet.claude is True and api.sent[-1] == (OWNER, chat_lines.CLAUDE_ON_LINE)
+        assert api.titled[-1][0] == chat_lines.CLAUDE_ON_TITLE
         await inlet.relay_text("  I fixed\n the bug. " + "x" * 3000, "/Users/g/repo")
         await settle()
         # Claude's words under a "Claude" title with the repo under it; its line breaks kept; a long reply
         # arrives whole, never "the rest is in the terminal" (owner, 2026-09-24)
         title, subtitle, body = api.titled[-1]
-        assert (title, subtitle) == (telegram.CLAUDE_TITLE, "repo")
+        assert (title, subtitle) == (chat_lines.CLAUDE_TITLE, "repo")
         assert body == "I fixed\n the bug. " + "x" * 3000
         # only a runaway past the cap is cut at a line or a space, and says the rest is on the Mac
-        await inlet.relay_text("  I fixed\n the bug. " + "x " * telegram.MAX_RELAY_CHARS, "/Users/g/repo")
+        await inlet.relay_text("  I fixed\n the bug. " + "x " * inlet_relay.MAX_RELAY_CHARS, "/Users/g/repo")
         await settle()
         body = api.titled[-1][2]
-        assert body.startswith("I fixed\n the bug. x x") and body.endswith("…\n\n" + telegram.RELAY_CUT_LINE)
-        assert len(body) <= telegram.MAX_RELAY_CHARS + len(telegram.RELAY_CUT_LINE) + 4
+        assert body.startswith("I fixed\n the bug. x x") and body.endswith("…\n\n" + chat_lines.RELAY_CUT_LINE)
+        assert len(body) <= inlet_relay.MAX_RELAY_CHARS + len(chat_lines.RELAY_CUT_LINE) + 4
         # the terminal's gray lines, a tool call and its result tail, never leave the Mac (owner, 2026-09-21):
         # only what it prints in white does, plus a question for the owner
         before = len(api.sent)
@@ -1259,25 +1270,25 @@ def test_the_claude_relay_is_off_until_said_and_forwards_only_while_on() -> None
         inlet.relay_tool_call("AskUserQuestion", "Ship it now? (yes / no)")
         await settle()
         # one batch: what Claude said under one title, as paragraphs; its question as its own message
-        assert api.titled[-2:] == [(telegram.CLAUDE_TITLE, "repo", "All green.\n\nTwo tests\nfixed."),
-                                   (telegram.CLAUDE_ASKS_TITLE, None, "Ship it now? (yes / no)")]
+        assert api.titled[-2:] == [(chat_lines.CLAUDE_TITLE, "repo", "All green.\n\nTwo tests\nfixed."),
+                                   (chat_lines.CLAUDE_ASKS_TITLE, None, "Ship it now? (yes / no)")]
         before = len(api.sent)
         await inlet.relay_notification("idle_reminder", "still here", False)      # not waiting: not news
         await settle()
         assert len(api.sent) == before
         await inlet.relay_notification("permission_prompt", "Bash needs approval", True)
         assert len(api.sent) == before                  # right after the question itself: an echo, dropped
-        rig.now["t"] += telegram.ASKED_RECENTLY_SECS + 1
+        rig.now["t"] += inlet_relay.ASKED_RECENTLY_SECS + 1
         await inlet.relay_notification("permission_prompt", "Bash needs approval", True)
-        assert api.titled[-1] == (telegram.CLAUDE_WAITS_TITLE, None, "Bash needs approval")
+        assert api.titled[-1] == (chat_lines.CLAUDE_WAITS_TITLE, None, "Bash needs approval")
         api.feed(update("> git status", update_id=3), update("claude: make it green", update_id=4),
                  update("now run the tests please", update_id=5))             # relay on: plain text is for Claude
         await settle()
         assert typed == [("/Users/g/repo", "git status"), ("/Users/g/repo", "make it green"),
                          ("/Users/g/repo", "now run the tests please")]
         # each typed line is acknowledged by a reaction on the owner's message, never a "typed" line
-        assert api.reactions == [(OWNER, 3, telegram.TYPED_REACTION), (OWNER, 4, telegram.TYPED_REACTION),
-                                 (OWNER, 5, telegram.TYPED_REACTION)]
+        assert api.reactions == [(OWNER, 3, chat_lines.TYPED_REACTION), (OWNER, 4, chat_lines.TYPED_REACTION),
+                                 (OWNER, 5, chat_lines.TYPED_REACTION)]
         assert not any(text.lower().startswith("typed") for _, text in api.sent)
         api.feed(update("eve: look left", update_id=6))                       # for eve, by prefix
         await settle()
@@ -1287,7 +1298,7 @@ def test_the_claude_relay_is_off_until_said_and_forwards_only_while_on() -> None
         assert inlet.stealth and typed[-1][1] == "now run the tests please" and len(rig.create.requests) == 2
         api.feed(update("claude off", update_id=9))
         await settle()
-        assert inlet.claude is False and api.sent[-1] == (OWNER, telegram.CLAUDE_OFF_LINE)
+        assert inlet.claude is False and api.sent[-1] == (OWNER, chat_lines.CLAUDE_OFF_LINE)
         api.feed(update("run the tests", update_id=10))                         # off: a chat turn again
         await settle()
         assert typed[-1][1] == "now run the tests please" and len(rig.create.requests) == 3
@@ -1361,7 +1372,7 @@ def test_the_daemon_honours_the_phones_decision_and_defers_without_one() -> None
         return d
 
     req = {"tool_use_id": "t1", "session_id": "s1", "tool_name": "Bash", "hint": "rm -rf build/", "cwd": "/r"}
-    import eve_bridge.daemon as dm
+    import eve_bridge.host.permissions as dm
     original = dm.classify_command
     dm.classify_command = lambda hint, matchers: "ask"          # the owner's always_ask list: rm, sudo
     try:
@@ -1423,7 +1434,7 @@ def test_a_question_for_the_owner_is_streamed_as_a_question() -> None:
         rig.inlet.relay_tool_call("AskUserQuestion", asked)
         rig.inlet.relay_tool_call("AskUserQuestion", "")
         await settle()
-        assert api.titled[-1] == (telegram.CLAUDE_ASKS_TITLE, None,
+        assert api.titled[-1] == (chat_lines.CLAUDE_ASKS_TITLE, None,
                                   "Which database? (1. Postgres / 2. SQLite) | Ship it now?\n\n"
                                   "Reply with the option's number.\n\n(see the terminal)")
 
@@ -1431,12 +1442,12 @@ def test_a_question_for_the_owner_is_streamed_as_a_question() -> None:
 
 
 def test_no_emoji_leaves_the_mac() -> None:
-    assert telegram.plain("On it! \U0001F680\U0001F4BB Done \u2705 ok \U0001F44D\U0001F3FD") == "On it! Done ok"
-    assert telegram.plain("plain words, 3 + 4 = 7, café, 日本語") == "plain words, 3 + 4 = 7, café, 日本語"
-    assert telegram.plain("keycap 1\ufe0f\u20e3 flag \U0001F1FA\U0001F1F8") == "keycap 1 flag"
-    assert telegram.plain("On it \u2014 the result comes later") == "On it, the result comes later"
-    assert telegram.plain("Done \u2013 both of them.") == "Done, both of them."
-    assert telegram.plain("It worked\u2014.") == "It worked." and telegram.plain("well-known") == "well-known"
+    assert fmt.plain("On it! \U0001F680\U0001F4BB Done \u2705 ok \U0001F44D\U0001F3FD") == "On it! Done ok"
+    assert fmt.plain("plain words, 3 + 4 = 7, café, 日本語") == "plain words, 3 + 4 = 7, café, 日本語"
+    assert fmt.plain("keycap 1\ufe0f\u20e3 flag \U0001F1FA\U0001F1F8") == "keycap 1 flag"
+    assert fmt.plain("On it \u2014 the result comes later") == "On it, the result comes later"
+    assert fmt.plain("Done \u2013 both of them.") == "Done, both of them."
+    assert fmt.plain("It worked\u2014.") == "It worked." and fmt.plain("well-known") == "well-known"
 
     async def go() -> list[str]:
         bodies: list[str] = []
@@ -1637,7 +1648,7 @@ def test_composio_tools_are_offered_and_executed_through_the_session() -> None:
     assert [t["name"] for t in first["tools"] if t.get("name", "").startswith("COMPOSIO")] == [
         "COMPOSIO_MULTI_EXECUTE_TOOL", "COMPOSIO_SEARCH_TOOLS"]
     own = telegram.own_tools()
-    assert first["tools"][:len(own)] == own and telegram.APPS_BLOCK in first["instructions"]
+    assert first["tools"][:len(own)] == own and prompts.APPS_BLOCK in first["instructions"]
     assert "not in COMPOSIO" not in first["instructions"]           # no direct app is up, so none is named
     assert [n for n, _ in apps.executed] == ["COMPOSIO_MULTI_EXECUTE_TOOL"]
     output = json.loads(rig.create.requests[1]["input"][-1]["output"])
@@ -1894,7 +1905,7 @@ def test_a_direct_tool_called_without_its_app_open_runs_and_opens_the_app() -> N
     assert "calendar__list_events" not in _names(rig.create.requests[0])
     assert "calendar__list_events" in _names(rig.create.requests[1])                # offered from the next round
     assert [n for n, _ in apps.executed] == ["calendar__list_events", "calendar__list_calendars"]
-    assert telegram.FAILED_LINE not in [t for _, t in api.sent]
+    assert chat_lines.FAILED_LINE not in [t for _, t in api.sent]
     assert api.sent == [(OWNER, "CS 101 at 10.")]
 
 
@@ -1906,7 +1917,7 @@ def test_an_email_never_goes_to_a_mac_task_while_gmail_can_send_it() -> None:
               direct=apps)
     run_rig(rig)
     output = json.loads(next(i for i in rig.create.requests[1]["input"] if i.get("type") == "function_call_output")["output"])
-    assert output == {"ok": False, "reason": telegram.MAIL_SEND_REASON}
+    assert output == {"ok": False, "reason": inlet_tasks.MAIL_SEND_REASON}
     assert api.sent == [(OWNER, "Sending it with Gmail.")]                    # no task, no question asked
 
 
@@ -1936,7 +1947,7 @@ def test_open_app_with_two_apps_opens_both_in_one_round() -> None:
     assert api.sent == [(OWNER, "Ready.")]
     calls = [{"name": apps_mcp.OPEN_TOOL, "args": {"apps": ["calendar", "maps"]}},
              {"name": apps_mcp.OPEN_TOOL, "args": {"app": "gmail"}}]
-    assert telegram.call_names(calls) == "open_app[calendar,maps], open_app[gmail]"
+    assert model_call.call_names(calls) == "open_app[calendar,maps], open_app[gmail]"
 
 
 class ShareRunner:
@@ -2029,7 +2040,7 @@ def test_the_second_brain_is_offered_and_captures_from_the_chat(tmp_path: Path) 
     assert len(rig.create.requests) == 1                              # no second model call to say "Saved."
     notes = list((tmp_path / "vault" / "01-inbox").glob("*pasta*"))
     assert len(notes) == 1 and notes[0].read_text().rstrip().endswith("the pasta place on 5th is great")
-    assert api.reactions == [(OWNER, 7, telegram.VAULT_REACTION)] and api.sent == []   # ✍ is the receipt
+    assert api.reactions == [(OWNER, 7, chat_lines.VAULT_REACTION)] and api.sent == []   # ✍ is the receipt
     assert rig.inlet.turns[-1][0] == "eve" and "01-inbox/" in rig.inlet.turns[-1][1]  # history says where
     # off: the tools are not offered and a stray call is told why
     api = FakeApi([update("note: x", update_id=1)])
@@ -2071,7 +2082,7 @@ def test_the_watcher_is_offered_and_adds_from_the_chat(tmp_path: Path) -> None:
     assert [w.target for w in watch.Watcher(watch.WatchConfig(enabled=True, path=tmp_path / "watches.json")).watches] == ["AAPL"]
     # an alert reaches the owner's chat, titled, and joins the history so a reply can point at it
     asyncio.run(rig.inlet.tell_owner("Apple dropped to $299, past your $300 mark."))
-    assert api.titled[-1] == (telegram.WATCH_TITLE, None, "Apple dropped to $299, past your $300 mark.")
+    assert api.titled[-1] == (chat_lines.WATCH_TITLE, None, "Apple dropped to $299, past your $300 mark.")
     assert rig.inlet.turns[-1] == ("eve", "Apple dropped to $299, past your $300 mark.")
     # /watches is answered by code, no model call
     before = len(rig.create.requests)
@@ -2113,17 +2124,17 @@ def test_a_star_is_a_trophy_and_a_refused_one_is_a_line(tmp_path: Path) -> None:
     api = FakeApi()
     rig = Rig(api, FakeCreate(call("remember", {"claim": "I like ramen"})), memory=memory)
     asyncio.run(rig.inlet._turn(telegram.Inbound(OWNER, OWNER, "remember that I like ramen", message_id=4)))
-    assert memory.stars == ["I like ramen"] and api.reactions == [(OWNER, 4, telegram.STAR_REACTION)] and api.sent == []
+    assert memory.stars == ["I like ramen"] and api.reactions == [(OWNER, 4, chat_lines.STAR_REACTION)] and api.sent == []
     # the star's result is in the transcript as a tool line; the history's "(Starred for good.)" is not
     tools = [ln for ln in memory.said() if ln["kind"] == "tool"]
     assert [ln["tool"] for ln in tools] == ["remember"] and "I like ramen" in tools[0]["text"]
-    assert rig.inlet.turns[-1] == ("eve", f"({telegram.STARRED_LINE})")
+    assert rig.inlet.turns[-1] == ("eve", f"({chat_lines.STARRED_LINE})")
     assert not any("Starred for good" in ln["text"] for ln in memory.said())
     # no message id to put it on: the line it stands for
     api = FakeApi()
     rig = Rig(api, FakeCreate(call("remember", {"claim": "I like ramen"})), memory=FakeMemory(tmp_path / "b"))
     asyncio.run(rig.inlet._turn(telegram.Inbound(OWNER, OWNER, "remember that I like ramen")))
-    assert api.sent == [(OWNER, telegram.STARRED_LINE)]
+    assert api.sent == [(OWNER, chat_lines.STARRED_LINE)]
     # no memory lent: nothing is starred, and the tool says why (the model answers with it)
     api = FakeApi()
     rig = Rig(api, FakeCreate(call("remember", {"claim": "I like ramen"}), say("I can't keep that for good here.")))
@@ -2161,7 +2172,7 @@ def test_only_a_clean_receipt_round_skips_the_answer(tmp_path: Path) -> None:
     api = FakeApi()
     rig = Rig(api, FakeCreate(worded), vault=vault)
     asyncio.run(rig.inlet._turn(telegram.Inbound(OWNER, OWNER, "idea: a bike rack", message_id=5)))
-    assert api.reactions == [(OWNER, 5, telegram.VAULT_REACTION)] and api.sent == [(OWNER, "Good idea!")]
+    assert api.reactions == [(OWNER, 5, chat_lines.VAULT_REACTION)] and api.sent == [(OWNER, "Good idea!")]
 
 
 def test_telegram_reads_edits_and_undoes_the_same_note(tmp_path: Path) -> None:
@@ -2203,7 +2214,7 @@ def test_telegram_reads_edits_and_undoes_the_same_note(tmp_path: Path) -> None:
         """A vault write after reading the note is routine (owner, 2026-10-09): it runs with no question."""
         asked = len(api.keyboards)
         await rig.inlet._turn(telegram.Inbound(OWNER, OWNER, text))
-        assert len(api.keyboards) == asked and not any(t[0] == telegram.GATE_TITLE for t in api.titled)
+        assert len(api.keyboards) == asked and not any(t[0] == chat_lines.GATE_TITLE for t in api.titled)
 
     async def go():
         await approved("add alcohol wipes to my shopping list")
@@ -2287,7 +2298,7 @@ def test_codex_selection_relay_escape_stop_and_off():
         await settle()
         assert api.titled[-1] == ('Codex', 'eve', 'Here is the answer.')
         assert api.replies[-1] == ('Here is the answer.', 7)
-        assert api.edits[-1][1].endswith(telegram.PROGRESS_DONE_LINE)
+        assert api.edits[-1][1].endswith(chat_lines.PROGRESS_DONE_LINE)
         await dispatch(rig, 'eve: how are you?')
         assert len(create.requests) == 1 and codex.sent == ['implement it']
         await dispatch(rig, 'stop')
@@ -2424,7 +2435,7 @@ def test_buttons_are_a_one_time_reply_keyboard_and_a_reaction_is_one_emoji() -> 
 
         api = BotApi(TOKEN, client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
         await api.send_message(OWNER, "\n\n".join(["word " * 700] * 3), buttons=["claude on eve", "new claude"])
-        await api.react(OWNER, 77, telegram.TYPED_REACTION)
+        await api.react(OWNER, 77, chat_lines.TYPED_REACTION)
         await api.close()
         return calls
 
@@ -2434,7 +2445,7 @@ def test_buttons_are_a_one_time_reply_keyboard_and_a_reaction_is_one_emoji() -> 
     assert sends[-1]["reply_markup"] == {"keyboard": [[{"text": "claude on eve"}], [{"text": "new claude"}]],
                                          "one_time_keyboard": True, "resize_keyboard": True}
     assert calls[-1] == ("setMessageReaction", {"chat_id": OWNER, "message_id": 77,
-                                                "reaction": [{"type": "emoji", "emoji": telegram.TYPED_REACTION}]})
+                                                "reaction": [{"type": "emoji", "emoji": chat_lines.TYPED_REACTION}]})
 
 
 def test_a_reaction_can_be_taken_off_again() -> None:
@@ -2458,8 +2469,8 @@ def test_every_receipt_emoji_is_one_telegram_allows() -> None:
     doc = (Path(__file__).resolve().parents[2] / "docs" / "reference" / "telegram" / "bot-api.md").read_text()
     row = next(line for line in doc.splitlines() if "Reaction emoji. Currently, it can be one of" in line)
     allowed = set(re.findall(r'"([^"]+)"', row))
-    for emoji in (telegram.TYPED_REACTION, telegram.VAULT_REACTION, telegram.STAR_REACTION,
-                  telegram.SEEN_REACTION, telegram.DELIVERED_REACTION):
+    for emoji in (chat_lines.TYPED_REACTION, chat_lines.VAULT_REACTION, chat_lines.STAR_REACTION,
+                  chat_lines.SEEN_REACTION, chat_lines.DELIVERED_REACTION):
         assert emoji in allowed, emoji
 
 
@@ -2489,7 +2500,7 @@ def test_the_menu_is_set_once_for_each_owner_chat_and_only_there() -> None:
     rig = Rig(api, FakeCreate(), config=two)
 
     async def during() -> None:
-        assert api.commands == [(telegram.BOT_COMMANDS, 77), (telegram.BOT_COMMANDS, OWNER)]
+        assert api.commands == [(chat_lines.BOT_COMMANDS, 77), (chat_lines.BOT_COMMANDS, OWNER)]
 
     run_rig(rig, during)
 
@@ -2510,9 +2521,9 @@ def test_a_menu_telegram_refuses_leaves_eve_answering() -> None:
 
 def test_every_menu_command_is_well_formed() -> None:
     import re as _re
-    names = [c for c, _ in telegram.BOT_COMMANDS]
+    names = [c for c, _ in chat_lines.BOT_COMMANDS]
     assert len(names) == len(set(names)) <= 100
-    for command, description in telegram.BOT_COMMANDS:
+    for command, description in chat_lines.BOT_COMMANDS:
         assert _re.fullmatch(r"[a-z0-9_]{1,32}", command), command
         assert 1 <= len(description) <= 256
 
@@ -2526,14 +2537,14 @@ def test_the_menu_request_is_scoped_to_the_owners_chat() -> None:
             return httpx.Response(200, json={"ok": True, "result": True})
 
         api = BotApi(TOKEN, client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
-        await api.set_commands(telegram.BOT_COMMANDS, OWNER)
+        await api.set_commands(chat_lines.BOT_COMMANDS, OWNER)
         await api.typing(OWNER)
         await api.close()
         return calls
 
     calls = asyncio.run(go())
     assert calls[0] == ("setMyCommands", {
-        "commands": [{"command": c, "description": d} for c, d in telegram.BOT_COMMANDS],
+        "commands": [{"command": c, "description": d} for c, d in chat_lines.BOT_COMMANDS],
         "scope": {"type": "chat", "chat_id": OWNER}})
     assert calls[1] == ("sendChatAction", {"chat_id": OWNER, "action": "typing"})
 
@@ -2550,11 +2561,11 @@ def _menu_rig(api: FakeApi, create: Optional[FakeCreate] = None) -> Rig:
 
 
 def _check_claude_on(rig: Rig) -> None:
-    assert rig.inlet.claude is True and rig.api.sent[-1] == (OWNER, telegram.CLAUDE_ON_LINE)
+    assert rig.inlet.claude is True and rig.api.sent[-1] == (OWNER, chat_lines.CLAUDE_ON_LINE)
 
 
 def _check_claude_off(rig: Rig) -> None:
-    assert rig.inlet.claude is False and rig.api.sent[-1] == (OWNER, telegram.CLAUDE_OFF_LINE)
+    assert rig.inlet.claude is False and rig.api.sent[-1] == (OWNER, chat_lines.CLAUDE_OFF_LINE)
 
 
 def _check_new_claude(rig: Rig) -> None:
@@ -2570,11 +2581,11 @@ def _check_screenshot(rig: Rig) -> None:
 
 
 def _check_stealth(rig: Rig) -> None:
-    assert rig.inlet.stealth is True and rig.api.sent[-1] == (OWNER, telegram.STEALTH_ON_LINE)
+    assert rig.inlet.stealth is True and rig.api.sent[-1] == (OWNER, chat_lines.STEALTH_ON_LINE)
 
 
 def _check_wake(rig: Rig) -> None:
-    assert rig.inlet.stealth is False and rig.api.sent[-1] == (OWNER, telegram.STEALTH_OFF_LINE)
+    assert rig.inlet.stealth is False and rig.api.sent[-1] == (OWNER, chat_lines.STEALTH_OFF_LINE)
 
 
 def _check_stop(rig: Rig) -> None:
@@ -2588,7 +2599,7 @@ def _check_rundown(rig: Rig) -> None:
 
 
 def _check_apps(rig: Rig) -> None:
-    assert rig.api.sent[-1] == (OWNER, telegram.APPS_OFF_LINE)          # no Mini App in this rig: says so
+    assert rig.api.sent[-1] == (OWNER, chat_lines.APPS_OFF_LINE)          # no Mini App in this rig: says so
 
 
 def _check_stick(rig: Rig) -> None:
@@ -2603,12 +2614,12 @@ def _check_spend(rig: Rig) -> None:
 
 
 def _check_meet(rig: Rig) -> None:
-    assert rig.api.sent[-1] == (OWNER, telegram.MEET_OFF_LINE)          # no Meeter in this rig: says so, by code
+    assert rig.api.sent[-1] == (OWNER, chat_lines.MEET_OFF_LINE)          # no Meeter in this rig: says so, by code
     assert rig.create.requests == []
 
 
 def _check_watches(rig: Rig) -> None:
-    assert rig.api.sent[-1] == (OWNER, telegram.WATCH_OFF_LINE)         # no Watcher in this rig: says so, by code
+    assert rig.api.sent[-1] == (OWNER, chat_lines.WATCH_OFF_LINE)         # no Watcher in this rig: says so, by code
 
 
 MENU_CHECKS = {
@@ -2630,7 +2641,7 @@ MENU_CHECKS = {
 
 
 def test_the_menu_offers_only_commands_the_dispatch_knows() -> None:
-    assert sorted(MENU_CHECKS) == sorted(c for c, _ in telegram.BOT_COMMANDS)
+    assert sorted(MENU_CHECKS) == sorted(c for c, _ in chat_lines.BOT_COMMANDS)
 
 
 @pytest.mark.parametrize("command", sorted(MENU_CHECKS))
@@ -2718,7 +2729,7 @@ def test_a_eve_turn_keeps_typing_until_the_reply_and_no_longer() -> None:
     async def during() -> None:
         await settle(400)
         # repeated while the model works, never more than the turn's cap in ticks
-        cap = int(telegram.TYPING_TURN_SECS // telegram.TYPING_EVERY_SECS)
+        cap = int(work_signs.TYPING_TURN_SECS // work_signs.TYPING_EVERY_SECS)
         assert 1 < len(api.typings) <= cap and set(api.typings) == {OWNER}
         release.set()
         await settle()
@@ -2726,7 +2737,7 @@ def test_a_eve_turn_keeps_typing_until_the_reply_and_no_longer() -> None:
         assert api.order[-1] == "send"                                    # no "typing…" after the reply
         after = len(api.typings)
         await settle()
-        assert len(api.typings) == after and OWNER not in rig.inlet._typing_tasks
+        assert len(api.typings) == after and OWNER not in rig.inlet._signs._tasks
 
     run_rig(rig, during)
 
@@ -2735,11 +2746,11 @@ def test_typing_stops_at_its_cap_when_the_end_is_never_seen() -> None:
     async def go() -> None:
         api = FakeApi()
         rig = Rig(api, FakeCreate())
-        rig.inlet._keep_typing(OWNER, "relay", telegram.TYPING_RELAY_SECS)
-        rig.inlet._keep_typing(OWNER, "relay", telegram.TYPING_RELAY_SECS)   # the same reason again: no second loop
+        rig.inlet._signs.keep_typing(OWNER, "relay", work_signs.TYPING_RELAY_SECS)
+        rig.inlet._signs.keep_typing(OWNER, "relay", work_signs.TYPING_RELAY_SECS)   # the same reason again: no second loop
         await settle(1000)
-        assert len(api.typings) == int(telegram.TYPING_RELAY_SECS // telegram.TYPING_EVERY_SECS)
-        assert OWNER not in rig.inlet._typing and OWNER not in rig.inlet._typing_tasks
+        assert len(api.typings) == int(work_signs.TYPING_RELAY_SECS // work_signs.TYPING_EVERY_SECS)
+        assert OWNER not in rig.inlet._signs._reasons and OWNER not in rig.inlet._signs._tasks
 
     asyncio.run(go())
 
@@ -2776,21 +2787,21 @@ def test_think_hard_keeps_its_own_typing_and_a_question_pauses_it() -> None:
         inlet = rig.inlet
         job = asyncio.ensure_future(inlet._think_hard("why", OWNER))
         await settle(10)                                                  # a few ticks (the fake sleep is instant)
-        assert "think" in inlet._typing[OWNER] and api.typings
+        assert "think" in inlet._signs._reasons[OWNER] and api.typings
         release.set()
         assert (await job)["answer"] == "42"
-        assert OWNER not in inlet._typing
+        assert OWNER not in inlet._signs._reasons
         # a question to the owner is not work: no "typing…" under it, and it comes back with the answer
-        inlet._keep_typing(OWNER, "turn", telegram.TYPING_TURN_SECS)
+        inlet._signs.keep_typing(OWNER, "turn", work_signs.TYPING_TURN_SECS)
         ask = asyncio.ensure_future(inlet._ask_user("Which one?", OWNER))
         await settle(10)
         waiting = len(api.typings)
         await settle(10)
-        assert len(api.typings) == waiting and OWNER not in inlet._typing
+        assert len(api.typings) == waiting and OWNER not in inlet._signs._reasons
         inlet._pending_answer.set_result("the red one")
         assert await ask == "the red one"
-        assert "turn" in inlet._typing[OWNER]
-        inlet._stop_typing(OWNER, "turn")
+        assert "turn" in inlet._signs._reasons[OWNER]
+        inlet._signs.stop_typing(OWNER, "turn")
 
     asyncio.run(go())
 
@@ -2804,7 +2815,7 @@ def test_a_relayed_line_types_until_claude_answers_asks_or_ends_its_turn() -> No
     rig = Rig(api, FakeCreate(), NO_DRAFTS, terminal=terminal, claude_sessions=lambda: ["/Users/g/repo"])
 
     def typing() -> bool:
-        return "relay" in rig.inlet._typing.get(OWNER, {})
+        return "relay" in rig.inlet._signs._reasons.get(OWNER, {})
 
     async def during() -> None:
         inlet = rig.inlet
@@ -2827,14 +2838,14 @@ def test_a_relayed_line_types_until_claude_answers_asks_or_ends_its_turn() -> No
         assert not typing()
         api.feed(update("2", update_id=5))
         await settle(20)
-        rig.now["t"] += telegram.ASKED_RECENTLY_SECS + 1
+        rig.now["t"] += inlet_relay.ASKED_RECENTLY_SECS + 1
         await inlet.relay_notification("permission_prompt", "Claude needs your input", True)
         assert not typing()
         api.feed(update("again", update_id=6))
         await settle(20)
         api.feed(update("claude off", update_id=7))
         await settle(20)
-        assert not typing() and OWNER not in inlet._typing_tasks
+        assert not typing() and OWNER not in inlet._signs._tasks
 
     run_rig(rig, during)
 
@@ -2848,7 +2859,7 @@ def _relay_rig(api: FakeApi, config: TelegramConfig = CFG, *, refresh: bool = Fa
         return ""
 
     async def sleep(secs: float) -> None:
-        if secs == telegram.DRAFT_REFRESH_SECS and not refresh:
+        if secs == work_signs.DRAFT_REFRESH_SECS and not refresh:
             await asyncio.Event().wait()                                  # until the loop is cancelled
         await asyncio.sleep(0)
 
@@ -2857,11 +2868,11 @@ def _relay_rig(api: FakeApi, config: TelegramConfig = CFG, *, refresh: bool = Fa
 
 
 def test_the_drafts_ship_on_and_the_switch_turns_them_off() -> None:
-    assert telegram.DRAFTS_DEFAULT is True and TelegramConfig().drafts is True
+    assert chat_config.DRAFTS_DEFAULT is True and TelegramConfig().drafts is True
     assert configured({}).drafts is True
     assert configured({"EVE_TELEGRAM_DRAFTS": "0"}).drafts is False
     assert configured({"EVE_TELEGRAM_DRAFTS": "off"}).drafts is False
-    assert telegram.DRAFT_REFRESH_SECS < 30                              # a draft is a 30-second preview
+    assert work_signs.DRAFT_REFRESH_SECS < 30                              # a draft is a 30-second preview
 
 
 def test_the_draft_request_is_an_empty_placeholder_with_a_draft_id() -> None:
@@ -2895,14 +2906,14 @@ def test_a_relayed_turn_shows_thinking_between_claudes_messages_until_it_ends() 
         await settle(20)
         # the bubble, not "typing…", and never Claude's words in a draft
         assert api.drafts and all(d == (OWNER, 1, "") for d in api.drafts)
-        assert inlet._thinking and "relay" not in inlet._typing.get(OWNER, {}) and not api.typings
+        assert inlet._signs._thinking and "relay" not in inlet._signs._reasons.get(OWNER, {}) and not api.typings
         await inlet.relay_text("Running them now.", "/Users/g/repo")      # Claude says a line, keeps working
         await asyncio.gather(*list(inlet._jobs))
         assert api.sent[-1] == (OWNER, "Running them now.")
         assert api.order[-2:] == ["send", "draft"]                         # the message cleared it: shown again
-        assert inlet._thinking
+        assert inlet._signs._thinking
         inlet.relay_turn_ended("/Users/g/repo")                           # the Stop hook
-        assert not inlet._thinking and inlet._draft_task is None
+        assert not inlet._signs._thinking and inlet._signs._draft_task is None
         before = len(api.drafts)
         await inlet.relay_text("All green.", "/Users/g/repo")             # the last words, flushed after the end
         await asyncio.gather(*list(inlet._jobs))
@@ -2912,21 +2923,21 @@ def test_a_relayed_turn_shows_thinking_between_claudes_messages_until_it_ends() 
         # the next line is a new turn with a new draft id; asking, waiting and "claude off" each end it
         api.feed(update("now ship it", update_id=3))
         await settle(20)
-        assert api.drafts[-1] == (OWNER, 2, "") and inlet._thinking
+        assert api.drafts[-1] == (OWNER, 2, "") and inlet._signs._thinking
         inlet.relay_tool_call("AskUserQuestion", "Ship now? (1. Yes / 2. No)")
-        assert not inlet._thinking
+        assert not inlet._signs._thinking
         api.feed(update("2", update_id=4))
         await settle(20)
-        assert inlet._thinking
-        rig.now["t"] += telegram.ASKED_RECENTLY_SECS + 1
+        assert inlet._signs._thinking
+        rig.now["t"] += inlet_relay.ASKED_RECENTLY_SECS + 1
         await inlet.relay_notification("permission_prompt", "Claude needs your input", True)
-        assert not inlet._thinking
+        assert not inlet._signs._thinking
         api.feed(update("again", update_id=5))
         await settle(20)
-        assert inlet._thinking
+        assert inlet._signs._thinking
         api.feed(update("claude off", update_id=6))
         await settle(20)
-        assert not inlet._thinking and inlet._draft_task is None and not api.typings
+        assert not inlet._signs._thinking and inlet._signs._draft_task is None and not api.typings
 
     run_rig(rig, during)
 
@@ -2935,11 +2946,11 @@ def test_the_thinking_draft_stops_at_its_cap_when_the_turn_end_is_never_seen() -
     async def go() -> None:
         api = FakeApi()
         rig = _relay_rig(api, refresh=True)
-        rig.inlet._start_thinking(OWNER)
-        rig.inlet._start_thinking(OWNER)                                  # again: one loop, not two
+        rig.inlet._signs.start_thinking(OWNER)
+        rig.inlet._signs.start_thinking(OWNER)                                  # again: one loop, not two
         await settle(1000)
-        assert len(api.drafts) == math.ceil(telegram.TYPING_RELAY_SECS / telegram.DRAFT_REFRESH_SECS)
-        assert {d[1] for d in api.drafts} == {1} and rig.inlet._draft_task is None
+        assert len(api.drafts) == math.ceil(work_signs.TYPING_RELAY_SECS / work_signs.DRAFT_REFRESH_SECS)
+        assert {d[1] for d in api.drafts} == {1} and rig.inlet._signs._draft_task is None
 
     asyncio.run(go())
 
@@ -2953,18 +2964,18 @@ def test_a_refused_draft_turns_drafts_off_and_typing_takes_over_with_nothing_los
         inlet = rig.inlet
         api.feed(update("run the tests", update_id=2))
         await settle(20)
-        assert not api.drafts and inlet._drafts_ok is False
-        assert "relay" in inlet._typing.get(OWNER, {}) and api.typings    # "typing…" for the time left
+        assert not api.drafts and inlet._signs._drafts_ok is False
+        assert "relay" in inlet._signs._reasons.get(OWNER, {}) and api.typings    # "typing…" for the time left
         await inlet.relay_text("All green.", "/Users/g/repo")
         await asyncio.gather(*list(inlet._jobs))
         assert api.sent[-1] == (OWNER, "All green.")                       # the words arrive as before
-        assert "relay" not in inlet._typing.get(OWNER, {})
+        assert "relay" not in inlet._signs._reasons.get(OWNER, {})
         api.fail_drafts = None                                             # off for the process: not tried again
         api.feed(update("next", update_id=3))
         await settle(20)
-        assert not api.drafts and "relay" in inlet._typing.get(OWNER, {})
+        assert not api.drafts and "relay" in inlet._signs._reasons.get(OWNER, {})
         inlet.relay_turn_ended("/Users/g/repo")
-        assert "relay" not in inlet._typing.get(OWNER, {})
+        assert "relay" not in inlet._signs._reasons.get(OWNER, {})
 
     run_rig(rig, during)
 
@@ -2977,13 +2988,13 @@ def test_a_draft_refused_after_a_message_still_leaves_the_message_sent() -> None
         inlet = rig.inlet
         api.feed(update("run the tests", update_id=2))
         await settle(20)
-        assert inlet._thinking
+        assert inlet._signs._thinking
         api.fail_drafts = BotApiError(429, "Too Many Requests: retry after 3")
         await inlet.relay_text("Halfway there.", "/Users/g/repo")
         await asyncio.gather(*list(inlet._jobs))
         assert api.sent[-1] == (OWNER, "Halfway there.")
-        assert inlet._drafts_ok is False and not inlet._thinking
-        assert "relay" in inlet._typing.get(OWNER, {})                     # the turn still shows work
+        assert inlet._signs._drafts_ok is False and not inlet._signs._thinking
+        assert "relay" in inlet._signs._reasons.get(OWNER, {})                     # the turn still shows work
 
     run_rig(rig, during)
 
@@ -3040,19 +3051,19 @@ def relay_rig(api: FakeApi, typed: list[str], **kw: Any) -> Rig:
 
 
 def test_a_tap_is_accepted_only_from_the_owner_in_their_private_chat() -> None:
-    ok, got = telegram.accept_tap(tap_update("k.1", message_id=7), CFG)
-    assert ok == OK and got == telegram.Tap(query_id="q1", chat_id=OWNER, user_id=OWNER, data="k.1", message_id=7)
-    assert telegram.accept_tap(tap_update("k.1", uid=STRANGER), CFG) == ("stranger", None)
-    assert telegram.accept_tap(tap_update("k.1", chat_id=-100, chat_type="group"), CFG) == ("not-private", None)
+    ok, got = chat_inbound.accept_tap(tap_update("k.1", message_id=7), CFG)
+    assert ok == OK and got == chat_inbound.Tap(query_id="q1", chat_id=OWNER, user_id=OWNER, data="k.1", message_id=7)
+    assert chat_inbound.accept_tap(tap_update("k.1", uid=STRANGER), CFG) == ("stranger", None)
+    assert chat_inbound.accept_tap(tap_update("k.1", chat_id=-100, chat_type="group"), CFG) == ("not-private", None)
     bot = tap_update("k.1")
     bot["callback_query"]["from"]["is_bot"] = True
-    assert telegram.accept_tap(bot, CFG) == ("bot", None)
-    assert telegram.accept_tap({"callback_query": {"id": 5}}, CFG)[0] == "malformed"
-    assert telegram.accept_tap(update("hi"), CFG) == ("not-a-tap", None)
+    assert chat_inbound.accept_tap(bot, CFG) == ("bot", None)
+    assert chat_inbound.accept_tap({"callback_query": {"id": 5}}, CFG)[0] == "malformed"
+    assert chat_inbound.accept_tap(update("hi"), CFG) == ("not-a-tap", None)
     game = tap_update("k.1")
     del game["callback_query"]["data"]
-    assert telegram.accept_tap(game, CFG)[1].data == ""               # answered "expired", never acted on
-    assert telegram.sender_id(tap_update("k.1", uid=STRANGER)) == STRANGER
+    assert chat_inbound.accept_tap(game, CFG)[1].data == ""               # answered "expired", never acted on
+    assert chat_inbound.sender_id(tap_update("k.1", uid=STRANGER)) == STRANGER
 
 
 def test_the_real_requests_poll_for_taps_send_inline_keys_edit_and_answer() -> None:
@@ -3085,12 +3096,12 @@ def test_the_real_requests_poll_for_taps_send_inline_keys_edit_and_answer() -> N
     assert methods["editMessageText"]["message_id"] == 77 and "Allowed." in methods["editMessageText"]["text"]
     assert methods["editMessageReplyMarkup"] == {"chat_id": OWNER, "message_id": 78, "reply_markup": {"inline_keyboard": []}}
     assert methods["answerCallbackQuery"]["callback_query_id"] == "q9"
-    assert len(methods["answerCallbackQuery"]["text"]) == telegram.MAX_TOAST_CHARS
+    assert len(methods["answerCallbackQuery"]["text"]) == bot_api.MAX_TOAST_CHARS
 
 
 def test_a_button_key_fits_callback_data_and_is_new_at_every_start() -> None:
     a, b = Rig(FakeApi(), FakeCreate()).inlet, Rig(FakeApi(), FakeCreate()).inlet
-    board = telegram._Keyboard(OWNER, telegram.ANSWER, list(telegram.ALLOW_DENY))
+    board = choices._Keyboard(OWNER, choices.ANSWER, list(choices.ALLOW_DENY))
     a._register(board)
     assert all(1 <= len(k.encode()) <= 64 for k in board.keys) and len(set(board.keys)) == 2
     assert a._tap_gen != b._tap_gen                                   # a restart's keys are unknown to the next
@@ -3113,7 +3124,7 @@ def test_allow_and_deny_buttons_answer_a_permission_and_the_prompt_says_what_was
         assert api.answered[-1] == ("q1", "Allowed.")
         assert api.edits[-1] == (message_id, "```\nrm -rf build/\n```\n\nAllowed.")    # the buttons are gone
         await tap(rig, key, message_id)                               # the same button again: spent
-        assert api.answered[-1][1] == telegram.TAP_EXPIRED_LINE and api.dropped[-1] == message_id
+        assert api.answered[-1][1] == chat_lines.TAP_EXPIRED_LINE and api.dropped[-1] == message_id
         # Deny, then silence: each prompt ends saying so
         ask = asyncio.ensure_future(rig.inlet.decide_permission("Bash", "sudo reboot"))
         await jobs(rig)
@@ -3122,7 +3133,7 @@ def test_allow_and_deny_buttons_answer_a_permission_and_the_prompt_says_what_was
         rig.inlet._permission_timeout = 0.01
         assert await rig.inlet.decide_permission("Bash", "sleep 1") is None
         await jobs(rig)
-        assert api.edits[-1][1].endswith(telegram.PERMISSION_DEFERRED_LINE)
+        assert api.edits[-1][1].endswith(chat_lines.PERMISSION_DEFERRED_LINE)
         assert rig.create.requests == [] and typed == []
         await rig.inlet._shutdown()
 
@@ -3187,10 +3198,10 @@ def test_turning_the_relay_off_settles_a_waiting_permission_prompt_for_the_mac_d
         await dispatch(rig, off, update_id=5)
         assert await ask is None                                      # no answer here: the Mac dialog decides
         await jobs(rig)
-        assert api.edits[-1] == (message_id, "```\nrm -rf ~/work\n```\n\n" + telegram.PERMISSION_DEFERRED_LINE)
+        assert api.edits[-1] == (message_id, "```\nrm -rf ~/work\n```\n\n" + chat_lines.PERMISSION_DEFERRED_LINE)
         assert not rig.inlet._awaiting_answer and rig.inlet._permission_future is None
         await tap(rig, key, message_id)                               # a late Allow tap is spent
-        assert api.answered[-1][1] == telegram.TAP_EXPIRED_LINE
+        assert api.answered[-1][1] == chat_lines.TAP_EXPIRED_LINE
         if off == "claude off":
             await dispatch(rig, "ok, what's on my calendar today", update_id=6)
             assert len(rig.create.requests) == 1 and typed == []      # eve's turn: the message is not lost
@@ -3289,7 +3300,7 @@ def test_a_button_from_before_a_restart_or_unknown_is_answered_expired_and_does_
         await tap(rig, "0ld0ld.1", 555)
         await tap(rig, "", 556)
         assert not ask.done()
-        assert api.answered == [("q1", telegram.TAP_EXPIRED_LINE)] * 2 and api.dropped == [555, 556]
+        assert api.answered == [("q1", chat_lines.TAP_EXPIRED_LINE)] * 2 and api.dropped == [555, 556]
         ask.cancel()
         await rig.inlet._shutdown()
 
@@ -3320,7 +3331,7 @@ def test_a_tap_that_breaks_nothing_in_the_poll_loop() -> None:
     ("Codex: Pick one\nReply: blue; red.", []),
 ])
 def test_only_questions_with_known_answers_get_buttons(question: str, labels: list[str]) -> None:
-    assert [c.label for c in telegram.answer_choices(question)] == labels
+    assert [c.label for c in choices.answer_choices(question)] == labels
 
 
 def test_a_yes_no_task_question_gets_buttons_and_a_free_one_is_answered_in_words() -> None:
@@ -3328,9 +3339,9 @@ def test_a_yes_no_task_question_gets_buttons_and_a_free_one_is_answered_in_words
         api = FakeApi()
         rig = Rig(api, FakeCreate())
         asked = asyncio.ensure_future(rig.inlet._ask_user("Create the event Lunch?\n\nyes / no?", OWNER,
-                                                          title=telegram.APP_ASKS_TITLE))
+                                                          title=chat_lines.APP_ASKS_TITLE))
         await jobs(rig)
-        assert api.buttons[-1] == ["Allow", "Deny"] and api.titled[-1][0] == telegram.APP_ASKS_TITLE
+        assert api.buttons[-1] == ["Allow", "Deny"] and api.titled[-1][0] == chat_lines.APP_ASKS_TITLE
         await tap(rig, api.key("Deny")[1], api.keyboards[-1][0])
         assert await asked == "no"
         await jobs(rig)
@@ -3341,7 +3352,7 @@ def test_a_yes_no_task_question_gets_buttons_and_a_free_one_is_answered_in_words
         await dispatch(rig, "only if it is under 20 dollars", update_id=8)
         assert await asked == "only if it is under 20 dollars"
         await jobs(rig)
-        assert api.edits[-1][1].endswith(telegram.ANSWERED_LINE)
+        assert api.edits[-1][1].endswith(chat_lines.ANSWERED_LINE)
         assert rig.create.requests == []                             # and that answer was not a new turn too
         asked = asyncio.ensure_future(rig.inlet._ask_user("Which account?", OWNER))
         await jobs(rig)
@@ -3364,8 +3375,8 @@ def test_an_unanswered_question_with_buttons_says_so_and_loses_them() -> None:
         rig = Rig(api, FakeCreate(), config=dataclasses_replace(CFG, ask_timeout_secs=0.01))
         answer = await rig.inlet._ask_user("Reply yes or no.", OWNER)
         await jobs(rig)
-        assert answer.startswith("no (no answer") and api.sent[-1] == (OWNER, telegram.UNANSWERED_LINE)
-        assert api.edits[-1][1].endswith(telegram.UNANSWERED_LINE) and rig.inlet._taps == {}
+        assert answer.startswith("no (no answer") and api.sent[-1] == (OWNER, chat_lines.UNANSWERED_LINE)
+        assert api.edits[-1][1].endswith(chat_lines.UNANSWERED_LINE) and rig.inlet._taps == {}
         await rig.inlet._shutdown()
 
     asyncio.run(go())
@@ -3391,7 +3402,7 @@ def test_composio_asks_with_allow_and_deny_and_a_tap_decides() -> None:
         args = {"tools": [{"tool_slug": "GOOGLEDRIVE_DELETE_FILE", "arguments": {"file_id": "x"}}]}
         result = asyncio.ensure_future(rig.inlet._app_tool("COMPOSIO_MULTI_EXECUTE_TOOL", args, OWNER))
         await jobs(rig)
-        assert api.buttons[-1] == ["Allow", "Deny"] and api.titled[-1][0] == telegram.APP_ASKS_TITLE
+        assert api.buttons[-1] == ["Allow", "Deny"] and api.titled[-1][0] == chat_lines.APP_ASKS_TITLE
         await tap(rig, api.key("Allow")[1], api.keyboards[-1][0])
         assert (await result) == {"ok": True} and apps.ran == ["COMPOSIO_MULTI_EXECUTE_TOOL"]
         await rig.inlet._shutdown()
@@ -3558,7 +3569,7 @@ def test_a_relayed_questions_options_are_buttons_that_type_the_number() -> None:
         await jobs(rig)
         assert typed == ["2", "2"] and message_id in api.dropped
         await tap(rig, key, message_id)
-        assert typed == ["2", "2"] and api.answered[-1][1] == telegram.TAP_EXPIRED_LINE
+        assert typed == ["2", "2"] and api.answered[-1][1] == chat_lines.TAP_EXPIRED_LINE
         # several questions at once are answered in turn in the terminal: no buttons
         rig.inlet.relay_tool_call("AskUserQuestion", "A? (1. x / 2. y) | B? (1. z / 2. w)")
         await jobs(rig)
@@ -3569,17 +3580,17 @@ def test_a_relayed_questions_options_are_buttons_that_type_the_number() -> None:
         message_id, key = api.key("1. Yes")
         await dispatch(rig, "claude off", update_id=12)
         await tap(rig, key, message_id)
-        assert typed == ["2", "2"] and api.answered[-1][1] == telegram.TAP_EXPIRED_LINE
+        assert typed == ["2", "2"] and api.answered[-1][1] == chat_lines.TAP_EXPIRED_LINE
         await rig.inlet._shutdown()
 
     asyncio.run(go())
 
 
 def test_question_options_are_read_only_from_one_numbered_question() -> None:
-    assert telegram.question_options("Which? (1. A / B / 2. C)") == [(1, "A / B"), (2, "C")]
-    assert telegram.question_options("Which? (1. A)") == [(1, "A")]
-    assert telegram.question_options("Which? (2. A / 3. B)") == []
-    assert telegram.question_options("Just a question?") == []
+    assert choices.question_options("Which? (1. A / B / 2. C)") == [(1, "A / B"), (2, "C")]
+    assert choices.question_options("Which? (1. A)") == [(1, "A")]
+    assert choices.question_options("Which? (2. A / 3. B)") == []
+    assert choices.question_options("Just a question?") == []
 
 
 def test_the_claude_on_picker_is_inline_and_a_tap_joins_exactly_as_typing_does() -> None:
@@ -3591,7 +3602,7 @@ def test_the_claude_on_picker_is_inline_and_a_tap_joins_exactly_as_typing_does()
         message_id, key = api.key("era-maker")
         await tap(rig, key, message_id)
         assert rig.inlet.claude and rig.inlet._relay_pin == "/r/era-maker"
-        assert api.sent[-1] == (OWNER, telegram.CLAUDE_ON_LINE) and api.dropped[-1] == message_id
+        assert api.sent[-1] == (OWNER, chat_lines.CLAUDE_ON_LINE) and api.dropped[-1] == message_id
         assert api.answered[-1] == ("q1", "era-maker")
         await rig.inlet._shutdown()
 
@@ -3616,7 +3627,7 @@ def test_the_new_claude_tree_is_inline_and_an_old_steps_button_has_expired(tmp_p
         await tap(rig, api.key("Personal")[1], first)
         assert len(api.keyboards) == 2 and rig.inlet._launch is not None
         await tap(rig, work, first)                                    # the first step's button: spent
-        assert api.answered[-1][1] == telegram.TAP_EXPIRED_LINE
+        assert api.answered[-1][1] == chat_lines.TAP_EXPIRED_LINE
         await tap(rig, api.key("Cancel")[1], api.keyboards[-1][0])     # the typed word's own path
         assert rig.inlet._launch is None and opened == []
         await rig.inlet._shutdown()
@@ -3668,9 +3679,9 @@ def test_a_tasks_steps_edit_one_progress_message_and_the_result_replies_to_the_r
 
     run_rig(rig, during)
     assert api.sent == [(OWNER, ON_IT_LINE), (OWNER, "Calculator is open.")]
-    assert api.titled[-1][0] == telegram.TASK_DONE_TITLE
+    assert api.titled[-1][0] == chat_lines.TASK_DONE_TITLE
     assert api.replies == [("Calculator is open.", 31)]                    # a new message, replying to the request
-    assert api.edits[-1][1].endswith(telegram.PROGRESS_DONE_LINE) and api.edit_keyboards[-1][1] is None
+    assert api.edits[-1][1].endswith(chat_lines.PROGRESS_DONE_LINE) and api.edit_keyboards[-1][1] is None
     assert any("Opening Calculator" in " ".join(c["lines"]) for c in captions)   # the robot still acts it out
 
 
@@ -3711,10 +3722,10 @@ def test_the_stop_button_does_what_texting_stop_does() -> None:
         await settle()
         assert not rig.inlet.task_running and rig.agents[0].cancel_reason == "stopped from Telegram"
         assert api.answered[-1] == ("q1", "Stop") and progress_id in api.dropped
-        assert api.edits[-1] == (progress_id, ON_IT_LINE + "\n\n" + telegram.PROGRESS_STOPPED_LINE)
+        assert api.edits[-1] == (progress_id, ON_IT_LINE + "\n\n" + chat_lines.PROGRESS_STOPPED_LINE)
         rig.inlet._dispatch(tap_update(key, message_id=progress_id, query_id="q2"))  # a second tap: spent
         await settle()
-        assert api.answered[-1] == ("q2", telegram.TAP_EXPIRED_LINE)
+        assert api.answered[-1] == ("q2", chat_lines.TAP_EXPIRED_LINE)
 
     run_rig(rig, during)
     assert api.sent == [(OWNER, ON_IT_LINE), (OWNER, STOPPED_LINE)]       # as "stop" typed: no result line
@@ -3828,7 +3839,7 @@ def test_a_working_closing_edit_shows_the_last_step_and_sends_nothing_extra() ->
 
     run_rig(rig, during)
     assert api.sent == [(OWNER, ON_IT_LINE), (OWNER, "Calculator is open.")]
-    assert api.edits[-1][1] == ON_IT_LINE + "\n\n- Clicked Pay\n\n" + telegram.PROGRESS_DONE_LINE
+    assert api.edits[-1][1] == ON_IT_LINE + "\n\n- Clicked Pay\n\n" + chat_lines.PROGRESS_DONE_LINE
 
 
 def test_a_flush_already_sending_steps_is_waited_for_not_cancelled() -> None:
@@ -3920,7 +3931,7 @@ def test_a_free_task_question_opens_the_reply_box() -> None:
               agent_kw={"ask": "Which address should I use?", "final": "Sent."})
 
     async def during() -> None:
-        assert api.force_replies == [("Which address should I use?", telegram.ASK_PLACEHOLDER)]
+        assert api.force_replies == [("Which address should I use?", chat_lines.ASK_PLACEHOLDER)]
         api.feed(update("sam@example.com", update_id=2))
         await settle()
         rig.agents[0].release.set()
@@ -3951,7 +3962,7 @@ def test_the_codex_stop_button_interrupts_and_a_steer_keeps_the_progress_message
         opened = len(api.sent)
         await dispatch(rig, "and the docs", update_id=4)                 # steers the running turn
         assert codex.sent == ["fix the tests", "and the docs"] and len(api.sent) == opened   # no line
-        assert api.reactions[-1] == (OWNER, 4, telegram.DELIVERED_REACTION)   # a 👍, not the line
+        assert api.reactions[-1] == (OWNER, 4, chat_lines.DELIVERED_REACTION)   # a 👍, not the line
         assert api.key("Stop") == (progress_id, key)                      # no second progress message
         await tap(rig, key, progress_id)
         assert codex.stops == 1 and api.sent[-1] == (OWNER, "Stop requested in Codex.")
@@ -3959,7 +3970,7 @@ def test_the_codex_stop_button_interrupts_and_a_steer_keeps_the_progress_message
         await settle()
         assert api.replies[-1] == ("Codex stopped.", 3)
         # the progress message closes as stopped, not finished
-        assert api.edits[-1] == (progress_id, "Sent to Codex.\n\n" + telegram.PROGRESS_STOPPED_LINE)
+        assert api.edits[-1] == (progress_id, "Sent to Codex.\n\n" + chat_lines.PROGRESS_STOPPED_LINE)
         await dispatch(rig, "codex off")
         await rig.inlet._shutdown()
 
@@ -3980,7 +3991,7 @@ def test_a_codex_steer_whose_thumb_is_refused_says_sent_to_codex() -> None:
         codex.running = True
         await dispatch(rig, "and the docs", update_id=4)
         assert codex.sent == ["fix the tests", "and the docs"]
-        assert api.sent[opened:] == [(OWNER, telegram.CODEX_SENT_LINE)]
+        assert api.sent[opened:] == [(OWNER, chat_lines.CODEX_SENT_LINE)]
         await dispatch(rig, "codex off")
         await rig.inlet._shutdown()
 
@@ -3995,9 +4006,9 @@ def test_codex_off_closes_an_open_progress_message() -> None:
         await dispatch(rig, "fix the tests")
         progress_id, key = api.key("Stop")
         await dispatch(rig, "codex off")
-        assert api.edits[-1] == (progress_id, "Sent to Codex.\n\n" + telegram.PROGRESS_CLOSED_LINE)
+        assert api.edits[-1] == (progress_id, "Sent to Codex.\n\n" + chat_lines.PROGRESS_CLOSED_LINE)
         await tap(rig, key, progress_id)
-        assert api.answered[-1][1] == telegram.TAP_EXPIRED_LINE and codex.stops == 0
+        assert api.answered[-1][1] == chat_lines.TAP_EXPIRED_LINE and codex.stops == 0
         await rig.inlet._shutdown()
 
     asyncio.run(go())
@@ -4022,7 +4033,7 @@ def test_a_tasks_stop_button_stops_the_task_even_inside_a_codex_chat() -> None:
         rig.agents[0].release.set()
         await settle()
         assert not rig.inlet.task_running
-        assert api.edits[-1] == (progress_id, ON_IT_LINE + "\n\n" + telegram.PROGRESS_STOPPED_LINE)
+        assert api.edits[-1] == (progress_id, ON_IT_LINE + "\n\n" + chat_lines.PROGRESS_STOPPED_LINE)
         await dispatch(rig, "codex off")
         await rig.inlet._shutdown()
 
@@ -4057,7 +4068,7 @@ def test_a_step_too_long_for_the_message_goes_whole_as_its_own_message() -> None
         await codex.emit(huge)
         await jobs(rig)
         assert (OWNER, huge.strip()) in api.sent                          # whole, as a message of its own
-        assert api.edits[-1] == (progress_id, "Sent to Codex.\n\n- " + telegram.PROGRESS_LONG_STEP_LINE)
+        assert api.edits[-1] == (progress_id, "Sent to Codex.\n\n- " + chat_lines.PROGRESS_LONG_STEP_LINE)
         await dispatch(rig, "codex off")
         await rig.inlet._shutdown()
 
@@ -4077,7 +4088,7 @@ def test_steps_scroll_off_near_the_limit_and_none_is_lost() -> None:
         await jobs(rig)
         shown = api.edits[-1][1]
         assert api.edits[-1][0] == progress_id
-        assert len(telegram.fmt.compose(shown)) <= telegram.MAX_PROGRESS_CHARS
+        assert len(fmt.compose(shown)) <= inlet_tasks.MAX_PROGRESS_CHARS
         assert "step 0:" not in shown and ("- " + steps[-1]) in shown       # the oldest scrolled off
         sent = [text for _, text in api.sent]
         for step in steps:                                                 # every step reached the phone
@@ -4292,7 +4303,7 @@ def test_an_image_is_refused_while_a_question_with_buttons_waits_and_no_relay_is
     async def go() -> None:
         api = FakeApi()
         rig = Rig(api, FakeCreate())
-        ask = asyncio.ensure_future(rig.inlet._ask_user("Delete the draft? yes / no?", OWNER, choices=telegram.ALLOW_DENY))
+        ask = asyncio.ensure_future(rig.inlet._ask_user("Delete the draft? yes / no?", OWNER, choices=choices.ALLOW_DENY))
         await jobs(rig)
         rig.inlet._handle(telegram.Inbound(OWNER, OWNER, "", media.Attachment("f"), message_id=9))
         await jobs(rig)
@@ -4335,7 +4346,7 @@ def test_claude_off_during_a_codex_chat_leaves_its_steps_and_result_flowing() ->
         await codex.done("Here is the answer.")
         await settle()
         assert api.titled[-1] == ("Codex", "eve", "Here is the answer.")
-        assert api.edits[-1][1].endswith(telegram.PROGRESS_DONE_LINE) and "Reading the tests" in api.edits[-1][1]
+        assert api.edits[-1][1].endswith(chat_lines.PROGRESS_DONE_LINE) and "Reading the tests" in api.edits[-1][1]
         await rig.inlet._shutdown()
 
     asyncio.run(go())
@@ -4394,7 +4405,7 @@ def _typing_relay_rig(api: FakeApi, typed: list[str], **kw: Any) -> Rig:
         return ""
 
     async def sleep(secs: float) -> None:
-        if secs == telegram.TYPING_EVERY_SECS:
+        if secs == work_signs.TYPING_EVERY_SECS:
             await asyncio.Event().wait()
         await asyncio.sleep(0)
 
@@ -4412,15 +4423,15 @@ def test_a_relay_typing_that_ended_while_a_question_waited_does_not_come_back_af
         api, typed = FakeApi(), []
         rig = _typing_relay_rig(api, typed)
         await dispatch(rig, "run the tests", update_id=3)
-        assert "relay" in rig.inlet._typing[OWNER]
-        rig.inlet._keep_typing(OWNER, "turn", 60)
+        assert "relay" in rig.inlet._signs._reasons[OWNER]
+        rig.inlet._signs.keep_typing(OWNER, "turn", 60)
         question = asyncio.ensure_future(rig.inlet._ask_user("Which account?", OWNER))
         await jobs(rig)
-        assert OWNER not in rig.inlet._typing                         # nothing under the question
+        assert OWNER not in rig.inlet._signs._reasons                         # nothing under the question
         rig.inlet.relay_turn_ended("/Users/g/repo")                   # Claude finished while it waited
         await dispatch(rig, "work", update_id=4)
         assert await question == "work"
-        assert set(rig.inlet._typing.get(OWNER, {})) == {"turn"}      # eve's own turn resumes; the relay's does not
+        assert set(rig.inlet._signs._reasons.get(OWNER, {})) == {"turn"}      # eve's own turn resumes; the relay's does not
         await rig.inlet._shutdown()
 
     asyncio.run(go())
@@ -4432,21 +4443,21 @@ def test_a_question_asked_under_another_resumes_no_typing_and_the_outer_answer_r
     async def go() -> None:
         api, typed = FakeApi(), []
         rig = _typing_relay_rig(api, typed)
-        rig.inlet._keep_typing(OWNER, "task", 60)
+        rig.inlet._signs.keep_typing(OWNER, "task", 60)
         outer = asyncio.ensure_future(rig.inlet._ask_user("Which account?", OWNER))
         await jobs(rig)
-        rig.inlet._keep_typing(OWNER, "turn", 60)
+        rig.inlet._signs.keep_typing(OWNER, "turn", 60)
         inner = asyncio.ensure_future(rig.inlet._ask_user("Which folder?", OWNER))
         await jobs(rig)
-        assert OWNER not in rig.inlet._typing
+        assert OWNER not in rig.inlet._signs._reasons
         await dispatch(rig, "docs", update_id=3)
         assert await inner == "docs"
-        assert OWNER not in rig.inlet._typing                         # the outer question still waits
-        rig.inlet._stop_typing(OWNER, "task")                         # the task ended while it waited
+        assert OWNER not in rig.inlet._signs._reasons                         # the outer question still waits
+        rig.inlet._signs.stop_typing(OWNER, "task")                         # the task ended while it waited
         await dispatch(rig, "work", update_id=4)
         assert await outer == "work"
-        assert set(rig.inlet._typing.get(OWNER, {})) == {"turn"}      # the ended reason does not come back
-        assert OWNER not in rig.inlet._paused_typing
+        assert set(rig.inlet._signs._reasons.get(OWNER, {})) == {"turn"}      # the ended reason does not come back
+        assert OWNER not in rig.inlet._signs._paused
         await rig.inlet._shutdown()
 
     asyncio.run(go())
@@ -4461,11 +4472,11 @@ def test_a_stop_from_a_session_eve_does_not_know_leaves_the_joined_sessions_bubb
         rig.inlet._relay_to("/Users/g/repo")
         rig.inlet._chat_id = OWNER
         await dispatch(rig, "run the tests", update_id=3)
-        assert rig.inlet._thinking
+        assert rig.inlet._signs._thinking
         rig.inlet.relay_turn_ended("")
-        assert rig.inlet._thinking
+        assert rig.inlet._signs._thinking
         rig.inlet.relay_turn_ended("/Users/g/repo")                   # the control: its own Stop ends it
-        assert not rig.inlet._thinking
+        assert not rig.inlet._signs._thinking
         await rig.inlet._shutdown()
 
     asyncio.run(go())
@@ -4477,10 +4488,10 @@ def test_claude_on_opening_the_picker_ends_the_last_sessions_typing() -> None:
         api, typed = FakeApi(), []
         rig = _typing_relay_rig(api, typed, claude_sessions=lambda: ["/Users/g/repo", "/Users/g/other"])
         await dispatch(rig, "run the tests", update_id=3)
-        assert "relay" in rig.inlet._typing[OWNER]
+        assert "relay" in rig.inlet._signs._reasons[OWNER]
         await dispatch(rig, "claude on", update_id=4)
-        assert rig.inlet.claude is False and api.sent[-1][1] == telegram.CLAUDE_PICK_LINE
-        assert "relay" not in rig.inlet._typing.get(OWNER, {})
+        assert rig.inlet.claude is False and api.sent[-1][1] == chat_lines.CLAUDE_PICK_LINE
+        assert "relay" not in rig.inlet._signs._reasons.get(OWNER, {})
         await rig.inlet._shutdown()
 
     asyncio.run(go())
@@ -4509,7 +4520,7 @@ def test_a_quick_turn_that_ends_while_the_receipt_is_on_its_way_leaves_no_bubble
         rig.inlet.relay_turn_ended("/Users/g/repo")                   # the answer came before the 👍 landed
         api.gate.set()
         await jobs(rig)
-        assert api.reactions[-1][2] == telegram.TYPED_REACTION and not rig.inlet._thinking
+        assert api.reactions[-1][2] == chat_lines.TYPED_REACTION and not rig.inlet._signs._thinking
         await rig.inlet._shutdown()
 
     asyncio.run(go())
@@ -4528,8 +4539,8 @@ def test_a_question_whose_asker_went_away_does_not_claim_it_was_taken_as_a_no() 
         ask.cancel()
         await asyncio.gather(ask, return_exceptions=True)
         await jobs(rig)
-        assert api.edits[-1][1].endswith(telegram.ASK_CLOSED_LINE)
-        assert telegram.UNANSWERED_LINE not in api.edits[-1][1]
+        assert api.edits[-1][1].endswith(chat_lines.ASK_CLOSED_LINE)
+        assert chat_lines.UNANSWERED_LINE not in api.edits[-1][1]
         # A restart during a question: nothing is left running after _shutdown
         asyncio.ensure_future(rig.inlet._ask_user("Open Chrome? yes / no?", OWNER))
         await jobs(rig)
@@ -4579,7 +4590,7 @@ def test_a_restart_closes_an_open_progress_message_and_its_stop_button() -> None
         rig.inlet._task_progress = rig.inlet._open_progress(OWNER, ON_IT_LINE, lambda cid: None)
         await jobs(rig)
         await rig.inlet._shutdown()
-        assert api.edits[-1] == (api.message_id, ON_IT_LINE + "\n\n" + telegram.PROGRESS_STOPPED_LINE)
+        assert api.edits[-1] == (api.message_id, ON_IT_LINE + "\n\n" + chat_lines.PROGRESS_STOPPED_LINE)
         assert api.edit_keyboards[-1][1] is None
 
     asyncio.run(go())
@@ -4625,8 +4636,8 @@ def test_a_codex_send_that_fails_closes_its_progress_message() -> None:
         await dispatch(rig, "and the docs", update_id=8)
         second = api.message_id
         closed = dict(api.edits)
-        assert closed[first].endswith(telegram.PROGRESS_CLOSED_LINE)
-        assert closed[second].endswith(telegram.CODEX_NOT_SENT_LINE)
+        assert closed[first].endswith(chat_lines.PROGRESS_CLOSED_LINE)
+        assert closed[second].endswith(chat_lines.CODEX_NOT_SENT_LINE)
         assert rig.inlet._codex_chat is None and rig.inlet._codex_progress is None
         await rig.inlet._shutdown()
 
@@ -4642,7 +4653,7 @@ def test_a_codex_disconnect_noticed_at_the_next_message_closes_the_open_progress
         progress_id = api.message_id
         codex.connected = False                                        # the app-server went away
         await dispatch(rig, "and the docs", update_id=8)
-        assert dict(api.edits)[progress_id].endswith(telegram.PROGRESS_CLOSED_LINE)
+        assert dict(api.edits)[progress_id].endswith(chat_lines.PROGRESS_CLOSED_LINE)
         await rig.inlet._shutdown()
 
     asyncio.run(go())
@@ -4704,7 +4715,7 @@ def test_a_step_during_the_first_send_waits_out_its_second_before_the_edit() -> 
         api.gate.set()
         await jobs(rig)
         (_, sent_at), (_, edited_at) = api.stamps[0], api.stamps[1]
-        assert edited_at - sent_at >= telegram.PROGRESS_EDIT_SECS
+        assert edited_at - sent_at >= inlet_tasks.PROGRESS_EDIT_SECS
         await rig.inlet._shutdown()
 
     asyncio.run(go())
@@ -4718,7 +4729,7 @@ def test_a_delivered_image_whose_thumbs_up_fails_does_not_keep_its_eyes() -> Non
 
     class NoThumbs(FakeApi):
         async def react(self, chat_id: int, message_id: int, emoji: str) -> None:
-            if emoji == telegram.DELIVERED_REACTION:
+            if emoji == chat_lines.DELIVERED_REACTION:
                 raise BotApiError(400, "Bad Request: REACTION_INVALID")
             await super().react(chat_id, message_id, emoji)
 
@@ -4731,7 +4742,7 @@ def test_a_delivered_image_whose_thumbs_up_fails_does_not_keep_its_eyes() -> Non
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr(media, "save", lambda image: tmp / "photo.jpg")
             await rig.inlet._image(telegram.Inbound(OWNER, OWNER, "look", media.Attachment("f"), message_id=5), "claude", 0)
-        assert typed and [e for _, _, e in api.reactions] == [telegram.SEEN_REACTION, ""]
+        assert typed and [e for _, _, e in api.reactions] == [chat_lines.SEEN_REACTION, ""]
         assert api.sent[-1] == (OWNER, "Typed.")                      # the line stands for the 👍
         await rig.inlet._shutdown()
 
@@ -4754,7 +4765,7 @@ def test_a_round_that_stars_a_fact_and_keeps_a_note_says_where_the_note_went(tmp
     rig = Rig(api, FakeCreate(both), vault=vault, memory=FakeMemory(tmp_path))
     asyncio.run(rig.inlet._turn(telegram.Inbound(OWNER, OWNER, "todo: buy milk, and remember I like ramen",
                                                  message_id=4)))
-    assert api.reactions == [(OWNER, 4, telegram.STAR_REACTION)]
+    assert api.reactions == [(OWNER, 4, chat_lines.STAR_REACTION)]
     assert len(api.sent) == 1 and api.sent[0][1].startswith("Added to the todo list (")
     assert len(rig.create.requests) == 1
 
@@ -4851,7 +4862,7 @@ def test_with_no_memory_the_instructions_are_the_old_ones_but_for_the_clock(monk
             if vault:
                 legacy += "\n\n" + second_brain.INSTRUCTIONS_BLOCK
             if apps:                                       # no direct app up: no sentence about them
-                legacy += telegram.APPS_BLOCK + telegram.APPS_BLOCK_REST
+                legacy += prompts.APPS_BLOCK + prompts.APPS_BLOCK_REST
             body = telegram.request(CFG, [telegram.message_item("user", "hi")], app_tools=apps, vault=vault)
             assert body["instructions"] == legacy.replace(CLOCK, "")
             assert "CLOCK-SNAPSHOT" in legacy and "CLOCK-SNAPSHOT" not in body["instructions"]
@@ -4897,10 +4908,10 @@ def test_two_requests_five_seconds_apart_have_identical_instructions(monkeypatch
     b = telegram.request(CFG, items, **kw)
     assert a["instructions"] == b["instructions"] and a["tools"] == b["tools"]
     assert _developer(a) != _developer(b)                                  # the control: the clock did move
-    assert a["prompt_cache_key"] == b["prompt_cache_key"] == telegram.PROMPT_CACHE_KEY == "eve-telegram"
+    assert a["prompt_cache_key"] == b["prompt_cache_key"] == model_call.PROMPT_CACHE_KEY == "eve-telegram"
     # most stable first: instructions, profile, vault, then today last (it only grows)
     ins = a["instructions"]
-    assert ins.startswith(telegram.INSTRUCTIONS) and ins.endswith(telegram.TODAY_HEADER + today)
+    assert ins.startswith(telegram.INSTRUCTIONS) and ins.endswith(prompts.TODAY_HEADER + today)
     assert ins.index(profile) < ins.index(second_brain.INSTRUCTIONS_BLOCK) < ins.index(today)
 
 
@@ -5012,7 +5023,7 @@ def test_a_voice_line_said_between_two_texts_is_in_the_second_turns_today_block(
     first, second = rig.create.requests
     assert "dentist" not in first["instructions"]
     assert "(spoken) Owner: I moved the dentist to Thursday" in second["instructions"]
-    assert second["instructions"].index(telegram.TODAY_HEADER) < second["instructions"].index("dentist")
+    assert second["instructions"].index(prompts.TODAY_HEADER) < second["instructions"].index("dentist")
 
 
 @pytest.mark.parametrize("commands", [0, 2])
@@ -5038,7 +5049,7 @@ def test_no_line_of_the_history_is_repeated_in_the_today_block_and_none_is_lost(
     asyncio.run(go())
     last = rig.create.requests[-1]
     history = [i["content"][0]["text"] for i in last["input"] if i["role"] in ("user", "assistant")]
-    block = last["instructions"].split(telegram.TODAY_HEADER, 1)[1]
+    block = last["instructions"].split(prompts.TODAY_HEADER, 1)[1]
     said = [ln["text"] for ln in memory.said() if ln["kind"] == "say"][:-1]   # the last reply came after it
     for text in said:
         shown = sum(1 for h in history if h == text) + sum(1 for row in block.split("\n") if row.endswith(": " + text))
@@ -5054,12 +5065,12 @@ def test_the_memory_tools_are_offered_whenever_memory_is_lent_even_with_no_profi
     asyncio.run(rig.inlet._turn(_in("hi")))
     body = rig.create.requests[0]
     assert [t.get("name") for t in body["tools"]][:len(own) + len(names)] == own + names   # a stable order
-    assert telegram.MEMORY_HINT in body["instructions"] and telegram.PROFILE_HEADER not in body["instructions"]
+    assert prompts.MEMORY_HINT in body["instructions"] and prompts.PROFILE_HEADER not in body["instructions"]
     # with a profile: the page under its header, and the same tools
     rig = Rig(FakeApi(), FakeCreate(say("ok")), memory=FakeMemory(tmp_path / "b", profile="# The owner\n- Tea"))
     asyncio.run(rig.inlet._turn(_in("hi")))
     body = rig.create.requests[0]
-    assert telegram.PROFILE_HEADER + "\n# The owner\n- Tea" in body["instructions"]
+    assert prompts.PROFILE_HEADER + "\n# The owner\n- Tea" in body["instructions"]
     assert all(name in [t.get("name") for t in body["tools"]] for name in names)
     # the control: no memory, no memory tools
     rig = Rig(FakeApi(), FakeCreate(say("ok")))
@@ -5123,7 +5134,7 @@ def test_think_hard_is_told_the_profile_and_today(tmp_path: Path) -> None:
     assert question == "run tomorrow?"
     assert context.startswith("# The owner\n- Runs on Tuesdays\n\n")
     assert "(texted) Owner: I ran today. Should I run tomorrow?" in context
-    assert len(context) <= telegram.THINK_CONTEXT_CHARS
+    assert len(context) <= inlet_history.THINK_CONTEXT_CHARS
     assert [ln["tool"] for ln in memory.said() if ln["kind"] == "tool"] == ["think_hard"]
     # the control: no memory, and a thinker that takes only the question is asked exactly as before
     asked: list[str] = []
@@ -5158,7 +5169,7 @@ def test_a_picture_with_web_app_buttons_goes_as_one_multipart_send_photo() -> No
     body = seen["body"]
     assert b"\xff\xd8jpeg-bytes" in body and b'filename="app.jpg"' in body
     assert "✅ Habit Tracker is ready.".encode() in body                               # the app's icon is kept
-    assert b"c" * (telegram.MAX_CAPTION_CHARS - 26) in body and b"c" * 2000 not in body
+    assert b"c" * (bot_api.MAX_CAPTION_CHARS - 26) in body and b"c" * 2000 not in body
     markup = json.loads(re.search(rb'name="reply_markup"\r\n\r\n(.*?)\r\n--', body, re.S).group(1))
     assert markup == {"inline_keyboard": [[{"text": "Open Habit Tracker", "web_app": {
         "url": "https://quiet-owl.trycloudflare.com/apps/habit-tracker/"}}]]}
@@ -5247,7 +5258,7 @@ def test_a_text_turn_cut_off_by_a_restart_is_answered_with_one_line() -> None:
     api = FakeApi([update("what should I cook tonight?", update_id=7)])
     rig = Rig(api, FakeCreate(hangs))
     run_rig(rig)                                          # the loop is cancelled mid-turn: the daemon stops
-    assert api.replies == [(telegram.TURN_RESTART_LINE, 7)] and api.sent == [(OWNER, telegram.TURN_RESTART_LINE)]
+    assert api.replies == [(chat_lines.TURN_RESTART_LINE, 7)] and api.sent == [(OWNER, chat_lines.TURN_RESTART_LINE)]
     # the control: a turn that finished before the restart gets its answer and nothing else
     api = FakeApi([update("hi", update_id=8)])
     rig = Rig(api, FakeCreate(say("Hello!")))
@@ -5308,16 +5319,16 @@ def test_shutdown_settles_an_open_firm_question_without_running_its_tool() -> No
     async def go() -> None:
         _open_gate(rig, ran)
         await settle()
-        assert api.keyboards and api.titled[-1][0] == telegram.GATE_TITLE
+        assert api.keyboards and api.titled[-1][0] == chat_lines.GATE_TITLE
         message_id, key = api.key("Yes")
         await rig.inlet._shutdown()
         assert not rig.inlet._jobs or all(job.done() for job in rig.inlet._jobs)
         assert [e for e in api.edits if e[0] == message_id] == [
-            (message_id, api.sent[-1][1] + "\n\n" + telegram.ASK_RESTARTED_LINE)]
+            (message_id, api.sent[-1][1] + "\n\n" + chat_lines.ASK_RESTARTED_LINE)]
         assert api.edit_keyboards == [(message_id, None)]          # edit_message without rows: no buttons left
         assert key not in rig.inlet._taps                          # no tap can approve it now
         assert ran == []                                           # the gated call never ran
-        assert not any(telegram.ASK_RESTARTED_LINE in str(t) for t in rig.inlet.turns)   # the owner's eyes only
+        assert not any(chat_lines.ASK_RESTARTED_LINE in str(t) for t in rig.inlet.turns)   # the owner's eyes only
 
     asyncio.run(go())
 
@@ -5328,12 +5339,12 @@ def test_shutdown_leaves_a_question_that_is_not_firm_as_it_was() -> None:
     rig = Rig(api, FakeCreate())
 
     async def go() -> None:
-        rig.inlet._spawn(rig.inlet._ask_user("Shall I keep going?", OWNER, choices=telegram.YES_NO), "test-ask")
+        rig.inlet._spawn(rig.inlet._ask_user("Shall I keep going?", OWNER, choices=choices.YES_NO), "test-ask")
         await settle()
         assert api.keyboards
         await rig.inlet._shutdown()
-        assert not any(telegram.ASK_RESTARTED_LINE in text for _, text in api.edits)
-        assert not any(telegram.ASK_RESTARTED_LINE in text for _, text in api.sent)
+        assert not any(chat_lines.ASK_RESTARTED_LINE in text for _, text in api.edits)
+        assert not any(chat_lines.ASK_RESTARTED_LINE in text for _, text in api.sent)
 
     asyncio.run(go())
 
@@ -5410,7 +5421,7 @@ def test_a_stuck_edit_is_bounded_at_shutdown() -> None:
         assert ran == []
 
     asyncio.run(go())
-    assert telegram.ASK_RESTARTED_SECS in waited and telegram.ASK_RESTARTED_SECS <= 3.0
+    assert inlet_questions.ASK_RESTARTED_SECS in waited and inlet_questions.ASK_RESTARTED_SECS <= 3.0
 
 
 def test_empty_citation_links_never_reach_the_phone() -> None:
@@ -5426,7 +5437,7 @@ def test_empty_citation_links_never_reach_the_phone() -> None:
                     "and so is a map here.\nIn code, `x = f([]())` stays.")
     assert rig.closed == [[("user", "when does the ramen place open?"), ("eve", sent)]]
     for text, clean in (("Done ([](https://a.example), []()).", "Done."), ("[]()", ""), ("plain", "plain")):
-        assert telegram.strip_empty_links(text) == clean, text
+        assert model_call.strip_empty_links(text) == clean, text
 
 
 def test_open_it_after_a_shared_link_carries_the_link_into_the_task() -> None:
@@ -5553,7 +5564,7 @@ def test_meet_command_refuses_a_bad_link_and_is_off_without_a_meeter(tmp_path: P
     run_rig(Rig(api := FakeApi([update("/meet http://evil.example/abc-defg-hij", update_id=1)]), FakeCreate(), meeter=m))
     assert api.sent[-1][1].startswith("I can't join that:") and pages == []
     run_rig(Rig(api := FakeApi([update("/meet@EveBot abc-defg-hij", update_id=2)]), FakeCreate()))
-    assert api.sent[-1] == (OWNER, telegram.MEET_OFF_LINE)
+    assert api.sent[-1] == (OWNER, chat_lines.MEET_OFF_LINE)
 
 
 def test_meet_join_in_words_is_a_model_turn_with_the_meet_tools(tmp_path: Path) -> None:
@@ -5633,10 +5644,10 @@ def test_a_call_hears_like_a_text_speaks_instead_of_texting_and_texts_only_what_
 
 
 def test_split_for_call_and_the_sentence_stream() -> None:
-    assert telegram.split_for_call("Sure.\n\U0001F4CE\ncode 1234") == ("Sure.", "code 1234")
-    assert telegram.split_for_call("See https://a.example/x.") == ("See https://a.example/x.", "https://a.example/x")
+    assert model_call.split_for_call("Sure.\n\U0001F4CE\ncode 1234") == ("Sure.", "code 1234")
+    assert model_call.split_for_call("See https://a.example/x.") == ("See https://a.example/x.", "https://a.example/x")
     said: list[str] = []
-    reader = telegram.SentenceStream(said.append)
+    reader = model_call.SentenceStream(said.append)
     for piece in ["It's sunny", " today. Hi", "gh of 72. Lo", "w of 55.\n\U0001F4CE\n", "72/55"]:
         reader.feed(piece)
     reader.flush()
@@ -5734,7 +5745,7 @@ def test_on_a_call_a_question_is_asked_out_loud_and_a_spoken_answer_is_understoo
 
     asyncio.run(go())
     assert read[0] == 'Should I go ahead: press Return to submit "news"? Yes or no?'   # heard, not only shown
-    assert telegram.CALL_ASK_AGAIN in read
+    assert chat_lines.CALL_ASK_AGAIN in read
     assert answers == ["yes", "no"]
     judged = rig.create.requests[1]
     assert "Can you search, bro?" in judged["input"] and "press Return" in judged["input"]
@@ -5759,7 +5770,7 @@ def test_on_a_call_a_claude_permission_takes_only_a_plain_yes_or_no() -> None:
         assert not fut.done()
 
     asyncio.run(go())
-    assert read[-1] == telegram.CALL_ASK_AGAIN and len(rig.create.requests) == 1   # only the warm-up
+    assert read[-1] == chat_lines.CALL_ASK_AGAIN and len(rig.create.requests) == 1   # only the warm-up
 
 
 def test_a_file_a_task_made_is_sent_with_its_result(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -5793,7 +5804,7 @@ def test_a_file_a_task_made_is_sent_with_its_result(tmp_path: Path, monkeypatch:
               agent_factory=lambda ev, ask: agents.append(PhotoAgent(ev, ask)) or agents[-1])
     run_rig(rig)
     assert sent == [("Eve Photo 2026-09-25.jpg", "From the task: Eve Photo 2026-09-25.jpg")]   # once, not the old file
-    assert agents[0].note == telegram.TASK_FILE_HINT                     # the task was told how files reach the owner
+    assert agents[0].note == owner_files.TASK_FILE_HINT                     # the task was told how files reach the owner
 
 
 def test_lights_by_code_and_by_the_brain() -> None:
@@ -6113,9 +6124,9 @@ def test_a_turn_that_uses_every_round_says_what_it_found_instead_of_giving_up(ca
     assert all(r["tool_choice"] == "auto" for r in reqs[:-1])
     last = reqs[-1]
     assert last["tool_choice"] == "none" and last["tools"] == reqs[0]["tools"]      # same prefix, nothing callable
-    assert telegram.OUT_OF_ROUNDS_NOTE in last["input"][0]["content"][0]["text"]
-    assert telegram.OUT_OF_ROUNDS_NOTE not in reqs[0]["input"][0]["content"][0]["text"]
-    assert all(telegram.TANGLED_LINE not in text for _, text in rig.api.sent)
+    assert prompts.OUT_OF_ROUNDS_NOTE in last["input"][0]["content"][0]["text"]
+    assert prompts.OUT_OF_ROUNDS_NOTE not in reqs[0]["input"][0]["content"][0]["text"]
+    assert all(chat_lines.TANGLED_LINE not in text for _, text in rig.api.sent)
     # every round's tools are in the log, by name only
     rounds_logged = [r.getMessage() for r in caplog.records if ": round " in r.getMessage()]
     assert len(rounds_logged) == telegram.MAX_TOOL_ROUNDS and rounds_logged[0].endswith("round 1: web_search")
@@ -6127,7 +6138,7 @@ def test_when_the_summary_itself_fails_the_old_line_still_goes(monkeypatch: pyte
     api = FakeApi([update("do a long thing", update_id=1)])
     rig = Rig(api, FakeCreate(*rounds, RuntimeError("model down")))
     run_rig(rig)
-    assert rig.api.sent[-1] == (OWNER, telegram.TANGLED_LINE)
+    assert rig.api.sent[-1] == (OWNER, chat_lines.TANGLED_LINE)
 
 
 def test_a_turn_that_finishes_in_time_makes_no_extra_call() -> None:
@@ -6142,7 +6153,7 @@ def test_call_names_log_slugs_never_arguments() -> None:
                  {"tool_slug": "GMAIL_FETCH_EMAILS", "arguments": {"query": "from:sam secret words"}},
                  {"tool_slug": "GOOGLECALENDAR_CREATE_EVENT", "arguments": {"summary": "private"}}]}},
              {"name": "web_search", "args": {"query": "private query"}}]
-    line = telegram.call_names(calls)
+    line = model_call.call_names(calls)
     assert line == "COMPOSIO_MULTI_EXECUTE_TOOL[GMAIL_FETCH_EMAILS,GOOGLECALENDAR_CREATE_EVENT], web_search"
     assert "secret" not in line and "private" not in line
 
@@ -6312,7 +6323,7 @@ def test_a_typed_message_held_by_a_spoken_claude_on_is_not_read() -> None:
 
     asyncio.run(go())
     assert "Sunny all day." not in read and any("Sunny all day." in t for _, t in api.sent)
-    assert telegram.CLAUDE_ON_LINE in read                              # "claude on" itself was the call's
+    assert chat_lines.CLAUDE_ON_LINE in read                              # "claude on" itself was the call's
 
 
 def test_words_said_while_a_typed_claude_on_lists_are_read() -> None:
@@ -6336,7 +6347,7 @@ def test_words_said_while_a_typed_claude_on_lists_are_read() -> None:
     assert read == ["Sunny all day."]
 
 
-# ---- the relay's FIFO: each line is read as the prompt Claude is answering (CallScope.lean, 2026-10-04) ---------
+# ---- the relay's FIFO: each line is read as the prompt Claude is answering ---------
 
 def _hook_daemon(inlet: Any) -> SimpleNamespace:
     """Just enough of the daemon for its UserPromptSubmit handler (``_ipc_turn_begin``) to run against ``inlet``."""
@@ -6428,9 +6439,9 @@ def test_a_relay_batch_that_straddles_two_prompts_is_read_by_each_prompts_origin
         return ""
 
     async def sleep(secs: float) -> None:
-        if secs == telegram.TYPING_EVERY_SECS:
+        if secs == work_signs.TYPING_EVERY_SECS:
             await asyncio.Event().wait()
-        if secs == telegram.RELAY_BATCH_SECS:
+        if secs == inlet_relay.RELAY_BATCH_SECS:
             await gate.wait()                                         # the batch waits until the test lets it go
         await asyncio.sleep(0)
 
@@ -6464,17 +6475,17 @@ def test_a_relay_batch_that_straddles_two_prompts_is_read_by_each_prompts_origin
 def test_the_robot_bodys_tools_are_lent_only_with_the_robot_on(monkeypatch: pytest.MonkeyPatch) -> None:
     # 2026-10-04: lending the camera and head told the model it was a robot ("your little desk robot")
     monkeypatch.delenv("EVE_ROBOT", raising=False)
-    names = {t.get("name") for t in telegram.tools_for(CFG)}
-    assert not names & telegram.ROBOT_BODY_TOOLS and {"remember", "take_notes"} <= names
+    names = {t.get("name") for t in tool_offer.tools_for(CFG)}
+    assert not names & tool_offer.ROBOT_BODY_TOOLS and {"remember", "take_notes"} <= names
     monkeypatch.setenv("EVE_ROBOT", "1")
-    assert telegram.ROBOT_BODY_TOOLS <= {t.get("name") for t in telegram.tools_for(CFG)}
+    assert tool_offer.ROBOT_BODY_TOOLS <= {t.get("name") for t in tool_offer.tools_for(CFG)}
 
 
 def test_take_photo_is_lent_without_the_robot_and_is_not_a_task(monkeypatch: pytest.MonkeyPatch) -> None:
     # 2026-10-06: hidden with the body, "take a photo from my Mac and send it to me" went to start_task (70 s, a file)
     monkeypatch.delenv("EVE_ROBOT", raising=False)
-    assert "take_photo" in {t.get("name") for t in telegram.tools_for(CFG)}
-    assert "take_photo" not in telegram.ROBOT_BODY_TOOLS
+    assert "take_photo" in {t.get("name") for t in tool_offer.tools_for(CFG)}
+    assert "take_photo" not in tool_offer.ROBOT_BODY_TOOLS
     for text in (telegram.INSTRUCTIONS, telegram.INSTRUCTIONS_ROBOT):
         assert "so a photo is take_photo, never start_task." in text
 
@@ -6505,7 +6516,7 @@ def test_the_apps_block_names_only_the_direct_apps_that_are_up() -> None:
     even with the direct bridge off; the model then called a name that was not offered."""
     rig = Rig(FakeApi(), FakeCreate(), apps=FakeApps())
     body = telegram.request(CFG, [], **asyncio.run(rig.inlet._turn_parts(0))[0])
-    assert telegram.APPS_BLOCK in body["instructions"]
+    assert prompts.APPS_BLOCK in body["instructions"]
     for prefix in ("gmail__", "calendar__", "drive__", "github__", "maps__"):
         assert prefix not in body["instructions"], prefix
     # with GitHub's token alone (no Google sign-in), the sentence names GitHub and nothing of Google's
@@ -6701,7 +6712,7 @@ def test_with_no_switch_the_late_join_still_happens(tmp_path: Path) -> None:
         await rig.inlet._launch_step(OWNER, claude_launch.Step("Opening.", folder=folder, harness="claude", done=True))
 
     asyncio.run(go())
-    assert rig.inlet.claude and api.titled[-1][0] == telegram.CLAUDE_ON_TITLE
+    assert rig.inlet.claude and api.titled[-1][0] == chat_lines.CLAUDE_ON_TITLE
 
 
 def test_the_first_message_to_a_new_claude_waits_until_the_session_has_started(tmp_path: Path) -> None:

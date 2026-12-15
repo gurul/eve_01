@@ -104,8 +104,8 @@ the identity they started with; changing the setting takes effect on a future
 daemon start.
 
 1. Put an `OPENAI_API_KEY` in `~/.config/eve-bridge/env`. This mode is optional:
-   it is the only use of that key apart from the desk voice. Every other model call in
-   eve goes through `OPENROUTER_API_KEY` ([one key: OpenRouter](../openrouter.md)).
+   Codex runs on the ChatGPT plan without it. Note that the key, once set, is also used for
+   the desk voice and eve's other OpenAI models ([model keys](../openrouter.md)).
 2. Run `eve-bridge codex-home` using the desktop Codex binary, or the binary
    selected by `EVE_CODEX_BIN`.
 3. After verifying Computer Use works with that API identity, set

@@ -1,4 +1,4 @@
-"""The owner golden (tools/owner_golden.py, WP-1 of docs/plans/eve-lite.md): with EVE_PROFILE unset, full eve's
+"""The owner golden (tools/owner_golden.py, WP-1 of docs/lite.md): with EVE_PROFILE unset, full eve's
 Telegram config, request bodies, app block, self-context, Composio config and verdicts, tool_gate readings, tool
 lists, launchd plists and `eve-bridge daemon` are what main's code made of them, byte for byte.
 
@@ -19,7 +19,7 @@ from typing import Any
 import owner_golden
 import pytest
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import model_call, telegram
 from eve_bridge.core import _service_launchd
 
 TURNS = {"telegram_turn", "app_turn", "telegram_turn_composio_tools", "app_turn_composio_tools"}
@@ -95,7 +95,7 @@ def test_an_environment_without_the_owner_does_not_match(golden: dict[str, Any])
 
 def test_a_prompt_or_a_plist_changed_in_code_does_not_match(golden: dict[str, Any],
                                                           monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(telegram, "INSTRUCTIONS", telegram.INSTRUCTIONS + "\nOne more rule.")
+    monkeypatch.setattr(model_call, "INSTRUCTIONS", model_call.INSTRUCTIONS + "\nOne more rule.")
     monkeypatch.setattr(_service_launchd, "LABEL", "com.example.another-daemon")
     diffs = owner_golden.differences(golden["snapshot"], owner_golden.snapshot())
     for env in owner_golden.ENVS:

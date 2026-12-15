@@ -8,6 +8,7 @@ every verification run — never writes to the owner's memory store.
 from __future__ import annotations
 
 import itertools
+import logging
 import os
 
 import pytest
@@ -39,6 +40,17 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     for item in items:
         if "live" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def _library_log_levels_per_test():
+    """A test that runs a daemon's command quiets these for the whole process (commands/daemon.py, lite.py); the next
+    test that listens for their lines must still hear them."""
+    loggers = [logging.getLogger(name) for name in ("httpx", "httpx2", "httpcore", "watchfiles.main")]
+    levels = [logger.level for logger in loggers]
+    yield
+    for logger, level in zip(loggers, levels, strict=True):
+        logger.setLevel(level)
 
 
 @pytest.fixture(autouse=True)

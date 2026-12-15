@@ -1,4 +1,4 @@
-"""eve lite's daemon: the parts behind eve's web app, and nothing of full eve's Mac (docs/plans/eve-lite.md M1, WP-9).
+"""eve lite's daemon: the parts behind eve's web app, and nothing of full eve's Mac (docs/lite.md).
 
 The owner, 2026-10-13: "create a variant of eve that can be one click onboarding … use composio and openrouter as the
 only setup things", and "this is so that people dont need to have xcode and stuff setup". Under EVE_PROFILE=lite,

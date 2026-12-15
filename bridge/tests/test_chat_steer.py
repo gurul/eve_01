@@ -13,7 +13,8 @@ from typing import Any, Callable
 import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say, settle
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import lines as chat_lines
+from eve_bridge.chat import telegram, turn_state
 from eve_bridge.services import websearch
 
 FIRST = "find me a ramen place near the office"
@@ -31,11 +32,11 @@ class _MaxTurns(dict):
 
 
 def _on(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(telegram.CHAT_STEER_ENV, "1")
+    monkeypatch.setenv(turn_state.CHAT_STEER_ENV, "1")
 
 
 def _off(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(telegram.CHAT_STEER_ENV, raising=False)
+    monkeypatch.delenv(turn_state.CHAT_STEER_ENV, raising=False)
 
 
 def _typed(text: str, chat: int = OWNER, message_id: int = 8, tapped: bool = False) -> telegram.Inbound:
@@ -99,10 +100,10 @@ class _Tools:
 
 
 def test_steer_the_switch_reads_one_and_nothing_else() -> None:
-    assert telegram._chat_steer({}) is False
-    assert telegram._chat_steer({"EVE_CHAT_STEER": "0"}) is False
-    assert telegram._chat_steer({"EVE_CHAT_STEER": ""}) is False
-    assert telegram._chat_steer({"EVE_CHAT_STEER": "1"}) is True
+    assert turn_state._chat_steer({}) is False
+    assert turn_state._chat_steer({"EVE_CHAT_STEER": "0"}) is False
+    assert turn_state._chat_steer({"EVE_CHAT_STEER": ""}) is False
+    assert turn_state._chat_steer({"EVE_CHAT_STEER": "1"}) is True
 
 
 def test_steer_off_the_second_message_queues_as_its_own_turn(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -317,7 +318,7 @@ def test_steer_commands_eve_prefix_and_taps_are_never_folded(monkeypatch: pytest
 
     asyncio.run(go())
     if text == "/start":
-        assert any(t == telegram.HELLO_LINE for _c, t in rig.api.sent)
+        assert any(t == chat_lines.HELLO_LINE for _c, t in rig.api.sent)
         assert len(create.requests) == 1
     else:
         assert len(create.requests) == 2                                # its own turn, as today

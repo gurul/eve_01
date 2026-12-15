@@ -19,9 +19,11 @@ from test_chief import DESK_JOB, Clock, Fakes, dispatched, make, take
 from test_chief import at as chief_clock
 from test_telegram import CFG, OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say
 
-from eve_bridge.chat import telegram
-from eve_bridge.link import link_chat, stick_link
-from eve_bridge.link.apps_maker import AppStore
+from eve_bridge.chat import bot_api, choices, prompts, telegram
+from eve_bridge.chat import config as chat_config
+from eve_bridge.chat import lines as chat_lines
+from eve_bridge.link import link_cards, link_chat, link_jobs, stick_link
+from eve_bridge.link.apps_store import AppStore
 from eve_bridge.link.link_chat import LinkChat, read_messages
 from eve_bridge.link.miniapp import MiniAppConfig, MiniAppServer, SpendLedger, check_app_token
 from eve_bridge.memory.transcripts import TranscriptConfig, Transcripts
@@ -105,7 +107,7 @@ async def serve(tmp_path: Path, inlet: Any, **kw: Any) -> tuple[MiniAppServer, i
     server = MiniAppServer(cfg, SpendLedger(cfg.ledger_path), page=b"home", store=kw.pop("store", None))
     server.stick = stick_link.LinkToken(tmp_path / "stick-link.json")
     token = server.stick.ensure()
-    kw.setdefault("hidden", link_chat.HiddenJobs(tmp_path / "hidden-jobs.json"))
+    kw.setdefault("hidden", link_jobs.HiddenJobs(tmp_path / "hidden-jobs.json"))
     server.link = LinkChat(lambda: inlet, **kw)
     port = await server.start()
     return server, port, token
@@ -549,7 +551,7 @@ def test_a_question_an_app_turn_asks_is_answered_by_the_next_text_from_the_app(t
     answers: list[str] = []
 
     async def asks() -> dict[str, Any]:
-        answer = await rig.inlet._ask_user("Should I go ahead: book the table?", OWNER, choices=telegram.YES_NO,
+        answer = await rig.inlet._ask_user("Should I go ahead: book the table?", OWNER, choices=choices.YES_NO,
                                            firm=True, title="Confirm")
         answers.append(answer)
         return say(f"Booked. You said {answer}.")
@@ -635,13 +637,13 @@ def test_closing_the_server_ends_an_open_stream_with_done(tmp_path: Path) -> Non
 
 
 def test_openui_programs_are_one_plain_line_outside_the_app() -> None:
-    p = link_chat.OPENUI_PLACEHOLDER
+    p = link_cards.OPENUI_PLACEHOLDER
     fenced = "Here it is.\n\n```openui-lang\nroot = Card([t])\nt = Table([])\n```\n\nAnything else?"
-    assert link_chat.strip_openui(fenced) == f"Here it is.\n\n{p}\n\nAnything else?"
-    assert link_chat.strip_openui("root = Card([])\n") == p                     # a bare program
-    assert link_chat.strip_openui("Look:\n```openui-lang\nroot = Card([])") == f"Look:\n{p}"   # unclosed
+    assert link_cards.strip_openui(fenced) == f"Here it is.\n\n{p}\n\nAnything else?"
+    assert link_cards.strip_openui("root = Card([])\n") == p                     # a bare program
+    assert link_cards.strip_openui("Look:\n```openui-lang\nroot = Card([])") == f"Look:\n{p}"   # unclosed
     plain = "A list:\n\n- one\n- two\n\n```python\nprint(1)\n```"
-    assert link_chat.strip_openui(plain) == plain                               # markdown and code untouched
+    assert link_cards.strip_openui(plain) == plain                               # markdown and code untouched
 
 
 def test_an_app_reply_nobody_reads_reaches_telegram_and_history_without_its_program(tmp_path: Path) -> None:
@@ -658,7 +660,7 @@ def test_an_app_reply_nobody_reads_reaches_telegram_and_history_without_its_prog
                 break
 
     asyncio.run(go())
-    plain = f"Your week:\n\n{link_chat.OPENUI_PLACEHOLDER}"
+    plain = f"Your week:\n\n{link_cards.OPENUI_PLACEHOLDER}"
     assert rig.api.sent == [(OWNER, plain)]                                     # no raw program in Telegram
     assert ("eve", reply) in rig.inlet.turns                                  # kept whole; each turn reads it
     assert ("eve", reply) in [(ln["who"], ln["text"]) for ln in memory.said()]  # the transcript keeps it all
@@ -721,7 +723,7 @@ def test_an_app_follow_up_sees_the_options_its_last_block_offered(tmp_path: Path
     for option in ("Egg fried rice", "Pasta aglio e olio", "Black bean tacos", "Give me the pasta recipe"):
         assert option in mine[0]
     everything = json.dumps(rig.create.requests[1]["input"])
-    assert link_chat.OPENUI_PLACEHOLDER not in everything and link_chat.OPENUI_GONE not in everything
+    assert link_cards.OPENUI_PLACEHOLDER not in everything and link_cards.OPENUI_GONE not in everything
 
 
 @pytest.mark.parametrize("with_log", [False, True], ids=["ram", "chat-log"])
@@ -734,7 +736,7 @@ def test_a_telegram_turn_after_an_app_block_still_reads_the_placeholder(tmp_path
 
     asyncio.run(go())
     mine = [text for role, text in chat_texts(rig.create.requests[1]) if role == "assistant"]
-    assert mine == [f"Three quick ones.\n{link_chat.OPENUI_PLACEHOLDER}"]
+    assert mine == [f"Three quick ones.\n{link_cards.OPENUI_PLACEHOLDER}"]
     assert "openui-lang" not in json.dumps(rig.create.requests[1]["input"])
     assert "Egg fried rice" not in json.dumps(rig.create.requests[1]["input"])
 
@@ -755,24 +757,24 @@ def test_recent_messages_reads_blocks_the_way_the_turn_does(tmp_path: Path) -> N
         return next(m["text"] for m in out["messages"] if m["who"] == "you (eve)")
 
     assert "Pasta aglio e olio" in recent(app=True)
-    assert recent(app=False) == f"Three quick ones.\n{link_chat.OPENUI_PLACEHOLDER}"
+    assert recent(app=False) == f"Three quick ones.\n{link_cards.OPENUI_PLACEHOLDER}"
 
 
 def test_history_text_per_channel() -> None:
-    p, gone = link_chat.OPENUI_PLACEHOLDER, link_chat.OPENUI_GONE
-    assert link_chat.history_text(DINNERS, app=True) == DINNERS
-    assert link_chat.history_text(DINNERS, app=False) == f"Three quick ones.\n{p}"
+    p, gone = link_cards.OPENUI_PLACEHOLDER, link_cards.OPENUI_GONE
+    assert link_cards.history_text(DINNERS, app=True) == DINNERS
+    assert link_cards.history_text(DINNERS, app=False) == f"Three quick ones.\n{p}"
     # a line logged before app history kept blocks: an app turn is not told to "open Eve Link"
-    assert link_chat.history_text(f"Your week:\n\n{p}", app=True) == f"Your week:\n\n{gone}"
-    assert link_chat.history_text(f"Your week:\n\n{p}", app=False) == f"Your week:\n\n{p}"
-    assert link_chat.history_text("Hi.", app=True) == link_chat.history_text("Hi.", app=False) == "Hi."
+    assert link_cards.history_text(f"Your week:\n\n{p}", app=True) == f"Your week:\n\n{gone}"
+    assert link_cards.history_text(f"Your week:\n\n{p}", app=False) == f"Your week:\n\n{p}"
+    assert link_cards.history_text("Hi.", app=True) == link_cards.history_text("Hi.", app=False) == "Hi."
 
 
 def test_the_openui_guide_is_in_app_turns_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     guide = tmp_path / "openui_prompt.txt"
     guide.write_text("OPENUI LANG GUIDE: Table, Chart, Steps.\n")
-    monkeypatch.setattr(link_chat, "PROMPT_PATH", guide)
-    monkeypatch.setattr(link_chat, "_prompt", {"key": None, "text": "", "warned": False})
+    monkeypatch.setattr(link_cards, "PROMPT_PATH", guide)
+    monkeypatch.setattr(link_cards, "_prompt", {"key": None, "text": "", "warned": False})
     rig, _ = real_rig(tmp_path, say("From the app."), say("From Telegram."))
 
     async def go() -> None:
@@ -787,24 +789,24 @@ def test_the_openui_guide_is_in_app_turns_only(tmp_path: Path, monkeypatch: pyte
 
     asyncio.run(go())
     app_turn, telegram_turn = (r["instructions"] for r in rig.create.requests)
-    assert "OPENUI LANG GUIDE: Table, Chart, Steps." in app_turn and link_chat.APP_LINE in app_turn
-    assert "OPENUI LANG GUIDE" not in telegram_turn and link_chat.APP_LINE not in telegram_turn
+    assert "OPENUI LANG GUIDE: Table, Chart, Steps." in app_turn and link_cards.APP_LINE in app_turn
+    assert "OPENUI LANG GUIDE" not in telegram_turn and link_cards.APP_LINE not in telegram_turn
     # the only differences: the block, and the texting style swapped for the app's (test_openui_eval.py)
-    assert (app_turn.replace("\n\n" + link_chat.app_block(), "").replace(telegram.APP_STYLE, telegram._TEXT_STYLE)
+    assert (app_turn.replace("\n\n" + link_cards.app_block(), "").replace(prompts.APP_STYLE, prompts._TEXT_STYLE)
             == telegram_turn)
 
 
 def test_no_guide_file_means_no_addition_logged_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                      caplog: pytest.LogCaptureFixture) -> None:
-    monkeypatch.setattr(link_chat, "PROMPT_PATH", tmp_path / "absent.txt")
-    monkeypatch.setattr(link_chat, "_prompt", {"key": None, "text": "", "warned": False})
+    monkeypatch.setattr(link_cards, "PROMPT_PATH", tmp_path / "absent.txt")
+    monkeypatch.setattr(link_cards, "_prompt", {"key": None, "text": "", "warned": False})
     with caplog.at_level(logging.WARNING, logger="eve_bridge.link.link_chat"):
-        assert link_chat.app_block() == "" and link_chat.app_block() == ""
+        assert link_cards.app_block() == "" and link_cards.app_block() == ""
     assert sum("openui_prompt" in r.getMessage() or "absent.txt" in r.getMessage() for r in caplog.records) == 1
     (tmp_path / "absent.txt").write_text("   \n")
-    assert link_chat.app_block() == ""                                          # empty counts as absent
+    assert link_cards.app_block() == ""                                          # empty counts as absent
     (tmp_path / "absent.txt").write_text("GUIDE")
-    assert link_chat.app_block() == link_chat.APP_RULE + "\n\nGUIDE\n\n" + link_chat.APP_LINE   # a new file is picked up
+    assert link_cards.app_block() == link_cards.APP_RULE + "\n\nGUIDE\n\n" + link_cards.APP_LINE   # a new file is picked up
 
 
 def test_the_shipped_guide_is_package_data() -> None:
@@ -812,7 +814,7 @@ def test_the_shipped_guide_is_package_data() -> None:
 
     pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
     data = tomllib.loads(pyproject.read_text())["tool"]["setuptools"]["package-data"]["eve_bridge"]
-    assert "link/openui_prompt.txt" in data and link_chat.PROMPT_PATH.exists()
+    assert "link/openui_prompt.txt" in data and link_cards.PROMPT_PATH.exists()
 
 
 def test_days_cross_at_four_even_with_a_clock_near_midnight(tmp_path: Path) -> None:
@@ -924,7 +926,7 @@ def test_the_app_think_settings_come_from_the_environment() -> None:
     cfg = telegram.configured({**base, "EVE_APP_THINK_MODEL": "gpt-6-astra", "EVE_APP_THINK_EFFORT": "XHigh"})
     assert (cfg.app_think_model, cfg.app_think_effort) == ("gpt-6-astra", "xhigh")
     assert telegram.configured({**base, "EVE_APP_THINK_EFFORT": "huge"}).app_think_effort == "medium"
-    assert telegram.GRADES == link_chat.GRADES
+    assert chat_config.GRADES == link_chat.GRADES
     payload = {"model": "m", "reasoning": {"effort": "high"}, "tools": [{"name": "think_hard"}, {"name": "x"}]}
     assert telegram.graded(payload, cfg, "auto") is payload
     assert telegram.graded(payload, cfg, "bogus") is payload
@@ -1037,11 +1039,11 @@ def test_a_finished_job_can_be_removed_from_work_for_good(tmp_path: Path) -> Non
         await server.close()
 
     asyncio.run(go())
-    again = link_chat.HiddenJobs(tmp_path / "hidden-jobs.json")                    # a restart reads it back
-    assert again.ids == {"c2"} and "c2" not in [j["id"] for j in link_chat.list_jobs(c, again.ids)["jobs"]]
+    again = link_jobs.HiddenJobs(tmp_path / "hidden-jobs.json")                    # a restart reads it back
+    assert again.ids == {"c2"} and "c2" not in [j["id"] for j in link_jobs.list_jobs(c, again.ids)["jobs"]]
     assert (tmp_path / "hidden-jobs.json").stat().st_mode & 0o777 == 0o600
     (tmp_path / "bad.json").write_text("{not json")
-    assert link_chat.HiddenJobs(tmp_path / "bad.json").ids == set()                # unreadable: all shown again
+    assert link_jobs.HiddenJobs(tmp_path / "bad.json").ids == set()                # unreadable: all shown again
 
 
 def test_only_the_last_twenty_finished_cards_are_listed(tmp_path: Path) -> None:
@@ -1059,8 +1061,8 @@ def test_only_the_last_twenty_finished_cards_are_listed(tmp_path: Path) -> None:
             c.drop(out["id"])
 
     asyncio.run(many())
-    got = link_chat.list_jobs(c)
-    assert len(got["jobs"]) == link_chat.FINISHED_SHOWN == 20 and got["needs_you"] == 0
+    got = link_jobs.list_jobs(c)
+    assert len(got["jobs"]) == link_jobs.FINISHED_SHOWN == 20 and got["needs_you"] == 0
     assert got["jobs"][0]["id"] == "c23" and got["jobs"][-1]["id"] == "c4"      # the newest done, newest first
     assert all(j["status"] == "done" for j in got["jobs"])
 
@@ -1217,7 +1219,7 @@ def test_a_new_job_is_heard_as_an_app_turn_and_answers_the_card_it_filed(tmp_pat
         assert heard == f"{link_chat.JOB_LEAD}{GOAL}\n\n{link_chat.JOB_DETAIL_LEAD}black, 120 cm"
         assert on_call is False and app                                    # typed, and an app turn's
         card = c.ledger.get("c1")
-        assert got["job"] == link_chat.job_entry(c, card)                    # GET's shape for one job
+        assert got["job"] == link_jobs.job_entry(c, card)                    # GET's shape for one job
         assert got["job"]["id"] == "c1" and got["job"]["title"] == "Standing desk"
         assert got["said"][0].startswith("On it: Standing desk.") and inlet.delivered == [True]   # read here
         # the chief's own rules: the act is grounded by the owner's word, and it still waits on a Go
@@ -1416,7 +1418,7 @@ def test_a_new_job_through_the_real_chat_is_the_brains_take_on(tmp_path: Path,
         assert chief.instructions() in body["instructions"]
         assert any(f"{link_chat.JOB_LEAD}{GOAL}" in json.dumps(item) for item in body["input"])
         card = rig.chief.ledger.get("c1")
-        assert got["job"] == link_chat.job_entry(rig.chief, card)
+        assert got["job"] == link_jobs.job_entry(rig.chief, card)
         assert card.phase(3).door == "one_way" and card.phase(3).grounded and card.phase(3).approval is None
         # the card is the one this turn's take_on filed, recorded against the app turn's id (gap 2)
         [(turn, cid)] = rig.inlet._app_filed.items()
@@ -1425,12 +1427,12 @@ def test_a_new_job_through_the_real_chat_is_the_brains_take_on(tmp_path: Path,
         # app with its Change and Drop as the words that answer them; nothing went to Telegram (gap 1)
         assert rig.api.sent == [] and rig.api.buttons == []
         [said] = got["said"]
-        assert said.startswith(f"**{telegram.CHIEF_TITLE}**\n\nOn it: Standing desk.")
+        assert said.startswith(f"**{chat_lines.CHIEF_TITLE}**\n\nOn it: Standing desk.")
         assert said.endswith('Reply "change c1" or "drop c1".')
         await server.close()
 
     asyncio.run(go())
-    telegram.unhide_tokens()
+    bot_api.unhide_tokens()
 
 
 # ---- the owner's apps ---------------------------------------------------------------------------------------
@@ -1618,9 +1620,9 @@ def test_a_control_is_the_cards_own_panel_body_in_json_out(tmp_path: Path) -> No
 def test_a_bare_program_after_prose_is_stripped_like_the_app_draws_it() -> None:
     """replyParts.ts draws `root = Card(` at any line start (no ``` before it); history must strip it the same way."""
     text = "Here you go:\nroot = Card([t])\nt = TextContent(\"hi\")"
-    assert link_chat.strip_openui(text) == "Here you go:\n" + link_chat.OPENUI_PLACEHOLDER
-    assert link_chat.strip_openui("root = 5 is not a program") == "root = 5 is not a program"
-    assert link_chat.strip_openui("prose\nroot = Card([x])") .endswith(link_chat.OPENUI_PLACEHOLDER)
+    assert link_cards.strip_openui(text) == "Here you go:\n" + link_cards.OPENUI_PLACEHOLDER
+    assert link_cards.strip_openui("root = 5 is not a program") == "root = 5 is not a program"
+    assert link_cards.strip_openui("prose\nroot = Card([x])") .endswith(link_cards.OPENUI_PLACEHOLDER)
 
 
 # ---- Updates (updates.py): the pane left of Chat --------------------------------------------------------------

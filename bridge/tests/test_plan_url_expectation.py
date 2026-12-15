@@ -64,8 +64,8 @@ def test_exact_url_requires_fresh_snapshot_and_does_not_replace_title_predicate(
 
 
 def test_browser_planner_gets_observed_navigation_evidence():
-    req = pc.plan_request('gpt-6-luna', 'open Article', app='browser', outline=['Article (link); destination: https://example.com/a'],
-                          apps=[], effort='low', timeout=30, browser=True, current_url='https://example.com/')
+    req = pc.plan_request('gpt-6-luna', 'open Article', outline=['Article (link); destination: https://example.com/a'],
+                          effort='low', timeout=30, current_url='https://example.com/')
     assert 'url_is' in req['instructions'] and 'Do not invent' in req['instructions']
     assert 'Observed current URL: https://example.com/' in req['input'][0]['content'][0]['text']
 

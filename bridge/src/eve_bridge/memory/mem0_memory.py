@@ -48,6 +48,7 @@ from typing import Any, Callable, Optional
 from ..core import spend
 from ..memory.recall import RecallConfig
 from . import transcripts as transcripts_mod
+from .records import _norm
 
 log = logging.getLogger(__name__)
 
@@ -337,10 +338,6 @@ def meter(memory: Any, cfg: Mem0Config) -> Any:
 def _rows(found: Any) -> list[dict[str, Any]]:
     rows = found.get("results", []) if isinstance(found, dict) else (found or [])
     return [r for r in rows if isinstance(r, dict)]
-
-
-def _norm(text: str) -> str:
-    return " ".join(str(text or "").split()).strip(" .,;:!").casefold()
 
 
 def _src_of(row: dict[str, Any]) -> str:

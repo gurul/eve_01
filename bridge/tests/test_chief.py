@@ -23,7 +23,7 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge.chief import chief, chief_card
+from eve_bridge.chief import chief, chief_card, chief_sheet
 from eve_bridge.chief.chief import Chief
 from eve_bridge.chief.chief_card import Budget, Live, Spent
 from eve_bridge.chief.chief_desk import Desk
@@ -188,7 +188,7 @@ def test_a_whole_job_runs_take_on_backbrief_research_assess_go_act_receipt_done(
         task = f.tasks[0]
         assert task["floor"] == "codex" and task["card_id"] == "c1" and task["n"] == 3
         assert task["goal"].startswith("order the picked desk. The item: 'Desk A' at https://desks.example.com/a")
-        assert chief.ACT_GUARD in task["goal"]
+        assert chief_sheet.ACT_GUARD in task["goal"]
         assert c.ledger.get("c1").phase(3).status == "running"
         await c.on_agent_result("c1", 3, "I ordered it.", [{"state": "Thank you! Order confirmed #123"}],
                                 ok=True, secs=240)
@@ -800,7 +800,7 @@ def test_web_text_reaches_an_act_only_as_the_pick_its_go_showed(tmp_path: Path) 
     goal = f.tasks[0]["goal"]
     shown = re.search(r"The item: '([^']*)'", goal)
     assert shown and f"The pick: '{shown.group(1)}'" in f.asks[0]
-    assert goal.startswith("order the picked desk. The item: ") and chief.ACT_GUARD in goal
+    assert goal.startswith("order the picked desk. The item: ") and chief_sheet.ACT_GUARD in goal
 
 
 def test_go_by_id_before_the_pick_approves_nothing(tmp_path: Path) -> None:
@@ -1020,7 +1020,7 @@ def test_attack_an_approval_is_bound_to_the_act_it_showed(tmp_path: Path) -> Non
     assert c.ledger.get("c1").phase(3).approval is not None and f.tasks == []
     other = json.loads(sheet_reply(pick=1)["output"][0]["content"][0]["text"])
     assess = c.ledger.get("c1").phase(2)
-    new = chief.PhaseResult("done", (chief.Evidence("links", LINKS[1]),), chief.sheet_text(chief.parse_sheet(
+    new = chief.PhaseResult("done", (chief.Evidence("links", LINKS[1]),), chief_sheet.sheet_text(chief_sheet.parse_sheet(
         json.dumps(other), set(LINKS))), 0.0, 1.0)
     c.ledger.update_phase("c1", 2, why="test: the pick changed", result=new)
     assert assess.result != new
@@ -1312,7 +1312,7 @@ def test_the_relay_door_feeds_the_chief_its_messages_and_turn_ends() -> None:
     fake = SimpleNamespace(owner_spoke=lambda text, now=None: calls.append(("spoke", text)),
                            breakpoint=lambda kind, now=None: calls.append(("break", kind)))
     stub = SimpleNamespace(chief=fake, claude=False, _say=say, _retire_options=lambda: None, _relay_pin=None,
-                           _stop_thinking=lambda chat_id: None, _chat_id=1)
+                           _signs=SimpleNamespace(stop_thinking=lambda chat_id: None), _chat_id=1)
     stub._chief_spoke = MethodType(TelegramInlet._chief_spoke, stub)
     run(TelegramInlet._type_to_claude(stub, 1, "is it done?"))
     TelegramInlet.relay_turn_ended(stub, "")

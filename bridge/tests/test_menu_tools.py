@@ -12,7 +12,8 @@ import pytest
 from test_telegram import CODEX_FOLDER, OWNER, FakeApi, FakeCodex, FakeCreate, Rig, call, say, settle, update
 
 from eve_bridge.apps import events
-from eve_bridge.chat import rundown, telegram
+from eve_bridge.chat import inlet_tools, owner_files, rundown, telegram, tool_offer
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.core import spend
 from eve_bridge.routing import menu_tools, toolset_router
 from eve_bridge.services import opentable
@@ -42,7 +43,7 @@ def test_every_menu_tool_is_lent_allowed_and_dispatched_on_every_turn() -> None:
     lent = [t["name"] for t in parts["watch_tools"]]
     assert lent[:len(menu_tools.TOOL_NAMES)] == list(menu_tools.TOOL_NAMES)      # first, fixed: the cached prefix
     assert set(menu_tools.TOOL_NAMES) <= set(allowed)
-    assert all(telegram.TOOL_HANDLERS[n] == telegram.TelegramInlet._tool_menu for n in menu_tools.TOOL_NAMES)
+    assert all(inlet_tools.TOOL_HANDLERS[n] == telegram.TelegramInlet._tool_menu for n in menu_tools.TOOL_NAMES)
     assert events.TOOL_NAME not in lent and "events_search" not in parts["watch_block"]   # no key in tests
 
 
@@ -53,7 +54,7 @@ def test_events_search_is_lent_with_the_key_and_its_line_names_only_what_is_offe
     parts, allowed, _ = asyncio.run(rig.inlet._turn_parts(0))
     assert events.TOOL_NAME in [t["name"] for t in parts["watch_tools"]] and events.TOOL_NAME in allowed
     assert events.instructions(False) in parts["watch_block"] and "watch_add" not in parts["watch_block"]
-    assert telegram.TOOL_HANDLERS[events.TOOL_NAME] == telegram.TelegramInlet._tool_events
+    assert inlet_tools.TOOL_HANDLERS[events.TOOL_NAME] == telegram.TelegramInlet._tool_events
 
 
 def test_the_switch_off_lends_nothing_and_writes_no_line(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -64,7 +65,7 @@ def test_the_switch_off_lends_nothing_and_writes_no_line(monkeypatch: pytest.Mon
     names = [t["name"] for t in parts["watch_tools"]]
     assert not set(menu_tools.TOOL_NAMES) & set(names) and events.TOOL_NAME not in names
     assert not set(menu_tools.TOOL_NAMES) & set(allowed)
-    assert telegram.INTENT_WORDS not in parts["watch_block"] and "events_search" not in parts["watch_block"]
+    assert tool_offer.INTENT_WORDS not in parts["watch_block"] and "events_search" not in parts["watch_block"]
     # OpenTable keeps its narrow wording, byte for byte
     assert opentable.tools()[0] in parts["watch_tools"] and opentable.instructions() in parts["watch_block"]
     for value in ("", "maybe"):
@@ -76,7 +77,7 @@ def test_the_switch_on_writes_the_tool_choice_lines_naming_only_offered_tools() 
     rig = Rig(FakeApi(), FakeCreate(), opentable_enabled=True)
     parts, allowed, _ = asyncio.run(rig.inlet._turn_parts(0))
     block = parts["watch_block"]
-    assert block.startswith(telegram.INTENT_WORDS)
+    assert block.startswith(tool_offer.INTENT_WORDS)
     assert "opentable_search" in block and opentable.WIDE_DESCRIPTION in json.dumps(parts["watch_tools"])
     assert "codex_relay" in block and "start_coding_session" in block
     # no Fire TV, no chief here: their lines are not written, and the plain web line says where showtimes go
@@ -85,15 +86,15 @@ def test_the_switch_on_writes_the_tool_choice_lines_naming_only_offered_tools() 
 
 
 def test_intent_block_writes_a_line_only_when_every_tool_it_names_is_offered() -> None:
-    every = {n for needs, _ in telegram.INTENT_LINES for n in needs}
+    every = {n for needs, _ in tool_offer.INTENT_LINES for n in needs}
     full = telegram.intent_block(every)
-    assert all(line in full for needs, line in telegram.INTENT_LINES
-               if needs not in (("web_search",), telegram._FILES_NO_READ))
+    assert all(line in full for needs, line in tool_offer.INTENT_LINES
+               if needs not in (("web_search",), tool_offer._FILES_NO_READ))
     # the files line comes in one of two forms: with read_file when it is offered, else without (never both)
-    no_read = next(line for needs, line in telegram.INTENT_LINES if needs == telegram._FILES_NO_READ)
+    no_read = next(line for needs, line in tool_offer.INTENT_LINES if needs == tool_offer._FILES_NO_READ)
     assert no_read not in full and no_read in telegram.intent_block(every - {"read_file"})
     assert "theater showtimes" not in full                      # the movie line covers them
-    assert telegram.intent_block(set()) == telegram.INTENT_WORDS
+    assert telegram.intent_block(set()) == tool_offer.INTENT_WORDS
     only_jobs = telegram.intent_block({"jobs_list"})
     assert "jobs_list" in only_jobs and "web_search" not in only_jobs and "opentable_search" not in only_jobs
 
@@ -103,10 +104,10 @@ def test_every_tool_name_a_written_block_holds_is_offered() -> None:
     names some tool eve has must be in the offered set, for the full set and for each line's own set."""
     import re
 
-    known = ({n for needs, _ in telegram.INTENT_LINES for n in needs} | set(telegram._NO_DEVICE_READS)
-             | {t["name"] for t in telegram.TOOLS} | {"take_notes", "remember", "memory_search", "recent_messages"})
-    for offered in [{n for needs, _ in telegram.INTENT_LINES for n in needs} | {"spotify_now_playing"},
-                    *[set(needs) for needs, _ in telegram.INTENT_LINES], {"firetv_status"}]:
+    known = ({n for needs, _ in tool_offer.INTENT_LINES for n in needs} | set(tool_offer._NO_DEVICE_READS)
+             | {t["name"] for t in tool_offer.TOOLS} | {"take_notes", "remember", "memory_search", "recent_messages"})
+    for offered in [{n for needs, _ in tool_offer.INTENT_LINES for n in needs} | {"spotify_now_playing"},
+                    *[set(needs) for needs, _ in tool_offer.INTENT_LINES], {"firetv_status"}]:
         block = telegram.intent_block(offered, ["github"])
         named = {w for w in re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", block) if w in known}
         assert named <= offered, named - offered
@@ -123,13 +124,13 @@ def test_a_bare_device_word_line_names_only_the_reads_offered() -> None:
 
 
 def test_the_switch_rewords_the_start_task_lines_only_while_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    on = telegram.menu_instructions(telegram.INSTRUCTIONS)
-    assert telegram._MAC_JOBS_ON in on and telegram._ROUTE_MAC_ON in on and "read the screen" not in on
+    on = tool_offer.menu_instructions(telegram.INSTRUCTIONS)
+    assert tool_offer._MAC_JOBS_ON in on and tool_offer._ROUTE_MAC_ON in on and "read the screen" not in on
     body = telegram.request(telegram.TelegramConfig(), [])
-    assert telegram._ROUTE_MAC_ON in body["instructions"]
+    assert tool_offer._ROUTE_MAC_ON in body["instructions"]
     monkeypatch.setenv("EVE_MENU_TOOLS", "off")
     body = telegram.request(telegram.TelegramConfig(), [])
-    assert body["instructions"].startswith(telegram.INSTRUCTIONS) and telegram._ROUTE_MAC_ON not in body["instructions"]
+    assert body["instructions"].startswith(telegram.INSTRUCTIONS) and tool_offer._ROUTE_MAC_ON not in body["instructions"]
 
 
 def test_the_always_carried_toolsets_match_the_tools_and_leave_the_routed_seven_alone() -> None:
@@ -137,8 +138,7 @@ def test_the_always_carried_toolsets_match_the_tools_and_leave_the_routed_seven_
     assert toolset_router.ALWAYS[toolset_router.EVENTS] == events.TOOL_NAMES
     assert not set(toolset_router.ALWAYS) & set(toolset_router.TOOLSETS)
     assert set(toolset_router.questions()) == set(toolset_router.TOOLSETS)      # Jev's call is unchanged
-    assert {toolset_router.always_toolset(n) for n in menu_tools.TOOL_NAMES} == {toolset_router.MENU}
-    assert toolset_router.always_toolset("web_search") == ""
+    assert set(menu_tools.TOOL_NAMES) <= set(toolset_router.ALWAYS[toolset_router.MENU])
     for t in menu_tools.TOOLS:
         params = t["parameters"]
         assert t["strict"] and set(params["required"]) == set(params["properties"])
@@ -157,7 +157,7 @@ def test_a_hand_off_ends_the_turn_with_one_model_call_and_the_commands_line() ->
 
     asyncio.run(go())
     assert rig.inlet.stealth is True and len(create.requests) == 1
-    assert api.sent == [(OWNER, telegram.STEALTH_ON_LINE)] and "idle" in rig.states
+    assert api.sent == [(OWNER, chat_lines.STEALTH_ON_LINE)] and "idle" in rig.states
 
 
 def test_stealth_off_wakes_as_the_wake_command_does() -> None:
@@ -170,7 +170,7 @@ def test_stealth_off_wakes_as_the_wake_command_does() -> None:
         return out
 
     assert asyncio.run(go())["end_turn"] and rig.inlet.stealth is False
-    assert rig.api.sent == [(OWNER, telegram.STEALTH_OFF_LINE)]
+    assert rig.api.sent == [(OWNER, chat_lines.STEALTH_OFF_LINE)]
 
 
 def test_claude_relay_on_joins_the_running_session_and_off_ends_it() -> None:
@@ -187,7 +187,7 @@ def test_claude_relay_on_joins_the_running_session_and_off_ends_it() -> None:
     on, off, joined = asyncio.run(go())
     assert on["ok"] and on["end_turn"] and joined and rig.inlet._relay_cwd == "/Users/g/repo"
     assert off["ok"] and rig.inlet.claude is False
-    assert [t for t in rig.api.sent] == [(OWNER, telegram.CLAUDE_ON_LINE), (OWNER, telegram.CLAUDE_OFF_LINE)]
+    assert [t for t in rig.api.sent] == [(OWNER, chat_lines.CLAUDE_ON_LINE), (OWNER, chat_lines.CLAUDE_OFF_LINE)]
 
 
 def test_claude_relay_naming_a_session_that_is_not_running_offers_a_button_and_launches_nothing() -> None:
@@ -207,7 +207,7 @@ def test_claude_relay_naming_a_session_that_is_not_running_offers_a_button_and_l
     out = asyncio.run(go())
     assert out["ok"] and out["end_turn"]
     assert rig.inlet.claude is False and rig.inlet._launch is None and launched == []
-    assert rig.api.sent[-1] == (OWNER, telegram.CLAUDE_START_ASK_LINE.format(name="era maker"))
+    assert rig.api.sent[-1] == (OWNER, chat_lines.CLAUDE_START_ASK_LINE.format(name="era maker"))
     assert rig.api.buttons[-1] == ["repo", "Start one in era maker"]
 
 
@@ -220,7 +220,7 @@ def test_claude_relay_with_no_session_running_offers_a_new_one_and_launches_noth
 
     asyncio.run(go())
     assert rig.inlet.claude is False and rig.inlet._launch is None
-    assert rig.api.sent[-1] == (OWNER, telegram.CLAUDE_NONE_ASK_LINE) and rig.api.buttons[-1] == ["New claude"]
+    assert rig.api.sent[-1] == (OWNER, chat_lines.CLAUDE_NONE_ASK_LINE) and rig.api.buttons[-1] == ["New claude"]
 
 
 def test_claude_relay_while_codex_is_held_elsewhere_says_why_once() -> None:
@@ -232,7 +232,7 @@ def test_claude_relay_while_codex_is_held_elsewhere_says_why_once() -> None:
         await _drain(rig)
         return out
 
-    assert asyncio.run(go()) == {"ok": False, "reason": telegram.CODEX_IN_USE_LINE}
+    assert asyncio.run(go()) == {"ok": False, "reason": chat_lines.CODEX_IN_USE_LINE}
     assert rig.api.sent == []                       # the brain says it from the result; no second line here
 
 
@@ -245,7 +245,7 @@ def test_the_typed_claude_on_still_says_codex_is_in_use() -> None:
         await _drain(rig)
 
     asyncio.run(go())
-    assert rig.api.sent == [(OWNER, telegram.CODEX_IN_USE_LINE)]
+    assert rig.api.sent == [(OWNER, chat_lines.CODEX_IN_USE_LINE)]
 
 
 def test_claude_relay_on_with_several_sessions_asks_which_as_the_command_does() -> None:
@@ -257,7 +257,7 @@ def test_claude_relay_on_with_several_sessions_asks_which_as_the_command_does() 
 
     asyncio.run(go())
     assert rig.inlet.claude is False                                  # not joined until the owner picks
-    assert rig.api.sent[-1] == (OWNER, telegram.CLAUDE_PICK_LINE)
+    assert rig.api.sent[-1] == (OWNER, chat_lines.CLAUDE_PICK_LINE)
     assert rig.api.buttons[-1] == ["repo", "other", "New claude"]
 
 
@@ -277,7 +277,7 @@ def test_codex_relay_on_a_folder_off_and_in_use_elsewhere() -> None:
 
     on, off, busy = asyncio.run(go())
     assert on["end_turn"] and off["end_turn"] and codex.closed >= 1
-    assert busy == {"ok": False, "reason": telegram.CODEX_IN_USE_LINE}
+    assert busy == {"ok": False, "reason": chat_lines.CODEX_IN_USE_LINE}
 
 
 def test_spend_report_reads_what_slash_spend_sends(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -364,7 +364,7 @@ def test_open_apps_and_pair_eve_link_send_the_commands_buttons() -> None:
 
     results = asyncio.run(go())
     assert all(r["end_turn"] for r in results) and rotations == [False, True]
-    assert sent[0] == ("apps", (telegram.APPS_TEXT, [("Open eve", "https://apps.invalid/home")]))
+    assert sent[0] == ("apps", (chat_lines.APPS_TEXT, [("Open eve", "https://apps.invalid/home")]))
     assert [s[0] for s in sent] == ["apps", "link", "link"]
 
 
@@ -376,7 +376,7 @@ def test_open_apps_with_the_mini_app_off_says_so_like_the_command() -> None:
         await _drain(rig)
         return out
 
-    assert asyncio.run(go())["end_turn"] and rig.api.sent == [(OWNER, telegram.APPS_OFF_LINE)]
+    assert asyncio.run(go())["end_turn"] and rig.api.sent == [(OWNER, chat_lines.APPS_OFF_LINE)]
 
 
 def test_a_failed_hand_off_goes_back_to_the_model() -> None:
@@ -404,20 +404,20 @@ def test_read_file_reads_plain_text_in_the_home_folder_and_refuses_the_rest(tmp_
     (home / "Desktop").mkdir(parents=True)
     (home / ".ssh").mkdir()
     (home / "Desktop" / "notes.txt").write_text("call the dentist\nbuy milk\n", encoding="utf-8")
-    (home / "Desktop" / "big.txt").write_text("x" * (telegram.READ_CHARS + 50), encoding="utf-8")
+    (home / "Desktop" / "big.txt").write_text("x" * (owner_files.READ_CHARS + 50), encoding="utf-8")
     (home / "Desktop" / "lease.pdf").write_bytes(b"%PDF-1.7 binary")
     (home / "Desktop" / "bin.txt").write_bytes(b"\x00\x01\x02 not text")
     (home / ".ssh" / "id_ed25519").write_text("not for the model", encoding="utf-8")
-    out = telegram.read_file("~/Desktop/notes.txt", home)
+    out = owner_files.read_file("~/Desktop/notes.txt", home)
     assert out["ok"] and out["text"] == "call the dentist\nbuy milk\n" and not out["clipped"]
-    big = telegram.read_file("~/Desktop/big.txt", home)
-    assert big["ok"] and len(big["text"]) == telegram.READ_CHARS and big["clipped"]
+    big = owner_files.read_file("~/Desktop/big.txt", home)
+    assert big["ok"] and len(big["text"]) == owner_files.READ_CHARS and big["clipped"]
     for path, why in (("~/Desktop/lease.pdf", "send_file"), ("~/Desktop/bin.txt", "not text"),
                       ("~/Desktop", "folder"), ("~/Desktop/missing.txt", "no such file")):
-        refused = telegram.read_file(path, home)
+        refused = owner_files.read_file(path, home)
         assert refused["ok"] is False and why in refused["reason"], (path, refused)
-    assert telegram.read_file("~/.ssh/id_ed25519", home)["ok"] is False          # hidden: off limits
-    assert telegram.read_file(str(tmp_path / "outside.txt"), home)["ok"] is False  # outside the home folder
+    assert owner_files.read_file("~/.ssh/id_ed25519", home)["ok"] is False          # hidden: off limits
+    assert owner_files.read_file(str(tmp_path / "outside.txt"), home)["ok"] is False  # outside the home folder
 
 
 def test_read_file_is_lent_with_the_switch_and_dispatched(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -425,7 +425,7 @@ def test_read_file_is_lent_with_the_switch_and_dispatched(monkeypatch: pytest.Mo
     names = [t["name"] for t in rig.inlet._menu_tools()]
     assert menu_tools.READ_FILE in names
     seen: list[str] = []
-    monkeypatch.setattr(telegram, "read_file", lambda raw, home=None: seen.append(raw) or {"ok": True, "text": "hi"})
+    monkeypatch.setattr(inlet_tools, "read_file", lambda raw, home=None: seen.append(raw) or {"ok": True, "text": "hi"})
     out = asyncio.run(rig.inlet._tool(menu_tools.READ_FILE, {"path": "~/Desktop/notes.txt"}, OWNER))
     assert out == {"ok": True, "text": "hi"} and seen == ["~/Desktop/notes.txt"]
     from eve_bridge.core import tool_gate

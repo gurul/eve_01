@@ -16,7 +16,7 @@ Two models, one contract — ``predict(state) -> {"label", "probabilities" (in L
 The seven labels after wink (owner, 2026-10-12: "also build more expressions") were chosen by a judge panel and
 a critic (docs/expressions-design.json) for how often the moment comes up, how well the face reads at phone size
 and how cleanly it separates from the labels next to it; wink's criterion lost "a joke" so laughing alone owns
-humour. They ship only on the bar pre-registered in docs/more-expressions-gates.md before any result existed: on
+humour. They ship only on the bar pre-registered in docs/history/more-expressions-gates.md before any result existed: on
 a blind set, top-1 >= 65%, recall >= 55% for every label with five or more cases, p50 <= 400 ms and errors <= 2%;
 and on the 84 cases above, folded as on 2026-09-24, no more than five points below that baseline on either set.
 The design had an eighth, thinking; it failed the blind bar (recall 3/8) and was dropped (owner, 2026-10-12: "ship

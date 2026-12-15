@@ -18,6 +18,7 @@ from test_link_chat import FakeInlet, events, http, messages, real_rig, serve, s
 from test_link_uploads import jpeg, turn_with, upload
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, call, say
 
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.chat import telegram
 from eve_bridge.link import link_chat, link_reactions
 from eve_bridge.link.link_reactions import Reactions, clean
@@ -83,11 +84,11 @@ def test_reactions_are_kept_in_their_file_and_junk_in_it_is_dropped(tmp_path: Pa
 
 def test_eyes_are_never_kept_in_the_file_so_a_crash_cannot_leave_them_on(tmp_path: Path) -> None:
     """Review, 2026-10-09: a 👀 saved before a crash came back on restart with no id left to take it off."""
-    assert telegram.SEEN_REACTION in link_reactions.TRANSIENT
+    assert chat_lines.SEEN_REACTION in link_reactions.TRANSIENT
     path = tmp_path / link_reactions.FILE_NAME
     r = Reactions(path)
     r.set(r.mint("turn-aaaaaaaa"), "🏆")
-    r.set(r.mint("turn-bbbbbbbb"), telegram.SEEN_REACTION)
+    r.set(r.mint("turn-bbbbbbbb"), chat_lines.SEEN_REACTION)
     assert r.snapshot() == {"turn-aaaaaaaa": "🏆", "turn-bbbbbbbb": "👀"}         # shown while it is true
     assert json.loads(path.read_text()) == {"turn-aaaaaaaa": "🏆"}               # never written
     assert Reactions(path).snapshot() == {"turn-aaaaaaaa": "🏆"}                 # the "crash": gone on restart
@@ -113,19 +114,19 @@ def test_a_receipt_on_an_app_message_lands_in_the_app_not_in_telegram() -> None:
     mid = rig.inlet.app_reactions.mint("turn-aaaaaaaa")
 
     async def go() -> None:
-        assert await rig.inlet._receipt(OWNER, mid, telegram.SEEN_REACTION)
+        assert await rig.inlet._receipt(OWNER, mid, chat_lines.SEEN_REACTION)
         assert rig.inlet.app_reactions.snapshot() == {"turn-aaaaaaaa": "👀"}
-        assert await rig.inlet._receipt(OWNER, mid, telegram.TYPED_REACTION, "Typed.")
+        assert await rig.inlet._receipt(OWNER, mid, chat_lines.TYPED_REACTION, "Typed.")
         assert rig.inlet.app_reactions.snapshot() == {"turn-aaaaaaaa": "👍"}       # replaced
         await rig.inlet._unreact(OWNER, mid)
         assert rig.inlet.app_reactions.snapshot() == {}
         assert api.reactions == [] and api.sent == []                          # Telegram never saw any of it
         # an app id the store let go of: the line it stands for, as when Telegram refuses one
-        assert not await rig.inlet._receipt(OWNER, -12345, telegram.TYPED_REACTION, "Typed.")
+        assert not await rig.inlet._receipt(OWNER, -12345, chat_lines.TYPED_REACTION, "Typed.")
         assert api.sent == [(OWNER, "Typed.")]
         # positive control: a Telegram message's reaction still goes to Telegram
-        assert await rig.inlet._receipt(OWNER, 7, telegram.STAR_REACTION)
-        assert api.reactions == [(OWNER, 7, telegram.STAR_REACTION)]
+        assert await rig.inlet._receipt(OWNER, 7, chat_lines.STAR_REACTION)
+        assert api.reactions == [(OWNER, 7, chat_lines.STAR_REACTION)]
 
     asyncio.run(go())
 
@@ -163,7 +164,7 @@ def test_a_star_from_the_app_is_a_trophy_on_the_owners_bubble_with_no_second_mod
         assert done and contents == []                                          # the 🏆 is the receipt, no line
         assert len(rig.create.requests) == 1                                   # and no second model call
         assert rig.api.reactions == [] and rig.api.sent == []                  # nothing in Telegram
-        assert rig.inlet.app_reactions.snapshot() == {CID: telegram.STAR_REACTION}
+        assert rig.inlet.app_reactions.snapshot() == {CID: chat_lines.STAR_REACTION}
         owner = [ln for ln in memory.said() if ln["who"] == "owner"]
         assert owner[0]["mid"] == CID and owner[0]["via"] == "app"
         page = await messages(port, token)
@@ -192,7 +193,7 @@ def test_take_notes_starting_is_a_quill_in_the_app_and_still_the_models_answer_i
         server, port, token = await serve(tmp_path, rig.inlet, settle_secs=0.01)
         _, _, body = await turn(port, token, "start taking notes", CID)
         assert events(body)[0] == [] and taker.started == 1 and len(rig.create.requests) == 1
-        assert rig.inlet.app_reactions.snapshot() == {CID: telegram.VAULT_REACTION}
+        assert rig.inlet.app_reactions.snapshot() == {CID: chat_lines.VAULT_REACTION}
         await server.close()
 
     asyncio.run(go())
@@ -256,7 +257,7 @@ def test_a_photo_from_the_app_wears_eyes_while_eve_reads_it_and_they_go_when_the
         _, got = await upload(port, token, jpeg(), "red.jpg")
         status, body = await turn_with(port, token, "what is this?", [got["id"]], CID)
         assert status == 200 and events(body) == (["A red square."], True, 0)
-        assert during == [{CID: telegram.SEEN_REACTION}]                        # 👀 while it was being read
+        assert during == [{CID: chat_lines.SEEN_REACTION}]                        # 👀 while it was being read
         assert rig.inlet.app_reactions.snapshot() == {}                         # and off once answered
         assert rig.api.reactions == [] and rig.api.sent == []
         await server.close()

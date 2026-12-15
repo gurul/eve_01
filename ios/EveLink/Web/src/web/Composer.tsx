@@ -1,4 +1,4 @@
-// The composer, outside App so App.tsx stays the iOS page's own (docs/plans/eve-lite.md, M7): one rounded card
+// The composer, outside App so App.tsx stays the iOS page's own (docs/lite.md): one rounded card
 // with the picked photos and files, the field, and under them attach, the Think toggle and send. While eve answers,
 // send stays send whenever there is something to send (the page queues it after the reply: sendQueue.ts) and is
 // stop otherwise. As in the iOS app (ChatScreen.swift, ChatComposer), the attachments are uploaded first and the

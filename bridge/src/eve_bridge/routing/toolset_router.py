@@ -88,11 +88,6 @@ ALWAYS: dict[str, tuple[str, ...]] = {
            "pair_eve_link", "read_file"),
     EVENTS: ("events_search",),
 }
-
-
-def always_toolset(tool: str) -> str:
-    """The always-carried toolset a tool belongs to, or ""."""
-    return next((name for name, tools in ALWAYS.items() if tool in tools), "")
 MODES = ("auto", "on", "off")
 # Jev's whole budget at a turn's start. Live 2026-10-05: 148-266 ms; past this the turn starts on keywords alone,
 # which is today's behaviour, so a slow Jev costs at most this much and never a wrong tool list.
@@ -388,9 +383,9 @@ class TurnToolsets:
 
 def route_turn(text: str, previous: str = "", router: Optional[Callable[[str, str], Route]] = None,
                timeout_s: float = TIMEOUT_S) -> TurnToolsets:
-    """toolsets_for with where each toolset came from, and without its log line (the caller logs one per turn).
-    Blocking. Jev runs in a worker waited on for ``timeout_s`` at most; a router that is None, raises, errs or is
-    slower than that adds nothing, and the keywords stand alone."""
+    """Keywords ∪ Jev: the toolsets a turn starts with, and where each came from. The caller logs the one line.
+    Blocking (call it with asyncio.to_thread). Jev runs in a worker waited on for ``timeout_s`` at
+    most; a router that is None, raises, errs or is slower than that adds nothing, and the keywords stand alone."""
     found = frozenset(keyword_toolsets(text, previous))
     if router is None:
         return TurnToolsets(found)
@@ -421,14 +416,3 @@ def route_turn(text: str, previous: str = "", router: Optional[Callable[[str, st
     except Exception:  # noqa: BLE001 — what Jev sent cannot hurt the turn
         return TurnToolsets(found, frozenset(), (time.perf_counter() - t0) * 1000.0, True, "not a route")
     return TurnToolsets(found, jev, ms, True, error)
-
-
-def toolsets_for(text: str, previous: str = "", router: Optional[Callable[[str, str], Route]] = None,
-                 timeout_s: float = TIMEOUT_S) -> set[str]:
-    """Keywords ∪ Jev: the toolsets a turn starts with. Blocking (call it with asyncio.to_thread). Jev runs in a
-    worker waited on for ``timeout_s`` at most; a router that is None, raises, errs or is slower than that adds
-    nothing, and the keywords stand alone. Logs the toolsets and Jev's milliseconds, never the message."""
-    r = route_turn(text, previous, router, timeout_s)
-    if r.asked:
-        log.info("toolset router: %s", r.log_line())
-    return r.toolsets

@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import inlet_tools
 from eve_bridge.chat.telegram import TelegramConfig, TelegramInlet
 from eve_bridge.memory import second_brain
 from eve_bridge.services import websearch
@@ -73,7 +73,7 @@ def _rig(monkeypatch: pytest.MonkeyPatch, *, agent: bool) -> tuple[TelegramInlet
     inlet._app_tool = rec("_app_tool")
     inlet._think_hard = rec("_think_hard")
     inlet._launch_step = rec("_launch_step")
-    monkeypatch.setattr(telegram, "list_files", lambda p: hits.append(("list_files", p)) or {"ok": True})
+    monkeypatch.setattr(inlet_tools, "list_files", lambda p: hits.append(("list_files", p)) or {"ok": True})
     monkeypatch.setattr(websearch, "search", lambda q, cfg: hits.append(("websearch.search", q)) or {"ok": True})
     monkeypatch.setattr(second_brain, "dispatch", lambda root, n, a: hits.append(("second_brain.dispatch", root, n)) or {"ok": True})
     if agent:

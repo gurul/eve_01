@@ -10,7 +10,8 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge.chat.telegram import CLAUDE_ASKS_TITLE, TelegramConfig, TelegramInlet
+from eve_bridge.chat.lines import CLAUDE_ASKS_TITLE
+from eve_bridge.chat.telegram import TelegramConfig, TelegramInlet
 from eve_bridge.core import installer
 from eve_bridge.daemon import Daemon
 from eve_bridge.hooks import permission_request, pretooluse
@@ -144,14 +145,14 @@ def test_the_question_goes_numbered_and_the_waiting_echo_is_dropped() -> None:
     ("the eve thing", None),
 ])
 def test_what_reaches_eve_while_relaying(text: str, for_eve) -> None:
-    from eve_bridge.chat.telegram import EVE_PREFIX
+    from eve_bridge.chat.lines import EVE_PREFIX
 
     m = EVE_PREFIX.match(text)
     assert (m.group(2) if m else None) == for_eve
 
 
 def test_a_restart_during_a_texted_task_tells_the_owner() -> None:
-    from eve_bridge.chat.telegram import RESTART_LINE
+    from eve_bridge.chat.lines import RESTART_LINE
 
     class Api:
         def __init__(self) -> None:

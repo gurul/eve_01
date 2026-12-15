@@ -12,11 +12,6 @@ public enum ReplyPart: Equatable, Sendable {
     case card(code: String, complete: Bool)
     /// A card in the web page's older format, which this app does not draw.
     case legacyCard
-
-    public var isCard: Bool {
-        if case .card = self { return true }
-        return false
-    }
 }
 
 public enum ReplyParts {

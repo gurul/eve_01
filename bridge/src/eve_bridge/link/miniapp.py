@@ -70,7 +70,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Optional
 from urllib.parse import parse_qsl
 
-from ..core import pricing, spend
+from ..core import files, pricing, spend
 
 log = logging.getLogger(__name__)
 
@@ -276,12 +276,7 @@ class SpendLedger:
     def days(self) -> dict[str, float]:
         """Every recorded day's total, by date. A file from the capped version (``{"date", "usd"}``) is read
         as its one day."""
-        try:
-            data = json.loads(self.path.read_text())
-        except (OSError, ValueError):
-            return {}
-        if not isinstance(data, dict):
-            return {}
+        data = files.read_dict(self.path)
         if "days" not in data and "date" in data:
             data = {"days": {str(data["date"]): data.get("usd", 0.0)}}
         raw = data.get("days")
@@ -311,9 +306,7 @@ class SpendLedger:
         days[today] = round(before + max(0.0, usd), 6)
         keep = dict(sorted(days.items())[-LEDGER_DAYS:])
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"days": keep}))
-        tmp.replace(self.path)
+        files.write_text(self.path, json.dumps({"days": keep}))
         crossed = [m for m in SPEND_ALERTS_USD if before < m <= keep[today]]
         if crossed and self.on_cross is not None:
             try:
@@ -348,7 +341,7 @@ class MiniAppServer:
                  notify: Optional[Callable[[int, dict[str, Any]], Awaitable[Any]]] = None) -> None:
         self.cfg, self.ledger = cfg, ledger
         self._page = page
-        self.store, self.maker = store, maker             # apps_maker.AppStore / AppMaker; None: no apps
+        self.store, self.maker = store, maker             # apps_store.AppStore / AppMaker; None: no apps
         self._building: set[int] = set()                  # one build at a time per owner
         # The apps being changed right now, by slug. MiniApp shares this set with the chat door
         # (apps_maker.ChatMaker.building), so neither door deletes, renames or undoes an app under a build.
@@ -462,7 +455,7 @@ class MiniAppServer:
             await self._send(writer, 200, b"ok", "text/plain")
             return
         if method == "GET" and path == "/eve.js" and self.store is not None:
-            from ..link.apps_maker import EVE_JS
+            from ..link.apps_page import EVE_JS
 
             await self._send(writer, 200, EVE_JS.encode(), "application/javascript; charset=utf-8")
             return
@@ -589,7 +582,7 @@ class MiniAppServer:
         """One app's page, for its app token only, served sandboxed (APP_CSP). Without a valid token (an Open
         button from before tokens, a link someone saw) the answer is the same for every slug, so it says
         nothing about which apps exist: the home page, which opens the app when Telegram signed the visit."""
-        from ..link.apps_maker import serve_app_html
+        from ..link.apps_page import serve_app_html
 
         tok = dict(parse_qsl(query)).get("t", "")
         html = self.store.html(slug) if check_app_token(tok, slug, self.cfg.token) else None
@@ -793,7 +786,7 @@ class MiniAppServer:
             with contextlib.suppress(Exception):
                 await tick
         if made is not None and made.ok and made.app is not None:
-            from ..link.apps_maker import owner_issues
+            from ..link.apps_store import owner_issues
 
             tested = made.check is not None and not made.check.skipped
             check = made.check.summary() if made.check is not None else "not tested"
@@ -1000,22 +993,22 @@ class MiniApp:
     """The server, the tunnel and the pinned button, plus the app maker both doors share.
 
     ``check`` is the phone check each build goes through (app_check.check_app; None turns it off) and
-    ``context`` the owner-context line each build prompt carries (apps_maker.owner_context: date, time zone,
+    ``context`` the owner-context line each build prompt carries (apps_prompt.owner_context: date, time zone,
     units). ``changing`` is the set of app slugs being changed right now, shared with the chat door."""
 
     def __init__(self, cfg: MiniAppConfig, *, tunnel_factory: Optional[Callable[[], Any]] = None,
                  bot: Optional[Bot] = None, pins_path: Optional[Path] = None,
                  generate: Any = None, apps_root: Optional[Path] = None,
                  check: Any = _DEFAULT, context: Optional[Callable[[], str]] = None) -> None:
-        from . import app_check, apps_maker
+        from . import app_check, apps_maker, apps_prompt, apps_store
 
         self.cfg = cfg
         self.ledger = SpendLedger(cfg.ledger_path, cfg.daily_usd)
-        self.store = apps_maker.AppStore(apps_root or apps_maker.DEFAULT_ROOT)
+        self.store = apps_store.AppStore(apps_root or apps_store.DEFAULT_ROOT)
         self.maker = apps_maker.AppMaker(
             self.store, generate or apps_maker.claude_generate(cfg.model, cfg.make_effort),
             cost=lambda usage: self._meter_build(usage), spend=self.ledger.add,
-            context=context or apps_maker.owner_context,
+            context=context or apps_prompt.owner_context,
             check=app_check.check_app if check is _DEFAULT else check)
         self.changing: set[str] = set()
         self.server = MiniAppServer(cfg, self.ledger,
@@ -1125,7 +1118,7 @@ class MiniApp:
         sent: tuple[str, str] = ("", "")
         sent_at = 0.0
         while True:
-            # Rendezvous.lean (2026-10-04): record the address that was POSTED, read before the await; self.url can
+            # 2026-10-04: record the address that was POSTED, read before the await; self.url can
             # change while the post is in flight (a tunnel restart), and recording the new one left the topic on the
             # dead address until REPOST_SECS. And nothing raised here may end this fire-and-forget task.
             try:

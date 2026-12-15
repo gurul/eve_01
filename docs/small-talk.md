@@ -2,7 +2,7 @@
 
 `bridge/src/eve_bridge/routing/small_talk.py` answers pure small talk ("hi", "thanks", "good night") with one Haiku 5.5 call
 instead of the full chat brain. The eval is `bridge/tools/small_talk_eval.py`. The acceptance ledger is
-[small-talk-gates.md](small-talk-gates.md).
+[small-talk-gates.md](history/small-talk-gates.md).
 
 ## Why
 
@@ -70,8 +70,8 @@ reply.
 
 ## What leaves the Mac
 
-On a match, the message and the owner's "How they like to talk" section (up to 800 characters) go to Anthropic
-through OpenRouter. The request asks for providers that do not keep or train on it (`data_collection: deny`).
+On a match, the message and the owner's "How they like to talk" section (up to 800 characters) go to Anthropic:
+directly with `ANTHROPIC_API_KEY`, else through OpenRouter, where the request asks for providers that do not keep or train on it (`data_collection: deny`).
 Spend is recorded as `small_talk`.
 
 ## The switch
@@ -82,7 +82,8 @@ Spend is recorded as `small_talk`.
 | `1` | On, before or regardless of the bar. |
 | unset | On only when `small_talk.SHIPPED` is True. |
 
-`SHIPPED` is False until the bar in S3b of [small-talk-gates.md](small-talk-gates.md) holds on a fresh blind set.
+`SHIPPED` is True since 2026-10-12, when the lane passed the bar in S3b of
+[small-talk-gates.md](history/small-talk-gates.md) on a fresh blind set, so the lane is on by default.
 
 ## The eval
 
@@ -105,4 +106,4 @@ once on `tests/fixtures/small_talk_blind_v2.json`.
 
 ## Verdict
 
-Shipped 2026-10-12 on the blind v2 set (docs/small-talk-gates.md S3b): 0 of 30 brain messages answered by the lane, 80% of small talk caught, no reply claiming an act, p50 1.17 s. The v1 design (Haiku deciding, with history) failed its blind bar and was replaced.
+Shipped 2026-10-12 on the blind v2 set (docs/history/small-talk-gates.md S3b): 0 of 30 brain messages answered by the lane, 80% of small talk caught, no reply claiming an act, p50 1.17 s. The v1 design (Haiku deciding, with history) failed its blind bar and was replaced.

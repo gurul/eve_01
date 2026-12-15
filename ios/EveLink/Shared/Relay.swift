@@ -301,7 +301,7 @@ final class Relay: ObservableObject {
                     }
                     guard self.hold.retryRestarts(endsItself: endsItself) else { return }
                     // A turn began or the call opened while the address was looked up: that turn is the owner's
-                    // now, so the lost one is not started over it (verification/Eve/LinkTurn.lean, P4).
+                    // now, so the lost one is not started over it.
                     guard self.generation.retryMayStart(since: since, turn: self.turn,
                                                         callOpen: self.call.isOpen) else {
                         diag("retry: a newer turn began; not restarting")

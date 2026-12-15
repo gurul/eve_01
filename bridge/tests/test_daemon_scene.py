@@ -14,6 +14,7 @@ import json
 from types import MethodType, SimpleNamespace
 
 from eve_bridge.daemon import Daemon
+from eve_bridge.host.link_health import LinkHealth
 from eve_bridge.robot.head import Head
 from eve_bridge.robot.scene import SceneConfig, SceneWatcher
 from eve_bridge.robot.sound import SoundSetting
@@ -61,10 +62,7 @@ def _daemon(tmp_path, connected: bool = True) -> SimpleNamespace:
         _explore_raw_frame=None,
         _snap_waiter=None,
         _sound=SoundSetting(tmp_path / "sound.json"),
-        _status_sent_at=None,
-        _status_missed=0,
-        _clean_polls=0,
-        _ack_escalation=0,
+        _link_health=LinkHealth(),
         _last_stick_sec=False,
         _last_stick_battery_pct=None,
         _last_activity_at=0.0,

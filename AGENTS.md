@@ -14,8 +14,10 @@ A Python daemon on a Mac (`bridge/`) is the host. It runs one chat brain for eve
 door: the **Eve Link** iPhone app (`ios/EveLink/`, chat, photos, voice on the
 Action Button, the owner's apps (lights, music, a camera, a TV, a car) and the chief's
 jobs; the apps are examples, not a fixed set, and yours can be different), Telegram (optional, muted by
-default now), a hold-to-talk desk controller, and an optional robot face. Every
-model call goes through one key, `OPENROUTER_API_KEY`. Claude Code sessions on the
+default now), a hold-to-talk desk controller, and an optional robot face. Claude
+models are called on `ANTHROPIC_API_KEY`, OpenAI models on `OPENAI_API_KEY`, and everything
+else on `OPENROUTER_API_KEY`, which also covers the other two when their keys are missing
+([model keys](docs/openrouter.md)). Claude Code sessions on the
 same Mac are watched through hooks, so eve can relay their questions to the phone.
 
 ## The rules (read before changing anything)
@@ -92,7 +94,8 @@ latest release, lite-v0.1.3, is published). Everything below is full eve.
 - A Mac on macOS 14 or later, with Python 3.12 (`python3.12 --version`), Homebrew,
   Node 22.12 or later with pnpm (the phone app's chat page and eve lite's web page),
   and Xcode 26 with `xcodegen` (`brew install xcodegen`) for the phone app.
-- An OpenRouter key (`OPENROUTER_API_KEY`).
+- An OpenRouter key (`OPENROUTER_API_KEY`), which is required. An Anthropic and an OpenAI key
+  are optional ([model keys](docs/openrouter.md)).
 - A Telegram bot token and your numeric Telegram user id. eve's brain is wired
   through the Telegram door even when Telegram is muted (`EVE_TELEGRAM=app`):
   talk to **@BotFather** (`/newbot`) for the token, and **@userinfobot** for the id.
@@ -134,8 +137,10 @@ EVE_SHARE=1
 - `EVE_MEMORY=1` keeps transcripts and the nightly dream
   ([memory](docs/stackchan/memory.md)); it is off in code and on for the owner.
 - Notifications to the phone are on by default (`EVE_NOTIFY=0` turns them off).
-- Leave `OPENAI_API_KEY` out unless the desk voice (wake word at the Mac) is wanted;
-  that is the one feature still on it ([OpenRouter](docs/openrouter.md)).
+- `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` are optional: each sends that maker's models to the maker
+  instead of OpenRouter. The desk voice (wake word at the Mac) needs `OPENAI_API_KEY`
+  ([model keys](docs/openrouter.md)).
+- Put comments on their own line. The file's reader keeps text after a value as part of the value.
 
 Install the Claude Code hooks and the login service, then grant the daemon's
 Python its permissions:
@@ -288,7 +293,7 @@ uv run --project bridge eve-bridge app new fan
 has no `bridge/.venv`, so `bridge/.venv/bin/eve-bridge` is only there in the main
 checkout.
 
-It writes four things: the module (`bridge/src/eve_bridge/<name>.py`: an on/off switch
+It writes four things: the module (`bridge/src/eve_bridge/apps/<name>.py`: an on/off switch
 kept in memory, a read tool, an acting tool, and a phone sheet), its test
 (`bridge/tests/test_<name>.py`), its doc (`docs/<name>.md`) and one line at the end of
 the registry. It passes its own tests and the whole suite as written (no other test or
@@ -366,35 +371,37 @@ are on) and `share: on`. Then send one message from the phone.
 - **The phone app's logic on the Mac:** `sh ios/EveLink/Tests/run.sh` (PCM,
   turns, pairing, voice-mode captions). Building the app: `sh ios/EveLink/build.sh`.
 - **eve lite** (rule 10; [eve lite](docs/lite.md)): its gates, each with the command that
-  decides it, are in `docs/lite-gates.md`; gate L1, `tools/owner_golden.py --check` run
+  decides it, are in `docs/history/lite-gates.md`; gate L1, `tools/owner_golden.py --check` run
   from `bridge/`, proves full eve unchanged. Its web page builds with
   `cd ios/EveLink/Web && pnpm build:web`, into `bridge/src/eve_bridge/web_lite/`
   (git-ignored).
 - **Restart the daemon after merging:** `launchctl kickstart -k gui/$(id -u)/com.github.eve-bridge.daemon`,
   then confirm the `code: … @ <commit>` line in the log is the commit you merged.
-- **Where things are.** The daemon: `bridge/src/eve_bridge/daemon.py`. The
-  chat brain and every tool it offers: `telegram.py` (large; grep for `_tool_`).
-  Tool safety: `tool_gate.py`, `consent.py`. Turn timings: `turn_ledger.py` (`eve-bridge turns`,
-  `eve-bridge trace <id>`, [turn ledger](docs/turn-ledger.md)). eve's apps: `app_registry.py` (one line
-  each; every wiring site reads it), `app_template/` (`eve-bridge app new`), and the
-  phone's generic sheet `ios/EveLink/App/GenericAppSheet.swift`. Routing: `toolset_router.py`,
-  `grade_router.py`, `search_router.py`, `app_router.py` ([app router](docs/app-router.md)). Connected accounts: `apps_mcp.py`,
-  `google_rest.py`, `github_repos.py`, `composio_tools.py`. Sharing files:
-  `share.py`. The phone: `link_chat.py`, `phone_call.py`, `stick_link.py`,
-  `link_uploads.py`, `link_reactions.py`, `notify.py`. Memory: `memory.py`,
-  `transcripts.py`, `chat_log.py`, `mem0_memory.py`, `dream.py`, `memory_cues.py`
-  (`EVE_MEMORY_CUES`: the message's own memory lines in the chat turn's note). The iPhone app:
-  `ios/EveLink/App` (SwiftUI), `Shared` (logic tested on the Mac), `Packages`
-  (the native chat: `EveChat`, `EveMarkdown`, `EveCards`), `Web` (eve lite's chat page and the card catalog). eve lite:
-  `profile.py` (the switch, what it turns off, the process firewall), `lite.py` (its
-  daemon), `lite_web.py` (its two web doors), `lite_rtc.py` (WebRTC), `lite_tls.py`,
-  `lan_net.py`, `web_auth.py`, `onboarding.py` (the two sign-ins), `composio_connect.py`;
-  its web app is `ios/EveLink/Web/src/web` and its installer `install-lite.sh`.
+- **Where things are.** [Where the code lives](docs/code-layout.md) names each package and its
+  job. `daemon.py` wires everything together from the parts in `host/`; `cli.py` starts the
+  `eve-bridge` command, whose subcommands are in `commands/`.
+  - The chat brain: `chat/` (the map is in `telegram.py`'s docstring). What the model reads is
+    `prompts.py` and `tool_offer.py`; a turn's tools are `inlet_offer.py` and `inlet_tools.py` (grep for `_tool_`).
+  - Tool safety: `core/tool_gate.py` and `core/consent.py`. Turn timings: the
+    [turn ledger](docs/turn-ledger.md) (`eve-bridge turns`, `eve-bridge trace <id>`).
+  - eve's apps: `apps/app_registry.py`, one line each, read by every wiring site;
+    `app_template/` is what `eve-bridge app new` writes; the phone's generic sheet is
+    `ios/EveLink/App/GenericAppSheet.swift`.
+  - Which engine, toolset or app a request belongs to: `routing/`.
+  - Connected accounts, web search and watches: `services/`.
+    File sharing: `chat/share.py`.
+  - The phone: `link/` and `voice/phone_call.py`. The app is `ios/EveLink/`: `App` (SwiftUI),
+    `Shared` (logic tested on the Mac), `Packages` (the native chat: `EveChat`, `EveMarkdown`,
+    `EveCards`) and `Web` (eve lite's chat page and the card catalog).
+  - Memory: `memory/` (transcripts, the dream, mem0, memory cues); the chat log is `chat/chat_log.py`.
+  - eve lite: `lite/` and `core/profile.py` (the switch, what it turns off, the process
+    firewall); its web app is `ios/EveLink/Web/src/web` and its installer `install-lite.sh`.
 - **Evals and bars.** `bridge/tools/intent_eval.py CASES.json` scores which tool
   the brain picks (production routing, nothing executes). Pre-register the bar in a
   `BAR.md` beside the case file before running; keep the verdict beside it.
 - **Memory for the next agent.** Session notes live outside the repository
-  (`~/.claude/projects/.../memory/`); the repository's own record is `docs/` and the
+  (`~/.claude/projects/.../memory/`); the repository's own record is `docs/` (index:
+  [docs/README.md](docs/README.md); finished work: [docs/history](docs/history/README.md)) and the
   commit messages. Write the why into both.
 
 ## When something is wrong

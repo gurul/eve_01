@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from . import firecrawl, watch
+from . import firecrawl, page_fetch, page_readings
 
 MAX_RESULTS = 5
 MAX_SOURCES = 3
@@ -80,13 +80,13 @@ def canonical_url(value: Any) -> str | None:
 
 
 def official_guard(url: str) -> str:
-    """watch.http_request's additional guard, applied to initial URLs and redirects."""
+    """page_fetch.http_request's additional guard, applied to initial URLs and redirects."""
     return "" if canonical_url(url) is not None else "Only official HTTPS government source links may be read."
 
 
 def _fetch(url: str, *, timeout: float) -> tuple[int, str]:
     # No provider headers or cookies are passed to a source host.
-    return watch.http_request(url, timeout=timeout, url_guard=official_guard)
+    return page_fetch.http_request(url, timeout=timeout, url_guard=official_guard)
 
 
 def _utc_now() -> str:
@@ -123,7 +123,7 @@ def _text(value: Any, limit: int) -> tuple[str, bool]:
 
 
 def _readable_body(body: Any) -> bool:
-    if not isinstance(body, str) or len(body) > watch.MAX_BYTES:
+    if not isinstance(body, str) or len(body) > page_fetch.MAX_BYTES:
         return False
     prefix = body[:256].lstrip("\ufeff \t\r\n")
     # http_request decodes bytes but does not expose MIME. Binary documents are
@@ -205,7 +205,7 @@ class GovernmentIndex:
                     if (not isinstance(status, int) or isinstance(status, bool) or not 200 <= status < 300
                             or not _readable_body(body)):
                         raise ValueError("Unreadable source.")
-                    text, truncated = _text(watch.main_text(body), MAX_PAGE_TEXT)
+                    text, truncated = _text(page_readings.main_text(body), MAX_PAGE_TEXT)
                     if text:
                         source.update(page_text=text, read_status="live", fetched_at=_utc_now(),
                                       text_truncated=source["text_truncated"] or truncated)

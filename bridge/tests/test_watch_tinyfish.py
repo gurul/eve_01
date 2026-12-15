@@ -1,4 +1,4 @@
-"""The hosted reader (watch.fetch_hosted, TinyFish Fetch) and its rung on the watcher's ladder:
+"""The hosted reader (page_fetch.fetch_hosted, TinyFish Fetch) and its rung on the watcher's ladder:
 "" -> tls -> browser -> hosted -> search.
 
 fetch_hosted() is tested against a fake http_request, so nothing is sent: the request it sends, and which failures
@@ -17,8 +17,8 @@ import pytest
 from test_watch import JSON_LD_EVENT, args, make_watcher
 
 from eve_bridge.core import spend
-from eve_bridge.services import tinyfish, watch
-from eve_bridge.services.watch import FetchError
+from eve_bridge.services import page_fetch, page_readings, tinyfish, watch, watch_rules
+from eve_bridge.services.page_fetch import FetchError
 
 URL = "https://shop.example/p"
 
@@ -28,7 +28,7 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     """fetch_hosted()'s requests, answered by ``sent.reply`` (a payload, or a FetchError to raise)."""
     calls: list[dict[str, Any]] = []
     monkeypatch.setenv("TINYFISH_API_KEY", "tf-test")
-    monkeypatch.setattr(watch, "check_url", lambda url, **k: "")
+    monkeypatch.setattr(page_fetch, "check_url", lambda url, **k: "")
 
     def fake(url: str, *, data: bytes = b"", headers: Any = None, timeout: float = 0) -> tuple[int, str]:
         calls.append({"url": url, "body": json.loads(data), "headers": headers, "timeout": timeout})
@@ -53,7 +53,7 @@ def _failed(error: str, status: int = 0) -> dict[str, Any]:
 
 
 def test_it_asks_for_a_fresh_page(sent: list[dict[str, Any]]) -> None:
-    status, html = watch.fetch_hosted(URL)
+    status, html = page_fetch.fetch_hosted(URL)
     assert status == 200 and html == "<main>$85</main>"
     call = sent[1]
     assert call["url"] == tinyfish.FETCH_URL and call["headers"]["X-API-Key"] == "tf-test"
@@ -68,36 +68,36 @@ def test_the_pages_own_refusal_moves_the_ladder_tinyfishs_never_does(sent: list[
                           (_failed("login_required"), 401), (_failed("page_not_found", 404), 404)):
         _reply(sent, reply)
         with pytest.raises(FetchError) as e:
-            watch.fetch_hosted(URL)
+            page_fetch.fetch_hosted(URL)
         assert e.value.status == status and not e.value.host           # the site's: check() moves the watch on
     for code in ("timeout", "proxy_error", "empty_content"):
         _reply(sent, _failed(code))
         with pytest.raises(FetchError, match=code) as e:
-            watch.fetch_hosted(URL)
+            page_fetch.fetch_hosted(URL)
         assert e.value.host == tinyfish.FETCH_HOST and e.value.status == 0
     for status in (401, 402, 429):
         _reply(sent, FetchError(f"the site answered HTTP {status}", status, 30.0 if status == 429 else None))
         with pytest.raises(FetchError) as e:
-            watch.fetch_hosted(URL)
+            page_fetch.fetch_hosted(URL)
         assert e.value.host == tinyfish.FETCH_HOST and e.value.status == status
     assert e.value.retry_after == 30.0                                  # the limiter holds TinyFish, not the shop
     _reply(sent, {"results": [{"url": URL, "text": "  "}], "errors": []})
     with pytest.raises(FetchError, match="empty page") as e:
-        watch.fetch_hosted(URL)
+        page_fetch.fetch_hosted(URL)
     assert e.value.host == tinyfish.FETCH_HOST
 
 
 def test_a_redirected_or_renamed_single_result_still_counts(sent: list[dict[str, Any]]) -> None:
     _reply(sent, {"results": [{"url": URL + "/", "text": "<p>ok</p>"}], "errors": []})
-    assert watch.fetch_hosted(URL) == (200, "<p>ok</p>")
+    assert page_fetch.fetch_hosted(URL) == (200, "<p>ok</p>")
 
 
 def test_no_key_no_request(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("TINYFISH_API_KEY", raising=False)
-    monkeypatch.setattr(watch, "check_url", lambda url, **k: "")
+    monkeypatch.setattr(page_fetch, "check_url", lambda url, **k: "")
     monkeypatch.setattr(watch, "http_request", lambda *a, **k: pytest.fail("no key, no request"))
     with pytest.raises(FetchError, match="TINYFISH_API_KEY") as e:
-        watch.fetch_hosted(URL)
+        page_fetch.fetch_hosted(URL)
     assert e.value.host == tinyfish.FETCH_HOST
 
 
@@ -105,7 +105,7 @@ def test_a_private_link_is_never_sent_to_tinyfish(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("TINYFISH_API_KEY", "tf-test")
     monkeypatch.setattr(watch, "http_request", lambda *a, **k: pytest.fail("a private link is not sent"))
     with pytest.raises(FetchError, match="private or unknown"):
-        watch.fetch_hosted("http://192.168.1.1/admin")
+        page_fetch.fetch_hosted("http://192.168.1.1/admin")
 
 
 def test_the_switches() -> None:
@@ -145,7 +145,7 @@ def test_a_page_every_local_reader_is_refused_is_read_through_tinyfish(tmp_path:
     out = asyncio.run(w.add(args(target="https://shop.example/p", condition="below", value=100)))
     item = w.watches[0]
     assert out["ok"] and "85" in out["now"] and "TinyFish" in out["note"]
-    assert item.via == "hosted" and item.every_secs >= watch.FLOOR_SECS["hosted"]
+    assert item.via == "hosted" and item.every_secs >= watch_rules.FLOOR_SECS["hosted"]
     assert crawled == ["https://shop.example/p"]
     assert spent and spent[0][0][:4] == ("tinyfish", "fetch", spend.WATCH, 0.0)
     # from now on straight to TinyFish; nothing local is tried
@@ -220,11 +220,11 @@ def test_a_hosted_page_moves_to_search_when_tinyfish_is_turned_off(tmp_path: Pat
 
     async def search(w: Any) -> Any:
         searched.append(w.id)
-        return watch.Reading(value=80.0, currency="USD", source="search")
+        return page_readings.Reading(value=80.0, currency="USD", source="search")
 
     later._read_search = search
     assert asyncio.run(later.read(item)).value == 80.0
-    assert item.via == "search" and searched == [item.id] and item.every_secs >= watch.FLOOR_SECS["search"]
+    assert item.via == "search" and searched == [item.id] and item.every_secs >= watch_rules.FLOOR_SECS["search"]
 
 
 def test_the_via_survives_a_restart(tmp_path: Path, spent: list[Any]) -> None:
@@ -232,4 +232,4 @@ def test_the_via_survives_a_restart(tmp_path: Path, spent: list[Any]) -> None:
     w._crawl = crawler([])
     asyncio.run(w.add(args(condition="below", value=100)))
     again = make_watcher(tmp_path / "w.json", hosted=True)
-    assert again.watches[0].via == "hosted" and again.watches[0].every_secs >= watch.FLOOR_SECS["hosted"]
+    assert again.watches[0].via == "hosted" and again.watches[0].every_secs >= watch_rules.FLOOR_SECS["hosted"]

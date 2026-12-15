@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from test_telegram import CFG, OWNER, STRANGER, FakeApi, FakeCreate, Rig, call, say, update
 
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.chat import telegram
 from eve_bridge.services import america
 
@@ -57,12 +58,12 @@ def test_menu_adds_america_only_for_an_enabled_service_and_keeps_owner_scope() -
         cfg = dataclasses.replace(CFG, owner_ids=frozenset({OWNER, 77}))
         off = Rig(FakeApi(), FakeCreate(), cfg)
         await off.inlet._set_commands()
-        assert off.api.commands == [(telegram.BOT_COMMANDS, 77), (telegram.BOT_COMMANDS, OWNER)]
-        assert telegram.AMERICA_MENU not in telegram.BOT_COMMANDS
+        assert off.api.commands == [(chat_lines.BOT_COMMANDS, 77), (chat_lines.BOT_COMMANDS, OWNER)]
+        assert chat_lines.AMERICA_MENU not in chat_lines.BOT_COMMANDS
         service = Service()
         on = Rig(FakeApi(), FakeCreate(), cfg, america=service)
         await on.inlet._set_commands()
-        commands = telegram.BOT_COMMANDS[:-1] + (telegram.AMERICA_MENU, telegram.BOT_COMMANDS[-1])
+        commands = chat_lines.BOT_COMMANDS[:-1] + (chat_lines.AMERICA_MENU, chat_lines.BOT_COMMANDS[-1])
         assert on.api.commands == [(commands, 77), (commands, OWNER)]
         assert len([item for item in commands if item[0] == "america"]) == 1
         assert on.create.requests == [] and service.calls == []

@@ -43,9 +43,7 @@ Two more toolsets were added on 2026-10-08. Every turn carries them, and the rou
 
 `EVE_MENU_TOOLS` is `on` or `off`; unset follows `menu_tools.SHIPPED`, which is `True` since the v4 blind
 tool-choice eval passed (2026-10-09: 95.0% against live's 72.6%, bar 88%; below). Off, no request carries these tools or the tool-choice lines below, byte for
-byte as before (`test_menu_off_bytes.py` runs a session with the chief, OpenTable and a Ticketmaster key lent and
-compares every request body against origin/main's `telegram.py`, and `jobs_list`'s and OpenTable's wording against
-origin/main's `chief.py` and `opentable.py`).
+byte as before.
 
 They are not routed for three reasons. Their tools are few and small. Their schemas never change from turn to
 turn, so the cached prefix stays the same. A routed toolset needs its own Noul in Jev's call. That changes the
@@ -88,12 +86,13 @@ or Linear for the workspace). It maps the tool to one label (`intent_eval.LABELS
 reply is `none`). It prints PASS/FAIL per case, totals per primary label, the overall percentage, the hard
 negatives (primary `none` or `ask`) that fired an acting tool, Jev's errors and timeouts, and `PROVIDER_ERRORS`.
 
-The environment it needs, and sets when the shell has not: `EVE_TELEGRAM_MODEL=gpt-6-luna`,
+The environment it needs, and sets when the shell has not: `EVE_TELEGRAM_MODEL=gpt-6-luna`
+(the harness still pins Luna; the chat's default is `claude-sonnet-5-5` since 2026-12-10, so pass the model you mean),
 `EVE_JEV_ROUTE=openrouter`, `EVE_OPENTABLE=1`, `EVE_MENU_TOOLS=on` (pass `--menu-tools off` to score
 the switch off). `EVE_TOOLSET_ROUTER`, `EVE_CHIEF` and `EVE_GRADE_ROUTER` stay at their defaults,
 as in production. `--app-router on|off` forces `EVE_APP_ROUTER` for one arm, and `--door call` (or a case's
 own `"door": "call"`) scores the push-to-talk call's turn, not the app's
-([app router](app-router.md#the-end-to-end-arms)). Keys: only `OPENROUTER_API_KEY` (every model call and Jev) and `TICKETMASTER_API_KEY` (for
+([app router](app-router.md#the-end-to-end-arms)). Keys: only `OPENROUTER_API_KEY` (with no maker's key in the command, every model call and Jev use it) and `TICKETMASTER_API_KEY` (for
 `events_search` to be lent), scoped to the one command with `env` (never `export $(…)`: with a key missing it
 prints every exported variable):
 
@@ -200,7 +199,7 @@ This is the house recipe from `tools/route_eval.py --search`:
 - **Fit on the tuning set only.** `toolset_tuning.json` has 220 cases, from writer A. Live Jev runs once over it,
   and its answers are cached in `toolset_tuning_answers.json` so a refit makes no calls. For each toolset, the
   fit keeps the **highest** gate on the grid 0.05..0.95 at which keywords + Jev open that toolset for at least
-  98% of the tuning cases that need it. The output is `toolset_gates.json`, and the gates are pasted into `GATES`.
+  98% of the tuning cases that need it. The output is `toolset_gates.json` (in `bridge/src/eve_bridge/routing/`), and the gates are pasted into `GATES`.
 - **Score once on the blind holdout.** `toolset_holdout.json` has 120 cases, written blind by writer B. Live Jev
   runs once over it, and the answers are kept in `toolset_holdout_answers.json`. The holdout is scored against
   the bar below, and nothing is refitted after it.

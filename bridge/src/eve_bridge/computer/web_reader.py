@@ -15,7 +15,7 @@ accounts, nothing on the Mac, nothing on screen and no typing into a site. Then:
 
 ROUTED (2026-09-29, search_router.py): when the search router is on (``EVE_SEARCH_ROUTER``), the same Jev
 router that picks the brain's search provider picks this body's: TinyFish as above for a one-fact or one-page
-task, Firecrawl's search with its Alexandria data tools (``answer_from``'s ``tools`` / ``tool_result``) for live
+task, Firecrawl's search with its Alexandria data tools (``answer_parts``'s ``tools`` / ``tool_result``) for live
 fares and official records, and the many-source engine search (websearch.engine_search) for everything else and
 after any provider fails. Whichever answered, only links eve read come back, and anything it cannot answer
 still goes to Codex. Off (the default until the router's gates pass a blind holdout): TinyFish alone, as above.
@@ -168,7 +168,7 @@ def answer_parts(goal: str, pages: list[dict[str, Any]], *,
     reply = watch._json_object(watch._reply_text(payload))
     text = " ".join(str(reply.get("answer") or "").split()) if reply.get("answered") is True else ""
     # A link in the answer's own words is kept only when eve read it: a page eve fetched, or a link the tool
-    # itself returned. A page cannot talk the model into sending the owner somewhere else (WatchLink.lean).
+    # itself returned. A page cannot talk the model into sending the owner somewhere else.
     read = {p["url"] for p in pages} | (_urls_in(tool_result["data"]) if tool_result is not None else set())
     text = search_router.keep_read_links(text, read)
     if not text:
@@ -180,15 +180,6 @@ def answer_parts(goal: str, pages: list[dict[str, Any]], *,
             if watch._plain_link(url) and url not in used:
                 used.append(url)
     return text, used[:3], payload
-
-
-def answer_from(goal: str, pages: list[dict[str, Any]], *,
-                ask: Callable[[dict[str, Any]], dict[str, Any]] = watch.openrouter,
-                now: Optional[datetime] = None, tools: Optional[list[dict[str, Any]]] = None,
-                tool_result: Optional[dict[str, Any]] = None) -> tuple[str, dict[str, Any]]:
-    """(the owner's answer with its sources, or "" when the pages do not answer; the model's payload)."""
-    text, used, payload = answer_parts(goal, pages, ask=ask, now=now, tools=tools, tool_result=tool_result)
-    return (text + ("\n\n" + "\n".join(used) if used else "") if text else ""), payload
 
 
 _LINK = re.compile(r"(?:https?://|www\.)\S+", re.I)

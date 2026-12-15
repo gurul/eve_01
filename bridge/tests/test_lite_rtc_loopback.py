@@ -1,5 +1,5 @@
 """lite_rtc end to end in one process: two real aiortc peers, the web app's side played by one (``Page``), the
-Mac's by RtcHub with the unchanged LinkChat and PhoneCalls behind it (docs/plans/eve-lite.md, M6). A turn completes
+Mac's by RtcHub with the unchanged LinkChat and PhoneCalls behind it (docs/lite.md). A turn completes
 over the ``link`` channel; a 1 kHz tone held on the page's microphone reaches the call's press; eve's answer
 comes back as sound on the audio track with its caption. Then the hub: no ICE server at all, the ``.local``
 rewrite (an IPv4 peer only), one peer per device with the newest offer winning, at most four, revoking a device,

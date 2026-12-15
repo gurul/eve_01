@@ -424,7 +424,7 @@ def test_an_unreadable_store_is_empty(tmp_path: Path) -> None:
     path = tmp_path / "u.json"
     path.write_text("{not json")
     assert UpdatesStore(path).load() == {"cards": [], "generated_at": None, "dismissed": {}, "seen": {},
-                                         "sources": {}, "recent": {}}
+                                         "sources": {}, "recent": {}, "asked": {}}
     path.write_text(json.dumps({"cards": [{"id": 3}, "x", {"id": "ok", "refs": ["a"]}], "dismissed": {"a": "bad"}}))
     got = UpdatesStore(path).load()
     assert [c["id"] for c in got["cards"]] == ["ok"] and got["dismissed"] == {}
@@ -674,6 +674,71 @@ def test_loop_retries_a_lost_build_before_the_interval(tmp_path: Path) -> None:
     for _ in range(10):
         u._retry_soon({"email"})
     assert u._next_try - time.monotonic() <= updates.every_secs({}) + 1                  # never past the interval
+
+
+# ---- one question, one model call ---------------------------------------------------------------------------------
+
+BOOK = {"cards": [card(verb="Book", text="movers before Oct 20", refs=["note:01-projects/move.md"])]}
+
+
+def loop_refresh(u: Updates) -> None:
+    async def go() -> None:
+        assert u.refresh(reuse=True)
+        await u._task
+    asyncio.run(go())
+
+
+def test_an_unchanged_snapshot_is_not_asked_about_again(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """2026-12-14 and 15: Google's sign-in had expired, so every build lost two sources and was tried again, and each
+    restart tried at once: 27 model calls for 10 different snapshots, by their token counts."""
+    caplog.set_level("INFO", logger=updates.log.name)
+    at = (NOW - timedelta(hours=3)).isoformat(timespec="seconds")
+    stored(tmp_path, [EMAIL_CARD], at, ALL_OK)
+    client = FakeClient(BOOK)
+    for minutes in (0, 10, 30):                                        # a new Updates each time: the daemon restarted
+        u = make_updates(tmp_path, client, src=sources_for(tmp_path, FakeApps(fail=("gmail",))),
+                         now=NOW + timedelta(minutes=minutes))
+        loop_refresh(u)
+        assert {c["verb"] for c in u.view()["cards"]} == {"Reply", "Book"}        # the kept email card, and the model's
+        assert u.view()["generated_at"] == at and u._next_try > time.monotonic()  # still lost, still tried again
+    assert len(client.calls) == 1
+    assert sum("the model was not asked" in r.getMessage() for r in caplog.records) == 2
+    run_refresh(u)                                                     # the owner pulls down: that always asks
+    assert len(client.calls) == 2
+
+
+def test_a_source_that_comes_back_empty_takes_its_kept_cards_though_the_question_is_the_same(tmp_path: Path) -> None:
+    at = (NOW - timedelta(hours=3)).isoformat(timespec="seconds")
+    stored(tmp_path, [EMAIL_CARD], at, ALL_OK)
+    client = FakeClient(BOOK)
+    loop_refresh(make_updates(tmp_path, client, src=sources_for(tmp_path, FakeApps(fail=("gmail",)))))
+    u = make_updates(tmp_path, client, src=sources_for(tmp_path, FakeApps(threads=0)))
+    loop_refresh(u)
+    assert len(client.calls) == 1
+    assert [c["verb"] for c in u.view()["cards"]] == ["Book"]
+    assert u.view()["generated_at"] == NOW.isoformat(timespec="seconds")          # every source read: fresh
+
+
+@pytest.mark.parametrize("change", ["day", "item", "model", "dismissed", "failed"])
+def test_anything_the_model_would_read_differently_is_asked_again(tmp_path: Path, change: str) -> None:
+    client = FakeClient(BOOK)
+    u = make_updates(tmp_path, client)
+    if change == "failed":
+        client.raises = RuntimeError("down")
+    loop_refresh(u)
+    client.raises = None
+    apps, now = FakeApps(), NOW
+    if change == "day":
+        now = NOW + timedelta(days=1)
+    elif change == "item":
+        apps = FakeApps(threads=4)
+    elif change == "model":
+        client.model = "another"
+    elif change == "dismissed":
+        assert u.dismiss(u.view()["cards"][0]["id"])
+    u = make_updates(tmp_path, client, src=sources_for(tmp_path, apps), now=now)
+    loop_refresh(u)
+    assert len(client.calls) == 2
 
 
 # ---- owner, 2026-10-26: "when I dismiss an update, I don't want to resee it" --------------------------------------

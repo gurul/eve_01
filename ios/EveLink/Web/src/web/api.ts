@@ -1,4 +1,4 @@
-// The Mac's web door (lite_web.py; docs/plans/eve-lite.md, M4) as this page calls it. Same-origin fetch only: the
+// The Mac's web door (lite_web.py; docs/lite.md) as this page calls it. Same-origin fetch only: the
 // device cookie (eve_mac on the Mac, eve_dev on a phone) is HttpOnly, so the page never holds a token. Every answer
 // is read defensively: a missing or odd field reads as "off", never as a crash.
 //

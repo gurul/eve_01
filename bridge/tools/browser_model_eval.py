@@ -51,7 +51,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 FIXTURE_DOMAIN = "eve-eval.test"
 TASK_TIMEOUT_SECS = 180.0
-OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 DEFAULT_MODELS = ("gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "google/gemini-3.7-flash", "z-ai/glm-5.3-flash")
 
 # USD per million tokens: (input, cached input, output). gpt-6-astra from pricing.py; the rest from OpenRouter's
@@ -64,11 +63,6 @@ RATES: dict[str, tuple[float, float, float]] = {
     "google/gemini-3.7-flash": (0.75, 0.075, 3.75),
     "z-ai/glm-5.3-flash": (0.15, 0.05, 0.50),
 }
-
-
-def is_openai_direct(model: str) -> bool:
-    """An OpenAI model id goes to the OpenAI API with the owner's key; anything with a vendor prefix to OpenRouter."""
-    return "/" not in model
 
 
 def call_cost(model: str, usage: dict[str, Any]) -> Optional[float]:

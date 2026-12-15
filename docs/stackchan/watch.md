@@ -26,7 +26,8 @@ after the presale" gives a watch an end. At that time it is removed, and you
 get a text saying so. `/watch` shows each watch's state: paused, paused until
 when, or watched until when.
 
-Code: `bridge/src/eve_bridge/services/watch.py`. Tests: `bridge/tests/test_watch.py`
+Code: in `bridge/src/eve_bridge/services/`, `watch.py` (the watcher), `watch_rules.py`,
+`page_fetch.py` and `page_readings.py`. Tests: `bridge/tests/test_watch.py`
 and the watcher test in `test_telegram.py`. Live check:
 `bridge/tools/watch_smoke.py`.
 
@@ -373,8 +374,8 @@ Each of these properties has a pytest replay that failed before its fix.
   sale sends no second alert, because "available" means any listed date is on
   sale. One transient empty answer from Ticketmaster can also re-arm an
   `available` watch, so the next on-sale reading texts again. Either change
-  would alter the rule the Lean model proves, so they wait for that model's
-  next revision.
+  would alter a rule `test_watch_ticketmaster_regressions.py` holds, so that test changes
+  with it.
 - The limiter's holds and strikes live in memory: a restart forgets a
   Retry-After, though each watch's own stretched interval is saved. A clock that
   jumps forward and then back holds the limiter until real time catches up.

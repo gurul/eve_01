@@ -1,4 +1,4 @@
-"""eve lite's LaunchAgent (_service_launchd's lite unit, docs/plans/eve-lite.md M8 and WP-10), beside full eve's.
+"""eve lite's LaunchAgent (_service_launchd's lite unit, docs/lite.md), beside full eve's.
 
 * The lite plist holds exactly the spec's keys: its own label, the venv's python running `-m eve_bridge.cli daemon`,
   a restart only after a failure exit and 5 s later, Interactive, umask 077, eve-lite.log, and an environment of HOME,

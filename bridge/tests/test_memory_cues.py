@@ -286,6 +286,7 @@ def test_logs_carry_counts_never_words(tmp_path: Path, caplog: pytest.LogCapture
 
 def _turn(mem: Memory, words: str, monkeypatch: pytest.MonkeyPatch, *, lite: bool = False) -> list[dict[str, Any]]:
     """One Telegram turn through the real _think; → the first request's input items."""
+    from eve_bridge.chat import inlet_history, inlet_tools, model_call, tool_offer
     from eve_bridge.chat import telegram as tg
     from eve_bridge.core import spend
 
@@ -296,7 +297,8 @@ def _turn(mem: Memory, words: str, monkeypatch: pytest.MonkeyPatch, *, lite: boo
         return {"output": [{"type": "message", "role": "assistant",
                             "content": [{"type": "output_text", "text": "ok"}]}]}
 
-    monkeypatch.setattr(tg, "_lite", lambda: lite)
+    for module in (tg, inlet_history, inlet_tools, model_call, tool_offer):      # each reads its own imported name
+        monkeypatch.setattr(module, "_lite", lambda: lite)
     inlet = tg.TelegramInlet(tg.TelegramConfig(), object(), create, memory=mem, toolset_mode="off", brief=lambda: "")
     inlet._turn_said = words
     spend.set_dir(None)

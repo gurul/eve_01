@@ -14,6 +14,10 @@ widget and two boards' firmware.
 | `pi/` | what runs on the Raspberry Pi |
 | `past-experiments/` | retired hardware and its firmware; nothing here is built or imported |
 
+The rest: `docs/` ([the guides](README.md)), `tools/` (flashing, demos, nightly updaters), and at the
+top `install.sh` (full eve) and `install-lite.sh` (eve lite's one-line installer: uv, its own Python and
+hash-pinned wheels into `~/.eve-lite`).
+
 ## The daemon's packages
 
 Only the entry points sit at the top: `cli.py` (the `eve-bridge` command) and `daemon.py` (the
@@ -21,10 +25,12 @@ process that wires everything together). Every other module is in the package fo
 
 | Package | Its job |
 |---|---|
+| `host` | the daemon's parts, one module each, that `daemon.py` puts together |
+| `commands` | the `eve-bridge` subcommands that `cli.py` starts |
 | `core` | settings, the local socket, spending, the turn ledger, the tool gate, the login service |
 | `models` | the model providers: OpenRouter, OpenAI, Anthropic, the typed-decision models |
 | `routing` | which engine, toolset or app a request belongs to |
-| `chat` | the chat brain every door shares |
+| `chat` | the chat brain every door shares. `telegram.py` starts and stops it and runs a turn; the `inlet_*.py` files hold the rest of its methods by job (a message in, replies, questions, Mac tasks, the relay, history, tools, calls, the chief); `prompts.py` and `tool_offer.py` are what the model reads, `model_call.py` is the request, `bot_api.py` is Telegram's API. The map is in `telegram.py`'s docstring |
 | `link` | what Eve Link and the Mini App talk to |
 | `voice` | the wake word, calls, live voice, room notes, Meet |
 | `memory` | transcripts, records, the dream, the search indexes, the diary, the notes vault |

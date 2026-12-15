@@ -36,8 +36,10 @@ from test_telegram import (
 )
 
 from eve_bridge.apps import lights
-from eve_bridge.chat import self_context, telegram
-from eve_bridge.chat.telegram import CHIEF_OFF_REASON, CHIEF_TITLE, TASK_DONE_TITLE
+from eve_bridge.chat import bot_api, self_context, telegram
+from eve_bridge.chat import lines as chat_lines
+from eve_bridge.chat.inlet_chief import CHIEF_OFF_REASON
+from eve_bridge.chat.lines import CHIEF_TITLE, TASK_DONE_TITLE
 from eve_bridge.chief import chief
 from eve_bridge.chief.chief import Chief
 from eve_bridge.chief.chief_desk import Desk
@@ -47,6 +49,7 @@ from eve_bridge.computer.codex_computer import CodexComputerAgent
 from eve_bridge.computer.computer_agent import AgentEvent
 from eve_bridge.core import system_context
 from eve_bridge.daemon import Daemon
+from eve_bridge.host.computer import ComputerHost
 
 ROOT = Path(__file__).resolve().parents[2]
 CLOCK_NOTE = "\n\nSystem context:\nCLOCK."
@@ -184,7 +187,7 @@ def _plain(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(system_context, "context", lambda: CLOCK_NOTE)
     monkeypatch.delenv("EVE_CHIEF", raising=False)
     yield
-    telegram.unhide_tokens()
+    bot_api.unhide_tokens()
 
 
 # ---- off: absent -----------------------------------------------------
@@ -208,7 +211,7 @@ def test_off_take_on_is_absent_and_a_stray_call_gets_the_off_reason_not_think_ha
     # and the model cannot call it: a take_on call in an off turn is a tool nobody defined, answered as a failure
     rig = Rig(tmp_path, FakeApi([update(SAID)]), FakeCreate(call("take_on", DESK_JOB)))
     run_rig(rig)
-    assert texts(rig.api) == [telegram.FAILED_LINE] and rig.agents == []
+    assert texts(rig.api) == [chat_lines.FAILED_LINE] and rig.agents == []
 
 
 def test_the_default_switch_builds_no_chief_and_touches_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -348,7 +351,7 @@ def test_a_backbrief_telegram_refuses_to_button_is_still_sent(tmp_path: Path) ->
     api = FakeApi([update(SAID)])
 
     async def refuse(*a: Any, **k: Any) -> int:
-        raise telegram.BotApiError(400, "Bad Request: inline keyboard refused")
+        raise bot_api.BotApiError(400, "Bad Request: inline keyboard refused")
 
     api.send_inline = refuse                                      # type: ignore[method-assign]
     rig = Rig(tmp_path, api, FakeCreate(call("take_on", DESK_JOB)), with_chief=True)
@@ -379,7 +382,7 @@ def test_jobs_and_the_id_words_make_no_model_call(tmp_path: Path) -> None:
     assert "c1 is not at that step yet; I'll ask when it is" in said      # go before the pick: refused, by code
     assert "c1 has no reminder to move" in said and "c1 has no step in doubt" in said
     assert rig.chief.ledger.get("c2").status == "dropped"
-    assert telegram.FAILED_LINE not in said
+    assert chat_lines.FAILED_LINE not in said
 
 
 def test_off_the_same_words_are_a_model_turn_as_before(tmp_path: Path) -> None:
@@ -411,8 +414,8 @@ def test_the_menu_offers_jobs_only_while_the_chief_is_on(tmp_path: Path) -> None
     off = Rig(tmp_path, FakeApi(), FakeCreate())
     run_rig(off)
     [(on_menu, _)], [(off_menu, _)] = on.api.commands, off.api.commands
-    assert off_menu == telegram.BOT_COMMANDS and telegram.JOBS_MENU not in off_menu
-    assert on_menu[-2:] == (telegram.JOBS_MENU, telegram.BOT_COMMANDS[-1]) and len(on_menu) == len(off_menu) + 1
+    assert off_menu == chat_lines.BOT_COMMANDS and chat_lines.JOBS_MENU not in off_menu
+    assert on_menu[-2:] == (chat_lines.JOBS_MENU, chat_lines.BOT_COMMANDS[-1]) and len(on_menu) == len(off_menu) + 1
 
 
 # ---- on: the Mac slot, the Go, the floor ----------------------------------------------------------------------
@@ -549,7 +552,7 @@ def test_a_leftover_holo_setting_builds_codex_and_the_approved_act_is_codex_alon
     made: list[tuple[object, dict[str, Any]]] = []
     monkeypatch.setattr("eve_bridge.computer.app_reflex.ReflexFirstAgent",
                         lambda make_inner, *a, **k: made.append((make_inner(), k)) or SimpleNamespace())
-    monkeypatch.setattr(Daemon, "_bodies", lambda self, *a: {"route_body": "the chrome lane"})
+    monkeypatch.setattr(ComputerHost, "_bodies", lambda self, *a: {"route_body": "the chrome lane"})
     monkeypatch.setenv("EVE_COMPUTER", "holo")
     host = SimpleNamespace(_codex_warm=None, _active_agent=None)
     Daemon._make_agent(host, lambda e: None, None)
@@ -689,7 +692,7 @@ def test_attack_on_a_call_only_a_plain_yes_approves_the_go(tmp_path: Path) -> No
         rig.inlet.hear("hmm, I'll think about it after lunch")
         await settle()
         assert rig.chief.ledger.get("c1").phase(1).approval is None
-        assert telegram.CALL_ASK_AGAIN in spoken
+        assert chat_lines.CALL_ASK_AGAIN in spoken
         rig.inlet.hear("yes")                                      # control: a plain yes by voice
         await settle()
 

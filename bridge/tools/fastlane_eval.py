@@ -5,7 +5,6 @@
     .venv/bin/python tools/fastlane_eval.py --check-default
     .venv/bin/python tools/fastlane_eval.py --live-snapshot Calendar --min-pressable 5 --max-ms 300 --require-complete
     .venv/bin/python tools/fastlane_eval.py --live-delegate Calendar "switch to week view" --done-when Week --max-steps 3
-    .venv/bin/python tools/fastlane_eval.py --shadow-report --min-runs 5
     .venv/bin/python tools/fastlane_eval.py --make-fixture raw.json --out tests/fixtures/ax/select/calendar-month.json --set select
     .venv/bin/python tools/fastlane_eval.py --redact tests/fixtures/ax/select/calendar-month.json --map 'Dentist 3pm=Meeting A'
 
@@ -44,7 +43,6 @@ import argparse
 import hashlib
 import json
 import math
-import os
 import platform
 import statistics
 import sys
@@ -100,7 +98,6 @@ COST_CORRECT = 3.5
 COST_WRONG = 4.55
 COST_ESCALATE = 1.4
 Z95 = 1.959964
-DEFAULT_RUNS_DIR = "~/.config/eve-bridge/agent-runs"
 SRC_DIR = Path(__file__).resolve().parents[1] / "src" / "eve_bridge"
 
 
@@ -1055,153 +1052,6 @@ def cmd_live_delegate(args: argparse.Namespace) -> int:
     return 0
 
 
-def _front_app() -> str:
-    from eve_bridge.computer.desktop_helpers import ax_frontmost
-
-    try:
-        return str(ax_frontmost().get("app") or "")
-    except Exception:  # noqa: BLE001 — unknown is "not in front yet"
-        return ""
-
-
-def _selected(app: str, label: str) -> Optional[bool]:
-    """Is the control labelled `label` selected in `app` right now? None when there is no such control."""
-    pid = ax.pid_for_app(app)
-    if not pid:
-        return None
-    found = _find_label(ax.ax_snapshot(pid, screen=ax.main_screen_points()), label)
-    return None if found is None else found.value == "selected"
-
-
-def _route_once(goal: str) -> tuple[str, float, int, Optional[Path]]:
-    """One task through the real ComputerAgent and a real desktop worker, with the router on and a
-    planner that records every call and refuses: (what it said, wall seconds, planner calls, run log)."""
-    import asyncio
-    import tempfile
-
-    from eve_bridge.computer.computer_agent import AgentConfig, ComputerAgent
-
-    calls: list[dict[str, Any]] = []
-
-    async def planner(request: dict[str, Any]) -> dict[str, Any]:
-        calls.append(request)
-        raise RuntimeError("the planner was called")
-
-    cfg = AgentConfig(runs_dir=Path(tempfile.mkdtemp(prefix="lane-route-")), lane_first=True, verify=False)
-    agent = ComputerAgent(planner, config=cfg)
-    t0 = time.perf_counter()
-    said = asyncio.run(agent.run(goal))
-    return said, time.perf_counter() - t0, len(calls), agent.run_log
-
-
-def cmd_live_route(args: argparse.Namespace) -> int:
-    """A real lane-first task, end to end: worker start, the router, the click, the sentence."""
-    import subprocess
-
-    app, goal = args.live_route
-    expect, restore = args.expect_selected, args.restore
-    if not expect:
-        print("LIVE_ROUTE_FAILED: --live-route needs --expect-selected LABEL")
-        return 1
-    os.environ["EVE_LANE_FIRST"] = "1"            # the worker child reads it
-    subprocess.run(["open", "-a", app], check=False)
-    deadline = time.time() + 8.0
-    while time.time() < deadline and _norm(_front_app()) != _norm(app):
-        time.sleep(0.2)
-    if _norm(_front_app()) != _norm(app):
-        print(f"PRECONDITION_NOT_MET: {app} did not come to the front")
-        return 1
-    state = _selected(app, expect)
-    if state is None:
-        print(f"PRECONDITION_NOT_MET: no control labelled {expect!r} in {app}")
-        return 1
-    if state and restore:
-        said, secs, calls, _log = _route_once(restore)
-        print(f"-- precondition: {expect!r} was already selected; routed {restore!r} first: {said!r} ({secs:.2f} s)")
-        state = _selected(app, expect)
-    if state:
-        print(f"PRECONDITION_NOT_MET: {expect!r} is already selected in {app}")
-        return 1
-    said, secs, calls, run_log = _route_once(goal)
-    print(f"-- {goal!r} in {app}: said {said!r}; wall {secs:.2f} s (worker start included); planner calls {calls}")
-    if run_log is not None and run_log.exists():
-        for line in run_log.read_text(encoding="utf-8").splitlines():
-            if '"lane_first"' in line:
-                print(f"   run log: {line}")
-    ok = calls == 0 and said.startswith("Done.") and _selected(app, expect) is True
-    if restore:
-        back, back_secs, back_calls, _log = _route_once(restore)
-        print(f"-- restored with {restore!r}: said {back!r}; wall {back_secs:.2f} s; planner calls {back_calls}")
-    if not ok:
-        print(f"LIVE_ROUTE_FAILED: planner calls {calls}, said {said!r}, {expect!r} selected: {_selected(app, expect)}")
-        return 1
-    print(f"LIVE_ROUTE_DONE wall={secs:.2f}s planner_calls=0")
-    return 0
-
-
-def shadow_entries(lines: list[str]) -> list[dict[str, Any]]:
-    """Verify entries with both the model's verdict and the local p_true, from run-log lines."""
-    out = []
-    for line in lines:
-        try:
-            entry = json.loads(line)
-        except ValueError:
-            continue
-        v = entry.get("verify") if isinstance(entry, dict) else None
-        if not isinstance(v, dict) or not isinstance(v.get("valid"), bool):
-            continue
-        local = v.get("local")
-        if not isinstance(local, dict) or not isinstance(local.get("p_true"), (int, float)):
-            continue
-        out.append({"valid": v["valid"], "p_true": float(local["p_true"])})
-    return out
-
-
-def shadow_confusion(entries: list[dict[str, Any]], cut: float = 0.5) -> dict[str, int]:
-    c = {"tp": 0, "fp": 0, "fn": 0, "tn": 0}
-    for e in entries:
-        local_true = e["p_true"] >= cut
-        if local_true and e["valid"]:
-            c["tp"] += 1
-        elif local_true:
-            c["fp"] += 1
-        elif e["valid"]:
-            c["fn"] += 1
-        else:
-            c["tn"] += 1
-    return c
-
-
-def histogram(values: list[float], bins: int = 10) -> list[str]:
-    """"[0.0:3]" style counts over [0, 1) tenths; 1.0 lands in the last bin."""
-    counts = [0] * bins
-    for v in values:
-        counts[min(bins - 1, max(0, int(v * bins)))] += 1
-    return [f"[{i / bins:.1f}:{c}]" for i, c in enumerate(counts)]
-
-
-def cmd_shadow_report(args: argparse.Namespace) -> int:
-    runs = Path(os.path.expanduser(args.runs_dir))
-    files = sorted(runs.glob("*.jsonl")) if runs.is_dir() else []
-    entries: list[dict[str, Any]] = []
-    for f in files:
-        entries.extend(shadow_entries(f.read_text(encoding="utf-8").splitlines()))
-    n = len(entries)
-    print(f"run logs: {len(files)} files under {runs}; n_shadow={n}")
-    if n:
-        c = shadow_confusion(entries)
-        agree = (c["tp"] + c["tn"]) / n
-        print(f"confusion (local p_true ≥ 0.5 vs model valid): tp {c['tp']} fp {c['fp']} fn {c['fn']} tn {c['tn']}"
-              f"  agreement {_pct(agree)}")
-        ps = [e["p_true"] for e in entries]
-        print(f"p_true p10/p50/p90 {percentiles(ps)}; histogram " + " ".join(histogram(ps)))
-    if n < args.min_runs:
-        print(f"SHADOW_REPORT_INCOMPLETE: n={n}, need {args.min_runs}")
-        return 1
-    print("SHADOW_REPORT_OK")
-    return 0
-
-
 def cmd_make_fixture(args: argparse.Namespace) -> int:
     dump = json.loads(Path(args.make_fixture).read_text(encoding="utf-8"))
     bundle = str(dump.get("raw", {}).get("bundle") or "")
@@ -1242,13 +1092,8 @@ def build_parser() -> argparse.ArgumentParser:
                    "(with --check-default: the ship decision over DIR/holdout)")
     p.add_argument("--check-default", action="store_true", help="the ship decision vs FAST_LANE_DEFAULT")
     p.add_argument("--router", action="store_true", help="with --fixtures: measure the lane-first router instead")
-    p.add_argument("--live-route", nargs=2, metavar=("APP", "GOAL"),
-                   help="one real lane-first task through ComputerAgent; the planner must never be called")
-    p.add_argument("--expect-selected", default=None, metavar="LABEL", help="--live-route: the control that ends selected")
-    p.add_argument("--restore", default=None, metavar="GOAL", help="--live-route: a goal that puts the app back")
     p.add_argument("--live-snapshot", metavar="APP", help="one real accessibility snapshot of a running app")
     p.add_argument("--live-delegate", nargs=2, metavar=("APP", "OBJECTIVE"), help="one real delegate run")
-    p.add_argument("--shadow-report", action="store_true", help="local-vs-model verdict agreement from run logs")
     p.add_argument("--make-fixture", metavar="RAW_JSON", help="a fixture file from the ax_candidates --json dump")
     p.add_argument("--redact", metavar="FIXTURE", help="replace personal labels in a fixture, re-derive it")
     p.add_argument("--min-select", type=int, default=0)
@@ -1267,8 +1112,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--done-when", default=None)
     p.add_argument("--max-steps", type=int, default=3)
     p.add_argument("--require-transition", action="store_true")
-    p.add_argument("--runs-dir", default=DEFAULT_RUNS_DIR)
-    p.add_argument("--min-runs", type=int, default=5)
     p.add_argument("--out", help="for --make-fixture: the fixture path to write")
     p.add_argument("--set", choices=SETS, default="select")
     p.add_argument("--redacted", action="store_true", help="for --make-fixture: no personal labels in this capture")
@@ -1280,7 +1123,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    modes = [m for m in ("live_snapshot", "live_delegate", "live_route", "shadow_report", "make_fixture", "redact")
+    modes = [m for m in ("live_snapshot", "live_delegate", "make_fixture", "redact")
              if getattr(args, m)]
     if len(modes) > 1 or (modes and (args.check_default or args.fixtures)):
         parser.error("one mode at a time")
@@ -1290,10 +1133,6 @@ def main(argv: Optional[list[str]] = None) -> int:
         if not args.done_when:
             parser.error("--live-delegate needs --done-when")
         return cmd_live_delegate(args)
-    if args.live_route:
-        return cmd_live_route(args)
-    if args.shadow_report:
-        return cmd_shadow_report(args)
     if args.make_fixture:
         if not args.out:
             parser.error("--make-fixture needs --out")
@@ -1305,7 +1144,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return cmd_check_default(args)
     if args.fixtures:
         return cmd_router(args) if args.router else cmd_fixtures(args)
-    parser.error("choose a mode: --fixtures, --check-default, --live-snapshot, --live-delegate, --shadow-report, "
+    parser.error("choose a mode: --fixtures, --check-default, --live-snapshot, --live-delegate, "
                  "--make-fixture or --redact")
     return 2
 

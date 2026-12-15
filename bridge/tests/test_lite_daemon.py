@@ -1,4 +1,4 @@
-"""lite.py: eve lite's daemon (docs/plans/eve-lite.md M1, WP-9), in this process and without its firewall (the
+"""lite.py: eve lite's daemon (docs/lite.md), in this process and without its firewall (the
 firewall's own boot is test_lite_boot_firewall.py, in a subprocess).
 
 A real LiteDaemon runs on a temporary home under eve lite's environment (profile.apply), with its Mac page on an
@@ -44,7 +44,7 @@ import httpx
 import pytest
 from test_profile_classified import all_modules, closure
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import bot_api, telegram
 from eve_bridge.core import ipc, profile, spend_sync
 from eve_bridge.link import link_chat
 from eve_bridge.lite import composio_connect, lite, lite_rtc, lite_web, onboarding, web_auth
@@ -171,7 +171,7 @@ def home(tmp_path: Path) -> Iterator[Path]:
     finally:
         os.environ.clear()
         os.environ.update(saved)
-        telegram.unhide_tokens()
+        bot_api.unhide_tokens()
 
 
 @pytest.fixture

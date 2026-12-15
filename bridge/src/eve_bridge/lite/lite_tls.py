@@ -1,5 +1,5 @@
 """HTTPS for eve lite's LAN door: a local CA that can vouch only for local names, and the certificate the door
-serves (docs/plans/eve-lite.md M5).
+serves (docs/lite.md).
 
 A phone's browser lets a page use the microphone only in a secure context, and a phone reaches the Mac over the
 LAN, so the LAN listener (lite_web.py) speaks TLS. No public CA signs for ``<name>.local`` or a private address, so
@@ -23,7 +23,6 @@ Mac's name usually carries its owner's.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import ipaddress
 import logging
@@ -44,6 +43,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
+from ..core import files
 from ..lite.lan_net import LABEL
 
 log = logging.getLogger(__name__)
@@ -117,25 +117,6 @@ def _label(hostname: Any) -> str:
     if name.lower().endswith(".local"):
         name = name[: -len(".local")]
     return name if LABEL.fullmatch(name) else ""
-
-
-def _write_private(path: Path, data: bytes) -> None:
-    """Write ``data`` to ``path`` atomically and owner-only (0600), whatever the umask."""
-    tmp = path.with_name(f".{path.name}.tmp")
-    with contextlib.suppress(FileNotFoundError):
-        tmp.unlink()
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    try:
-        with os.fdopen(fd, "wb") as f:
-            os.fchmod(f.fileno(), 0o600)
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            tmp.unlink()
-        raise
 
 
 def _read_cert(path: Path) -> Optional[x509.Certificate]:
@@ -382,10 +363,9 @@ class LocalTls:
             .sign(key, hashes.SHA256())
         )
         # The key first: a crash between the two leaves a pair that does not match, which is made again.
-        _write_private(self.ca_key_path, key.private_bytes(serialization.Encoding.PEM,
-                                                            serialization.PrivateFormat.PKCS8,
-                                                            serialization.NoEncryption()))
-        _write_private(self.ca_cert_path, cert.public_bytes(serialization.Encoding.PEM))
+        files.write_bytes(self.ca_key_path, key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()), fsync=True)
+        files.write_bytes(self.ca_cert_path, cert.public_bytes(serialization.Encoding.PEM), fsync=True)
         return cert, key
 
     def _make_leaf(self, ca: x509.Certificate, ca_key: ec.EllipticCurvePrivateKey, host: str, ips: list[str],
@@ -413,10 +393,9 @@ class LocalTls:
             .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
             .sign(ca_key, hashes.SHA256())
         )
-        _write_private(self.leaf_key_path, key.private_bytes(serialization.Encoding.PEM,
-                                                              serialization.PrivateFormat.PKCS8,
-                                                              serialization.NoEncryption()))
-        _write_private(self.leaf_cert_path, cert.public_bytes(serialization.Encoding.PEM))
+        files.write_bytes(self.leaf_key_path, key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()), fsync=True)
+        files.write_bytes(self.leaf_cert_path, cert.public_bytes(serialization.Encoding.PEM), fsync=True)
 
     def _server_context(self) -> ssl.SSLContext:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

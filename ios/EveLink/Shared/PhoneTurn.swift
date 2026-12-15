@@ -60,7 +60,7 @@ enum TurnOwner: Equatable {
 }
 
 /// The Hold to talk button and the one automatic retry after eve's address changed: the retry restarts a held turn
-/// only while a finger is still on the button (verification/Eve/LinkTurn.lean, P3, 2026-10-04).
+/// only while a finger is still on the button.
 struct TurnHold: Equatable {
     private(set) var holdDown = false          // the Hold to talk button is under a finger
     private(set) var lastEndsItself = true     // how the last phone turn was started, for the one retry
@@ -82,7 +82,7 @@ struct TurnHold: Equatable {
 
 /// What has happened on the call since the one automatic address retry started. The retry awaits `refreshAddress()`;
 /// meanwhile the owner may start a new turn (the Action Button, Hold to talk) or the call may open again.
-/// The retry then must not start the lost turn over the newer one (verification/Eve/LinkTurn.lean, P4, 2026-10-04).
+/// The retry then must not start the lost turn over the newer one.
 struct TurnGeneration: Equatable {
     private(set) var count = 0
 

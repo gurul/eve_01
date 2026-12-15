@@ -1,4 +1,4 @@
-"""profile.py with no profile: full eve, the owner's, is untouched (docs/plans/eve-lite.md M1, WP-2).
+"""profile.py with no profile: full eve, the owner's, is untouched (docs/lite.md).
 
 With EVE_PROFILE unset (or "full") ``apply`` returns [] and leaves every variable as it was, and ``install_firewall``
 installs nothing: checked in a fresh process that then runs a fake git, which prints its marker. The same process

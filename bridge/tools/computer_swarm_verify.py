@@ -51,7 +51,7 @@ def summaries(folder):
     ax.check(folder / 'ax.json')
     visual.check(folder / 'visual.json')
     result['admission'] = plots.summaries(folder)['admission']
-    result['desktop_before'] = desktop_summary(Path('docs/decisions-live-results.json'))
+    result['desktop_before'] = desktop_summary(Path('docs/history/decisions-live-results.json'))
     result['desktop_after'] = desktop_summary(folder / 'desktop.json')
     return result
 

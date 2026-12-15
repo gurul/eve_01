@@ -5,7 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from eve_bridge.chat.telegram import MAIL_SEND, MAIL_SEND_REASON, TelegramInlet
+from eve_bridge.chat.inlet_tasks import MAIL_SEND, MAIL_SEND_REASON
+from eve_bridge.chat.telegram import TelegramInlet
 
 
 def _inlet(apps=("gmail", "calendar"), gmail="ask", started=True):

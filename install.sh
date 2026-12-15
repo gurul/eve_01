@@ -6,7 +6,7 @@
 # It does README.md's "Get started → 1. The Mac" for you:
 #   - clones github.com/gurul/eve_01 to ~/eve (or pulls it when it is already there),
 #   - builds bridge/.venv on Python 3.12 and installs eve-bridge into it, editable,
-#     so `eve-bridge update` and the "code: … @ <commit>" log line keep working,
+#     so the "code: … @ <commit>" log line keeps working,
 #   - installs cloudflared and qrencode with Homebrew,
 #   - creates ~/.config/eve-bridge/env (mode 600) and asks for the keys it is missing,
 #   - installs the Claude Code hooks and the login service. With cargo on the PATH the hooks are
@@ -121,7 +121,7 @@ main() {
     git clone --quiet "$REPO_URL" "$eve_dir"
   fi
 
-  # 3. The venv. ".[laya]" on Apple silicon matches what `eve-bridge update` installs.
+  # 3. The venv. On Apple silicon it gets ".[laya]" too, for the robot's eye expressions.
   local venv="$eve_dir/bridge/.venv" extras="miniapp"
   [ "$(uname -m)" = "arm64" ] && extras="miniapp,laya"
   [ -x "$venv/bin/python" ] || { say "Creating $venv"; "$python" -m venv "$venv"; }

@@ -24,6 +24,9 @@ from ..coding.claude_home import transcript_roots
 from ..core import pricing
 
 log = logging.getLogger(__name__)
+# watchfiles says "N changes detected" at INFO for every batch: 139,000 lines of the daemon's log by 2026-12-15, and
+# nothing the tailer's own line does not say.
+logging.getLogger("watchfiles.main").setLevel(logging.WARNING)
 
 # Callback: async (tokens_cumulative, tokens_today, cost_cumulative, cost_today, entries) -> None.
 # Cost values are USD estimates; see pricing.py.

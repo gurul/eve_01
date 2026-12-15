@@ -6,15 +6,14 @@ is a text door. From your phone you can chat with eve, start a task on the
 Mac, stop it, answer the question a task asks before it does something
 consequential, and get a photo from the robot's camera.
 
-It ships **off**. No evaluation of the text brain exists yet, so
-`TELEGRAM_DEFAULT` is `False` and a test holds it there.
+It ships **off**: `TELEGRAM_DEFAULT` is `False` and a test holds it there.
 
 ```
 your phone ── Telegram ──▶ api.telegram.org ◀── long poll (outbound HTTPS) ── telegram.py in the daemon
                                                                                    │ accept(): owner id, private chat,
                                                                                    │ fresh, your own words — or dropped
                                                                                    ▼
-                                                        text brain: gpt-6-luna, Responses API, store=False 
+                                                        text brain: claude-sonnet-5-5 (EVE_TELEGRAM_MODEL)
                                                           tools: start_task · steer_task · stop_task · take_photo ·
                                                                  screenshot · send_file · list_files · look · look_around ·
                                                                  find · move_head · go_explore · set_sound · take_notes ·
@@ -28,10 +27,10 @@ your phone ── Telegram ──▶ api.telegram.org ◀── long poll (outbo
 There is no port to open, no webhook and no public URL. The daemon calls
 Telegram; nothing calls the Mac.
 
-The text brain runs on OpenRouter with `OPENROUTER_API_KEY` (sent as
-`openai/gpt-6-luna`); the door stays shut without that key. Since 2026-10-08 eve
-calls every model with this one key ([one key: OpenRouter](../openrouter.md));
-`OPENAI_API_KEY` is not needed for the chat.
+The text brain is `claude-sonnet-5-5` since 2026-12-10. It is called on Anthropic's API
+with `ANTHROPIC_API_KEY`, or through OpenRouter without that key
+([model keys](../openrouter.md)). The door needs `OPENROUTER_API_KEY` in either case and
+stays shut without it. `OPENAI_API_KEY` is not needed for the chat.
 
 Computer tasks now use Codex's existing Computer Use through the public app-server
 protocol. `start_task`, `steer_task`, and `stop_task` keep their existing interface.
@@ -97,7 +96,7 @@ clipping are never mentioned: the rundown reports what it retrieved (owner,
 It does not send messages, mark mail read, change calendar events or edit todos.
 With [Canvas](canvas.md) set up, unsubmitted Canvas work due in the next three days
 is read by code before the turn and listed under Todos.
-The retrieved content is summarized by Eve's configured text model (an OpenAI model, through OpenRouter).
+The retrieved content is summarized by Eve's configured text model ([which, and where it goes](../openrouter.md)).
 
 ## Receiving images
 
@@ -123,8 +122,8 @@ off and a line says why. If reactions fail, the image still goes, and the usual
 line (`Typed.`) says so; a 👀 whose 👍 could not be set is taken off, so it
 never still says "on its way".
 
-Without a relay, image bytes go to Eve's configured model (through OpenRouter) as
-an `input_image` data URL. The Telegram download URL/token never goes to the
+Without a relay, image bytes go to Eve's configured model
+([which, and where it goes](../openrouter.md)) in the request itself. The Telegram download URL/token never goes to the
 model. Image bytes are not included in Eve's text conversation history; a
 later independent Eve turn needs the image resent. An image caption cannot
 answer a pending permission question or run chat commands such as `stop`.
@@ -167,7 +166,7 @@ token without an owner id is off. A door with no allowlist never opens.
 | `EVE_TELEGRAM` | `0` | The switch. `app` keeps the brain for the Eve Link app, calls, the watcher and the chief, but never polls Telegram and sends nothing to it (`MutedBotApi`): eve's lines reach the owner through the transcript, which the app shows. |
 | `EVE_TELEGRAM_TOKEN` | unset | The bot token from @BotFather. Never logged. |
 | `EVE_TELEGRAM_OWNER` | unset | Numeric user ids allowed to text eve, comma-separated. A `@username` is ignored: it can be changed and re-registered, a number cannot. |
-| `EVE_TELEGRAM_MODEL` | `gpt-6-luna` | The text brain. Chosen 2026-09-24 over `gpt-6-astra` for speed: a tool turn on astra took 39 s. |
+| `EVE_TELEGRAM_MODEL` | `claude-sonnet-5-5` | The text brain, since 2026-12-10. `gpt-6-luna` before that, chosen 2026-09-24 over `gpt-6-astra` for speed: a tool turn on astra took 39 s. |
 | `EVE_TELEGRAM_ASK` | `0` | `1`: with the Claude relay on, every tool call is asked in the chat, not only the always-ask ones (never in bypass mode). |
 | `EVE_TELEGRAM_DRAFTS` | `1` | `0`: while Claude works on a relayed line, show "typing…" instead of the "Thinking…" bubble. |
 | `EVE_TELEGRAM_EFFORT` | `low` | Its reasoning effort (`low`, `medium`, `high`, `xhigh`, `max`). Hard questions go to `think_hard` instead. |
@@ -322,12 +321,15 @@ matches, it starts that folder.
 
 ## Choosing the text brain (measured)
 
+The default is `claude-sonnet-5-5` since 2026-12-10, the owner's choice; its figures beside Luna's are in
+[the chat on Claude](../openrouter.md#each-makers-models-on-its-own-key). What follows is how Luna was chosen before it.
+
 On 2026-09-24 an [Ori](https://openrouter.ai) eval compared six models as the
 Telegram text brain. It used 16 cases: 11 of the owner's real Telegram turns (a
 few lightly redacted) and 5 authored tool cases. Tools were mocked, tool
 choices were checked in code, and replies were judged by Claude Opus 5.5. The
 eval called the models through OpenRouter's Chat Completions API; production
-called OpenAI models directly then, and has called them through OpenRouter's Responses API since 2026-10-08.
+called OpenAI models directly then.
 
 Five short rules were added to the instructions from that eval: keep API keys
 out of the chat, route Mac requests to `start_task`, check the calendar or ask
@@ -336,15 +338,15 @@ question, and own a missed date and offer to save it. With those rules:
 
 | Model | Passed, before → after the rules | Cost for all 16 cases |
 |---|---:|---:|
-| `gpt-6-luna` (the default) | 11 → 14/16 | $0.0012 |
+| `gpt-6-luna` (the default until 2026-12-10) | 11 → 14/16 | $0.0012 |
 | `gpt-6-sol` | 13 → 14/16 | $0.021 |
 | `gpt-6-astra` | 11 → 14/16 | $0.092 |
 | `google/gemini-3.7-flash` | 10 → 15/16 | $0.061 |
 | `z-ai/glm-5.3-flash` | 11 → 12/16 | $0.0056 |
 | `anthropic/claude-opus-4.7` | 12 → 13/16 | $0.730 |
 
-Luna stays the default: it matches astra with the rules at about 1/75th of the
-cost. No model passed all 16. Luna still misses offering to save a date it
+Luna stayed the default then: it matched astra with the rules at about 1/75th of the
+cost. No model passed all 16. Luna still missed offering to save a date it
 missed, and the sample is small, so rerun the eval before changing the model.
 
 ## Web search
@@ -360,8 +362,7 @@ How one search works: the brain calls the `web_search` function tool, and
 eve makes one OpenRouter chat call carrying the `openrouter:web_search`
 server tool on Perplexity, capped at 2 searches of 5 results. A cheap
 model, `openai/gpt-6-luna` at low effort, writes a short answer with its sources.
-(Until 2026-10-08 an `openai/…` answer model was refused here; every model call now
-goes through OpenRouter, so it is allowed.)
+This step always goes to OpenRouter, whose search tool it uses, even with `OPENAI_API_KEY` set.
 
 The answer step is also given the local date and time. Search engines are not
 a live clock: Exa could not say the time in Seattle (2026-09-21), and neither
@@ -442,7 +443,7 @@ regarding this"). eve reads the script before it runs, without running it
   - `upload_local_file` and `proxy_execute`;
   - any other import (requests, os, subprocess…);
   - `eval`/`exec`/`getattr`/`__import__`, any name or attribute starting with
-    `_` (`__builtins__` reached `exec`, found by the Lean model, 2026-10-05);
+    `_` (`__builtins__` reached `exec`, found 2026-10-05);
   - a pickle or HDF loader (`pd.read_pickle`, `allow_pickle=`, `read_hdf`),
     pandas' `.eval`/`.query`, and `operator.attrgetter`/`methodcaller`;
   - anything that evaluates a string annotation as code (`typing.get_type_hints`,
@@ -549,13 +550,10 @@ Flip it to `ask` if two seconds a command is a price you will pay.
 - **A task for the Mac** — "open the calculator", "play my focus playlist". When
   the request is ambiguous (which account, what to look for once the page is
   open), eve asks one question in the chat first and starts nothing on a
-  guess; the planner has the same rule (`computer_agent.py` rule 11: the goal
-  as given is the whole task, and a scan with no end in sight becomes a
-  question, not more scrolling — live 2026-09-21, "open Amazon" turned into
-  2.5 minutes of reading orders). While a task runs, your messages about it
+  guess. While a task runs, your messages about it
   steer it. It
-  runs the same `ComputerAgent` the voice starts, through the same reflex → lane
-  → planner tiers ([routing](routing.md)). Eve replies "On it" at once and
+  runs the same agent the voice starts, through the same reflex → desk lane →
+  Codex tiers ([routing](routing.md)). Eve replies "On it" at once and
   texts the result when there is one. Starting a task costs one model call, not
   two: measured live on 2026-09-21, the second call that only produced "On it!"
   cost 1.9 s, so code says it instead.
@@ -895,8 +893,7 @@ Flip it to `ask` if two seconds a command is a price you will pay.
   the running task. This is code, not a model call: it works when the model is
   down or mid-turn. A stop that arrives after the task's agent has already
   returned (while its result is on the way) answers "Nothing is running." and
-  the result still arrives; it used to say "Stopped." and eat the result
-  (`verification/Eve/TaskStop.lean`).
+  the result still arrives; it used to say "Stopped." and eat the result.
 - **A photo** — "send me a picture of my desk". The robot snaps, the diary keeps
   and captions it as it does for the voice, and the picture arrives in the chat.
 - **The screen** — "screenshot", "show me the screen", "what's on the screen".
@@ -1009,8 +1006,7 @@ Flip it to `ask` if two seconds a command is a price you will pay.
   you" arrives when a session blocks on you, and **what you text goes into
   the session's terminal**: the chat is the terminal. On a call (Mini App,
   stick, Voice PE) a prompt said out loud goes in the same way, and Claude's
-  lines that answer it are read on that call; a typed prompt's are not
-  (verification/Eve/CallScope.lean). Which prompt a line answers: eve
+  lines that answer it are read on that call; a typed prompt's are not. Which prompt a line answers: eve
   keeps each prompt it types, with the call it was said on, in a queue; when
   Claude Code begins a turn, its UserPromptSubmit hook (`turn_begin`) names
   the prompt, and eve takes that prompt off the queue. Every line until the
@@ -1093,7 +1089,7 @@ Flip it to `ask` if two seconds a command is a price you will pay.
   permission prompt waits is answered first; the prompt then takes a typed
   yes again. This holds for any number of nested questions ending in any
   order: every open question is kept in order, and a typed answer goes to
-  the newest one still waiting (`verification/Eve/Questions.lean`). After the answer the question changes to say what was chosen,
+  the newest one still waiting. After the answer the question changes to say what was chosen,
   and its buttons go.
 
 One agent drives the mouse at a time. While a spoken conversation is open, or a
@@ -1550,7 +1546,7 @@ not end-to-end encrypted). Each turn is one or more Responses API calls with
 reasoning are sent back each round instead of a `previous_response_id`, and
 Responses API conversation state is not stored. This is not a guarantee of zero
 data retention under the provider's other policies. A texted task sends screenshots to
-the planner exactly as a spoken one does. The apps Mini App has its own path: build requests go
+Codex exactly as a spoken one does. The apps Mini App has its own path: build requests go
 to Anthropic, and traffic passes through a Cloudflare tunnel
 ([the Mini App](miniapp.md#what-leaves-the-mac)).
 
@@ -1559,7 +1555,6 @@ to Anthropic, and traffic passes through a Cloudflare tunnel
 - The chief of staff on the voice door: the voice has only the self-context
   line, and keeps its own `start_task`.
 
-- No evaluation set for the text brain exists, so it ships off (`GATES.md`).
 - Voice notes, animations and non-image incoming documents are not supported.
 - One owner conversation in RAM. Several owner ids share the RAM history when the chat log is off; with it on,
   each chat's log is its own.

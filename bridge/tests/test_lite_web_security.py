@@ -1,4 +1,4 @@
-"""lite_web.py's checks (docs/plans/eve-lite.md, M4): the Host allowlist, Origin on anything but a GET, the content
+"""lite_web.py's checks (docs/lite.md): the Host allowlist, Origin on anything but a GET, the content
 type, the device cookie and its exact flags, the OAuth callbacks' single-use state, that no JSON answer can carry a
 key, the security headers, what reaches LinkChat, and requests that are not plain HTTP/1.1.
 
@@ -27,7 +27,7 @@ from test_lite_web_local import (
     until,
 )
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import bot_api
 from eve_bridge.core import envfile
 from eve_bridge.lite import lite_web, onboarding, web_auth
 
@@ -45,7 +45,7 @@ def _plain_logging():
     """The sign-ins hand their key or token to telegram.hide_token, which redacts it in every log record for the
     rest of the process: undone after each test, as test_onboarding does."""
     yield
-    telegram.unhide_tokens()
+    bot_api.unhide_tokens()
 
 
 # ---- Host --------------------------------------------------------------------------------------------------------

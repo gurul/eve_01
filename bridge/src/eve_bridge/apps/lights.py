@@ -57,6 +57,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
 
+from ..core import files
 from ..routing import spoken_names
 
 log = logging.getLogger(__name__)
@@ -284,10 +285,7 @@ def load(path: Optional[Path] = None) -> list[Light]:
 def save(lights: Iterable[Light], path: Optional[Path] = None) -> Path:
     p = (path or CONFIG_PATH).expanduser()
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"lights": [lt.to_dict() for lt in lights]}, indent=2) + "\n")
-    os.chmod(tmp, 0o600)
-    tmp.replace(p)
+    files.write_text(p, json.dumps({"lights": [lt.to_dict() for lt in lights]}, indent=2) + "\n")
     return p
 
 

@@ -16,9 +16,7 @@ classifier is tiers, cheapest first, and each tier declines unless it is sure:
     lane     code only          lane_router.py: a request one labelled control      ~1–2 s
                                 fully accounts for, clicked before the planner
     astra    the planner        everything else: vision, reading, typing, judgement 10 s+
-             (+ lane script)    and it may hand the lane exact labels in one turn
-             (+ decider)        with EVE_FAST_LANE_DECIDE=model the lane asks a
-                                typed-decision model (hosted jev, EVE_DECIDER=jev) on ties
+                                (Codex since 2026-09; the tier kept its first name)
 
 `classify()` is pure: text in, a Plan out, no I/O — so it costs microseconds in the daemon and
 is measured offline (tools/route_eval.py) against the owner's real requests. A Plan names the
@@ -37,9 +35,8 @@ What makes a tier decline is as important as what makes it engage:
   query a rule should invent; the planner picks one.
 
 Where the typed-decision models fit, by measurement rather than by hope (docs/stackchan/routing.md):
-jev as the lane's tie-breaker under the planner, and laya and jev both as candidates for THIS
-classifier's fuzzy cases — tools/route_eval.py scores them on the same labelled requests the rules
-are scored on.
+jev is the candidate for THIS classifier's fuzzy cases — tools/route_eval.py scores it on the same
+labelled requests the rules are scored on.
 """
 
 from __future__ import annotations
@@ -344,14 +341,7 @@ def _search(text: str, apps: Iterable[str] = ()) -> Optional[tuple[str, str, str
 # relative question fired 8 unsafe reflexes in 100 requests; asked its own way — absolute nouls in one
 # request, the app chosen from the installed list — it fired none in 110 and lifted the coverage of the
 # bare reflexes from 74% to 96%. `model(goal, apps) -> app name or ""`; a failure is an abstention.
-ROUTER_MODELS = ("off", "jev")
 ROUTER_MODEL_DEFAULT = "off"           # hosted: the request's words leave the Mac, so it is the owner's switch
-
-
-def find_app_mention(text: str, apps: Iterable[str]) -> str:
-    """The ONE installed app the text mentions as whole words (aliases included), "" for none or two."""
-    found = app_mentions(text, apps)
-    return found[0] if len(found) == 1 else ""
 
 
 def app_mentions(text: str, apps: Iterable[str]) -> list[str]:

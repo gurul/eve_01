@@ -252,9 +252,8 @@ eve-bridge move --stop
 
 Rhythms: `sway`, `dance`, `nod`, `shake`, `bounce`, `wiggle`, `fig8`.
 Gestures: `doubletake`, `shrug`, `tilt`, `perk`, `droop`, `lean_peek`, `home`.
-The host-side table is `bridge/src/eve_bridge/robot/motion.py`. The plan that
-carries the velocity-gate evidence is `docs/plans/eve-motion-control.md`, which
-stays local: `docs/plans/` is not tracked.
+The host-side table is `bridge/src/eve_bridge/robot/motion.py`. The plan with
+the velocity-gate evidence is not in the repository.
 
 **The board decides what is safe, not the host.** A request for 120 degrees at
 10 Hz comes back as 15 degrees at 1.5 Hz rather than being obeyed or refused. So
@@ -289,14 +288,14 @@ empty `always_ask`, so no Bash command is routed to the board either.
 
 The launchd daemon does not read `.zshrc`: put `OPENROUTER_API_KEY=...` in
 `~/.config/eve-bridge/env` (mode 600); a value already in the environment
-wins. Eve calls every model with that key ([one key: OpenRouter](../openrouter.md));
-the desk voice alone still needs an `OPENAI_API_KEY` there, until it moves too. The daemon's python needs **Input Monitoring** (listen key) and
+wins. The optional keys beside it are in [model keys](../openrouter.md);
+the desk voice needs `OPENAI_API_KEY`. The daemon's python needs **Input Monitoring** (listen key) and
 **Accessibility** (the Enter/arrow taps a swipe sends); the startup log names
 the binary.
 Reload the plist with `launchctl unload` + `load -w`, not `kickstart`.
 
 Knobs (all in `bridge/README.md`): `EVE_LISTEN_KEY` (`option`, `fn`,
-`off`), `EVE_OWNER_THRESHOLD` (0.9, lower is stricter), `EVE_EXPLORE=0`,
+`off`), `EVE_OWNER_THRESHOLD` (0.9, lower is stricter), `EVE_EXPLORE` (off),
 `EVE_EXPLORE_AFTER_MIN` (10), `EVE_EXPLORE_CYCLE_MIN` (15),
 `EVE_NOTES_PER_HOUR` (6), `EVE_NOTES_MODEL` (`gpt-6-luna`),
 `EVE_NOTES_DIR`, `EVE_SAVE_FRAMES`, `EVE_PHOTOS_MAX` (300),

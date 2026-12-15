@@ -44,7 +44,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from eve_bridge.routing import browser_intent  # noqa: E402
 
 HOLDOUT = ROOT / "tests" / "fixtures" / "browser_intent" / "holdout.jsonl"
-OUT = ROOT.parent / "docs" / "browser-intent-eval.json"
+OUT = ROOT.parent / "docs" / "history" / "browser-intent-eval.json"
 BAR_PRECISION, BAR_WRONG_SHARE = 0.80, 0.05
 WARM_REQUEST = "search for release notes"  # not a holdout request; reaches Laya (a literal query is read)
 

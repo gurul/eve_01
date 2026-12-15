@@ -102,3 +102,35 @@ Not changed:
   thread imported the same module. More warm-up threads move the wait, they do not remove it.
 - **fx itself** could be added as a separate coding lane (`fx ask --json`, or ACP). That is a new feature, not an
   optimization. libfx exposes Node-API and WASM only, no C ABI.
+
+## The log, the retry loops and Updates (2026-12-15)
+
+Measured read-only on the live daemon and its files. The log had reached 67 MB since 2026-10-10 and the audit file
+33 MB; neither was ever turned over. Of the log's 160,000 warnings, the storms were over (the last one, a board that
+would not drain, ran from 2026-11-17 16:00 to 11-18 12:00 and ended when it was replugged), and two lines went on for
+good, 144 times a day each: the robot that is not plugged in, and claude-mem, uninstalled on 2026-10-23.
+
+| What | Before | After |
+|---|---|---|
+| Log lines, 2026-12-01 to 14 replayed by kind | 65,800 (6.3 MB) | about 43,800 (4.5 MB) |
+| … of them warnings | 4,219 | about 400 |
+| A deaf board for 24 hours (simulated, `serial_transport.py`) | 41,143 lines, 12,343 opens, 4,114 resets | 48 lines, 2,553 opens, 850 resets |
+| USB list reads for an absent board | 28,800 a day, 0.60 ms of CPU each | 2,880 a day; the other looks 0.13 ms |
+| claude-mem mirror tries while it is gone | 17,280 a day | 288 a day |
+| Updates model calls on 2026-12-14 and 15 (Google signed out) | 27 | 10, taking equal token counts in a row on one day as one snapshot |
+
+- **`core/log_repeat.py`** logs a repeated condition in full the first time, then at doubling gaps with the number held
+  back. The serial link also says when it is steady again (5 minutes up), and the mirror when it is back.
+- **`core/log_files.py`** bounds a file at 20 MB, with one older file (`.1`). The audit file uses it, and its viewer
+  reads both files. For the daemon's log there is `BoundedStreamHandler`: launchd opens the log for appending and hands
+  it to the daemon, so the daemon renames it and puts a new file on the same descriptors, and no line is lost. The
+  log is bounded only where the daemon's `logging.basicConfig` uses that handler.
+- **A link that keeps failing is opened less often**: after the third reset without a steady link the closed time
+  doubles, up to 30 s. About 4,500 resets in those 20 hours had not helped.
+- **Updates** does not ask the model about a snapshot it answered last, on the same day. On a day when every source
+  works the snapshot changes between all 8 builds, so this saves nothing then. The owner's pull always asks.
+- **A long hook event is answered.** The socket read at most 64 KiB, asyncio's default, and dropped a longer event
+  without a reply (twice in the log). The bound is now 8 MiB, and a longer one is refused with a reason.
+- **Tried and dropped:** skipping transcript lines without an assistant record before parsing them. The sweep stayed at
+  7 s, because the time goes into reading and scanning 5.9 GB, not into JSON.
+- **The daemon's CPU** is 0.7% over 11.9 hours. The USB list and the mirror were about 18 s of its 600 s a day.

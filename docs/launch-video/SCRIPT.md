@@ -115,7 +115,7 @@ All paths are relative to the repository root (`eveTinkerer/`).
 | Brand in SwiftUI (colors, cards, robot face) | `widget/Shared/EveBrand.swift` |
 | Lesson app screenshots, new look | `docs/launch-video/reference/web-dashboard.png`, `web-lesson.png`, `web-lesson-mobile.png` |
 | Mac widget renders, new look | `docs/launch-video/reference/widget-notes-medium.png`, `widget-notes-large.png`, `widget-learning-medium.png`, `widget-learning-large.png` |
-| Lesson flow (for timing and order) | `docs/eve-math-activity-diagram.png`, `docs/learning.md` |
+| Lesson flow (for timing and order) | `docs/assets/eve-math-activity-diagram.png`, `docs/learning.md` |
 | Recorded lesson walkthroughs | `docs/learning-demo/*.webm`. These show the flow and timing in the earlier visual design. Rebuild the screens in the new look from the screenshots above. |
 | Real robot photos | `docs/assets/hero.png`, `docs/assets/thumbnail.png` |
 | Feature facts | `README.md`, `docs/stackchan/voice.md`, `docs/stackchan/vision.md`, `docs/stackchan/personality.md` |

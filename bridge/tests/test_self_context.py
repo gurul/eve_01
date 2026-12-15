@@ -18,10 +18,11 @@ from types import SimpleNamespace
 import pytest
 
 from eve_bridge.apps import lights
-from eve_bridge.chat import self_context, telegram
+from eve_bridge.chat import model_call, prompts, self_context, telegram
 from eve_bridge.computer.codex_computer import CodexComputerAgent
 from eve_bridge.core import system_context
 from eve_bridge.daemon import Daemon
+from eve_bridge.host.computer import ComputerHost
 from eve_bridge.models import think
 from eve_bridge.routing import search_router
 from eve_bridge.services import websearch
@@ -114,7 +115,7 @@ def _built_by_the_daemon(monkeypatch: pytest.MonkeyPatch, env: dict[str, str]) -
     made: list[object] = []
     monkeypatch.setattr("eve_bridge.computer.app_reflex.ReflexFirstAgent",
                         lambda make_inner, *a, **k: made.append(make_inner()) or SimpleNamespace())
-    monkeypatch.setattr(Daemon, "_bodies", lambda self, *a: {})
+    monkeypatch.setattr(ComputerHost, "_bodies", lambda self, *a: {})
     Daemon._make_agent(SimpleNamespace(_codex_warm=None, _active_agent=None), lambda e: None, None)
     return made[0]
 
@@ -257,13 +258,13 @@ def test_the_telegram_brain_carries_it_right_after_its_instructions(lights_file:
     assert cfg.about == self_context.block(env) and cfg.about
     items = [telegram.message_item("user", "what do you use for search")]
     body = telegram.request(cfg, items, profile="PROFILE", today="TODAY")
-    assert body["instructions"].startswith(telegram.INSTRUCTIONS + cfg.about + telegram.PROFILE_HEADER)
+    assert body["instructions"].startswith(telegram.INSTRUCTIONS + cfg.about + prompts.PROFILE_HEADER)
     # stable from turn to turn: the block is in the cached prefix, the clock is not
     again = telegram.request(cfg, items + [telegram.message_item("user", "and for reading pages?")],
                              profile="PROFILE", today="TODAY more")
-    prefix = telegram.INSTRUCTIONS + cfg.about + telegram.PROFILE_HEADER + "\nPROFILE"
+    prefix = telegram.INSTRUCTIONS + cfg.about + prompts.PROFILE_HEADER + "\nPROFILE"
     assert body["instructions"].startswith(prefix) and again["instructions"].startswith(prefix)
-    assert "CLOCK" not in body["instructions"] and body["prompt_cache_key"] == telegram.PROMPT_CACHE_KEY
+    assert "CLOCK" not in body["instructions"] and body["prompt_cache_key"] == model_call.PROMPT_CACHE_KEY
     # a hand-built config (the other tests) has none, and the instructions are as before
     assert telegram.request(telegram.TelegramConfig(), items)["instructions"] == telegram.INSTRUCTIONS
 

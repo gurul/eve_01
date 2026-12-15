@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import bot_api
 from eve_bridge.core import spend_sync
 from eve_bridge.core.envfile import load_env_file
 from eve_bridge.lite import onboarding
@@ -166,7 +166,7 @@ def composio(tmp_path: Path, **routes: Any) -> tuple[ComposioConnectLogin, Provi
 def _plain_logging():
     onboarding._warned.clear()
     yield
-    telegram.unhide_tokens()
+    bot_api.unhide_tokens()
 
 
 # ---- OpenRouter: the URL and PKCE -------------------------------------------------------------------------

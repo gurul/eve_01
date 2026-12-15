@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { hoverOnlyWithPointer } from "./vite.config.ts";
 
-// eve lite's web app (docs/plans/eve-lite.md, M7): the second entry, web.html and src/web/, built into the
+// eve lite's web app (docs/lite.md): the second entry, web.html and src/web/, built into the
 // bridge's package (bridge/src/eve_bridge/web_lite/, generated and git-ignored), where lite_web.py serves it at
 // `/` and `/assets/*` on both of the Mac's doors. It is the only build here: the iPhone app's chat is native.
 const root = fileURLToPath(new URL(".", import.meta.url));

@@ -1,5 +1,5 @@
 """eve lite's view of the home network: this Mac's LAN addresses, who may knock on the LAN door, the Mac's Bonjour
-name, and the macOS Local Network privilege (docs/plans/eve-lite.md M4, M5, M6).
+name, and the macOS Local Network privilege (docs/lite.md).
 
 * **Addresses.** ``private_addresses()`` lists this Mac's RFC 1918 IPv4 addresses on the interfaces a phone on the
   same Wi-Fi can reach, best first. They go into the LAN certificate (lite_tls.py), the LAN door's Host allowlist

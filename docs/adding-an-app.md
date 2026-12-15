@@ -11,7 +11,7 @@ An app is **a module plus one line in the registry**
 every wiring site reads it, so the app reaches:
 
 - **the chat** (Eve Link, Telegram): its tools and its instruction block
-  (`bridge/src/eve_bridge/chat/telegram.py`);
+  (`bridge/src/eve_bridge/chat/`: `prompts.py`, `tool_offer.py` and the `inlet_*.py` files);
 - **the voice**: the same tools and block, minus any you leave out loud
   (`bridge/src/eve_bridge/voice/voice_agent.py`);
 - **a code path** (optional): a plain command like "lights off" done by code, with no

@@ -13,6 +13,8 @@ from test_telegram import OWNER, STRANGER, FakeApi, FakeCreate, Rig, _bare_daemo
 
 from eve_bridge.chat import telegram
 from eve_bridge.daemon import Daemon
+from eve_bridge.host.apps import AppsHost
+from eve_bridge.host.doors import DoorsHost
 from eve_bridge.services import america
 
 ARGS = {"question": "What notice must a landlord give?", "jurisdiction": "California"}
@@ -183,8 +185,9 @@ def test_daemon_lends_optional_service_only_to_an_available_brain(enabled: bool,
            "EVE_AMERICA": "1" if enabled else "0"}
     for key, value in env.items():
         monkeypatch.setenv(key, value)
-    for name in ("_make_canvas", "_lights_hub", "_spotify_hub", "_firetv_hub", "_make_chief"):
-        monkeypatch.setattr(Daemon, name, lambda *args: None)
+    monkeypatch.setattr(AppsHost, "_make_canvas", lambda *args: None)
+    monkeypatch.setattr(AppsHost, "_app_hubs", lambda *args, **kwargs: {})
+    monkeypatch.setattr(DoorsHost, "_make_chief", lambda *args: None)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     service = Service()
     factories: list[bool] = []

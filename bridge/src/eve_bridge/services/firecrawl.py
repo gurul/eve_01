@@ -14,7 +14,7 @@ $FIRECRAWL_API_KEY``, both through watch.http_request so its guards hold, both r
   picked. A provider whose terms the owner has not accepted refuses; eve never accepts them (the owner's call).
 
 The model sees the tools beside the pages and may pick ONE with its options instead of answering (web_reader.
-answer_from's ``tools``); ``pick_tool`` checks that pick against what the search offered: a listed tool, only its
+answer_parts's ``tools``); ``pick_tool`` checks that pick against what the search offered: a listed tool, only its
 declared options, every required one present, plain values. Recovered 2026-09-29 from the Firecrawl web reader
 (origin/main 523748d, web_reader.py), which TinyFish replaced as the page reader the same day.
 
@@ -38,6 +38,8 @@ import threading
 import time
 from datetime import datetime
 from typing import Any, Mapping, Optional
+
+from ..core import files
 
 log = logging.getLogger(__name__)
 
@@ -102,12 +104,9 @@ def _load(day: str) -> None:
     if day in _LOADED:
         return
     _LOADED.add(day)
-    try:
-        saved = json.loads(_count_path().read_text())
-        if isinstance(saved, dict) and saved.get("day") == day and isinstance(saved.get("calls"), int):
-            _CALLS[day] = max(_CALLS.get(day, 0), saved["calls"])
-    except (OSError, ValueError):
-        pass
+    saved = files.read_dict(_count_path())
+    if saved.get("day") == day and isinstance(saved.get("calls"), int):
+        _CALLS[day] = max(_CALLS.get(day, 0), saved["calls"])
 
 
 def _save(day: str) -> None:
@@ -115,9 +114,7 @@ def _save(day: str) -> None:
     try:
         path = _count_path()
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"day": day, "calls": _CALLS.get(day, 0)}))
-        tmp.replace(path)
+        files.write_text(path, json.dumps({"day": day, "calls": _CALLS.get(day, 0)}))
     except OSError as e:
         log.warning("firecrawl: could not save today's call count (%s)", type(e).__name__)
 

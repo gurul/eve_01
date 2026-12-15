@@ -99,11 +99,6 @@ def test_call_cost_prefers_openrouter_cost_then_the_table_then_none():
     assert bme.call_cost("some/unknown-model", usage) is None
 
 
-def test_openai_models_go_direct_everything_else_through_openrouter():
-    assert bme.is_openai_direct("gpt-6-sol")
-    assert not bme.is_openai_direct("google/gemini-3.7-flash")
-
-
 def test_outcome_of():
     assert bme.outcome_of("Done.", "") == "finished"
     assert bme.outcome_of("", "\n\n[note] a plan already did …") == "part_done"

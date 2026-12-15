@@ -111,7 +111,8 @@ The owner asked on 2026-10-04: "when i say start taking notes the phone should h
 button to turn it off, this allows me to take notes on the go". So the same session also takes its audio from a
 Eve Link call (phone_call.PhoneNotes): "start taking notes" said on the call records the phone's microphone,
 not the desk's, until the Action Button is pressed again. The session does not care where its audio comes from:
-``ears`` is any :class:`AudioSource`, and :class:`PushedAudio` is the one the call pushes the phone's frames into
+``ears`` is anything with ``listening``, ``subscribe`` and ``unsubscribe`` (the desk's is ears.LiveEars), and
+:class:`PushedAudio` is the one the call pushes the phone's frames into
 (24 kHz mono 16-bit, the call's own format). Everything after the audio, the segments, the transcription, the
 write-up and the file, is the room's, unchanged; only the file's ``source`` says which microphone it was.
 
@@ -142,7 +143,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional, Protocol
 
-from ..core import spend
+from ..core import files, spend
 from ..memory.recall import RecallConfig
 from ..memory.transcripts import MEETINGS_SUBDIR
 
@@ -151,7 +152,6 @@ log = logging.getLogger(__name__)
 SAMPLE_RATE = 24000                  # what ears.py hands out
 DEFAULT_MODEL = "gpt-4o-mini-transcribe"
 DEFAULT_SUMMARY_MODEL = "gpt-6-luna"
-DIARIZE_MODEL = "gpt-4o-transcribe-diarize"   # the speaker pass's model, OpenAI only: off since 2026-10-08 (no OpenRouter route)
 DEFAULT_SEGMENT_SECS = 12.0
 DEFAULT_MAX_MINUTES = 180.0
 # A segment carries this much of the previous one so a sentence that straddles
@@ -329,18 +329,6 @@ def wav_seconds(wav: bytes) -> float:
             return w.getnframes() / rate if rate else 0.0
     except (wave.Error, EOFError, OSError):
         return 0.0
-
-
-class AudioSource(Protocol):
-    """Where a session's audio comes from: the desk microphone (ears.LiveEars) or a phone call (PushedAudio).
-
-    ``subscribe`` hands out a queue of 24 kHz mono 16-bit blocks, ``unsubscribe`` gives it back, and
-    ``listening`` says whether there is a microphone to record at all."""
-
-    listening: bool
-
-    def subscribe(self) -> "asyncio.Queue[bytes]": ...
-    def unsubscribe(self, q: "asyncio.Queue[bytes]") -> None: ...
 
 
 class PushedAudio:
@@ -1270,7 +1258,7 @@ class RoomNotes:
             return
         data = render(summary, self.transcript, self.state, **kw).encode("utf-8")
         try:
-            _replace(self.state.path, data)
+            files.write_bytes(self.state.path, data, fsync=True)
         except OSError as e:
             log.warning("notes: could not rewrite the file (%s); the earlier version stays", type(e).__name__)
             return
@@ -1397,28 +1385,6 @@ def render(summary: dict[str, Any], transcript: str, state: NotesState,
     return "\n".join(parts)
 
 
-def _replace(path: Path, data: bytes) -> None:
-    """Write ``path`` atomically, 0600: a temporary file beside it, then a rename over it."""
-    tmp = path.with_name(f".{path.name}.tmp")
-    try:
-        tmp.unlink()
-    except FileNotFoundError:
-        pass
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            tmp.unlink()
-        except OSError:
-            pass
-        raise
-
-
 def _rename_to_title(path: Path, summary: dict[str, Any]) -> Path:
     """The file was named before there was a title: give it the title's name when that name is free."""
     stem = path.stem.split("-", 1)[0] + "-" + _slug(summary.get("title") or "notes")
@@ -1463,7 +1429,7 @@ def write_notes(cfg: RecallConfig, summary: dict[str, Any], transcript: str, sta
             except FileExistsError:
                 continue
             os.close(fd)
-            _replace(path, data)
+            files.write_bytes(path, data, fsync=True)
             return path
         log.warning("notes: %d notes already share this minute and title — not written", MAX_SAME_NAME)
         return None

@@ -15,7 +15,7 @@ from test_codex_computer import Process
 
 from eve_bridge.coding.codex_chat import CodexChat
 from eve_bridge.computer import codex_auth
-from eve_bridge.computer.codex_computer import CodexComputerAgent, external_environment
+from eve_bridge.computer.codex_computer import CodexComputerAgent
 from eve_bridge.computer.codex_warm import WarmCodex
 from eve_bridge.core import spend
 
@@ -101,7 +101,7 @@ def test_api_computer_uses_process_home_and_prices_full_turn_once(monkeypatch, t
     async def go():
         p = MeterProcess(totals=[[usage(1000, 400, 100), usage(2000, 800, 300), usage(2000, 800, 300)]])
         env, launches = wire(monkeypatch, p, tmp_path)
-        assert external_environment() == env
+        assert codex_auth.launch_environment()[0] == env
         agent = CodexComputerAgent(on_event=lambda e: None, ask_user=ask)
         await agent.run('inspect')
         assert len(launches) == 1 and launches[0][1] == env

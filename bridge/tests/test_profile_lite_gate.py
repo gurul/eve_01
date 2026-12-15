@@ -1,6 +1,6 @@
 """profile.apply under EVE_PROFILE=lite: each switch eve lite forces reads as off (or as lite's one choice) through its
 own module's reader, secrets are removed but the OpenRouter key, the defaults fill only what is unset, the log line
-carries names only, and the tool filter keeps exactly lite's tools (docs/plans/eve-lite.md M1 and M2, WP-2).
+carries names only, and the tool filter keeps exactly lite's tools (docs/lite.md).
 
 Every forced switch is checked twice with the module's own configured()/enabled(): in an environment that turns it
 on (the positive control: the reader can see "on"), and in that same environment with lite's value on top.
@@ -31,11 +31,11 @@ from eve_bridge.apps import (
     pika,
     spotify,
 )
-from eve_bridge.chat import chat_log, share, telegram
+from eve_bridge.chat import chat_log, share, telegram, tool_offer
 from eve_bridge.chief import chief
 from eve_bridge.coding import work_sessions
 from eve_bridge.computer import browser_lane, codex_warm, computer_agent, desk_lane, polar_lane, web_reader
-from eve_bridge.core import notify, profile, version_check
+from eve_bridge.core import notify, profile
 from eve_bridge.link import miniapp, stick_link, updates
 from eve_bridge.memory import mem0_memory, memory, memory_bus, second_brain, transcripts
 from eve_bridge.models import jev, think
@@ -149,7 +149,7 @@ CHECKS: dict[str, tuple[Callable[[Mapping[str, str]], Any], Any, dict[str, str]]
     "EVE_MAC_CAMERA": (mac_camera.device, None, {}),
     "EVE_SCENE": (lambda e: scene.configured(e).enabled, False, {}),
     "EVE_EXPLORE": (lambda e: explore.configured(e).enabled, False, {"EVE_EXPLORE": "1"}),
-    "EVE_ROBOT": (telegram.robot_enabled, False, {"EVE_ROBOT": "1"}),
+    "EVE_ROBOT": (tool_offer.robot_enabled, False, {"EVE_ROBOT": "1"}),
     "EVE_COMPUTER_CONTROL": (lambda e: computer_agent.configured(e).enabled, False, {}),
     "EVE_CODEX_PREWARM": (lambda e: codex_warm.configured(e)[0], False, {}),
     "EVE_DESK_LANE": (desk_lane.enabled, False, {}),
@@ -180,7 +180,6 @@ CHECKS: dict[str, tuple[Callable[[Mapping[str, str]], Any], Any, dict[str, str]]
     "EVE_PHONE_LOCATION": (phone_location.enabled, False, {}),
     "EVE_NYT": (nyt.enabled, False, {}),
     "EVE_COMMAND_RISK": (command_risk, "off", {"EVE_COMMAND_RISK": "shadow", "TYPESAFE_API_KEY": CANARY}),
-    "EVE_BRIDGE_NO_UPDATE_CHECK": (process_env(version_check._disabled), True, {}),
 }
 # Every app in the registry, the ones added later included: its switch alone, as every wiring site reads it.
 for _app in app_registry.APPS:

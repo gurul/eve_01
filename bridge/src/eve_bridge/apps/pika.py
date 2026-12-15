@@ -60,6 +60,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, AsyncIterator, Awaitable, Callable, Optional
 
+from ..core import files
+
 log = logging.getLogger(__name__)
 
 CONFIG_PATH = Path("~/.config/eve-bridge/pika.json")
@@ -123,10 +125,7 @@ def enabled(environ: Any = None) -> bool:
 def load(path: Optional[Path] = None) -> Optional[PikaConfig]:
     """The config file, or None when it is missing or not a JSON object. Bad values fall back to the defaults."""
     p = (path or CONFIG_PATH).expanduser()
-    try:
-        raw = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    raw = files.read_json(p)
     if not isinstance(raw, dict):
         return None
 

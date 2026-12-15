@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 import pytest
 from test_watch_security import _Quiet, _serve, loopback_is_public  # noqa: F401
 
-from eve_bridge.services import watch
+from eve_bridge.services import page_fetch
 
 
 @pytest.mark.usefixtures("loopback_is_public")
@@ -33,17 +33,17 @@ def test_source_guard_checks_initial_and_redirect_urls_with_real_exchange():
         return "outside source restriction" if urlsplit(url).path == "/outside" else ""
 
     try:
-        assert watch.http_request(base + "/redirect-ok", timeout=2, url_guard=guard) == (200, "official source")
+        assert page_fetch.http_request(base + "/redirect-ok", timeout=2, url_guard=guard) == (200, "official source")
         assert checked == [base + "/redirect-ok", base + "/ok"]
-        with pytest.raises(watch.FetchError, match="outside source restriction"):
-            watch.http_request(base + "/redirect-bad", timeout=2, url_guard=guard)
+        with pytest.raises(page_fetch.FetchError, match="outside source restriction"):
+            page_fetch.http_request(base + "/redirect-bad", timeout=2, url_guard=guard)
         assert "/outside" not in hits
-        with pytest.raises(watch.FetchError, match="outside source restriction"):
-            watch.http_request(base + "/outside", timeout=2, url_guard=guard)
+        with pytest.raises(page_fetch.FetchError, match="outside source restriction"):
+            page_fetch.http_request(base + "/outside", timeout=2, url_guard=guard)
         assert "/outside" not in hits
         # The existing public-reader behavior remains when no extra guard is
         # supplied; this is also the positive control for the excluded target.
-        assert watch.http_request(base + "/redirect-bad", timeout=2) == (200, "official source")
+        assert page_fetch.http_request(base + "/redirect-bad", timeout=2) == (200, "official source")
         assert "/outside" in hits
     finally:
         server.shutdown()
@@ -52,7 +52,7 @@ def test_source_guard_checks_initial_and_redirect_urls_with_real_exchange():
 
 def test_source_guard_supplements_public_dns_check(monkeypatch):
     checked = []
-    monkeypatch.setattr(watch, "check_url", lambda url: checked.append(url) or "private address")
-    with pytest.raises(watch.FetchError, match="private address"):
-        watch.http_request("https://agency.gov/", timeout=2, url_guard=lambda url: "")
+    monkeypatch.setattr(page_fetch, "check_url", lambda url: checked.append(url) or "private address")
+    with pytest.raises(page_fetch.FetchError, match="private address"):
+        page_fetch.http_request("https://agency.gov/", timeout=2, url_guard=lambda url: "")
     assert checked == ["https://agency.gov/"]

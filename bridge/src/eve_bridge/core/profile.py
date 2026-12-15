@@ -1,6 +1,6 @@
 """eve's two editions, full and lite, and the guard eve lite's daemon runs inside.
 
-eve lite (docs/plans/eve-lite.md, docs/lite.md) is a second way to install and run eve, for people other than the owner:
+eve lite (docs/lite.md) is a second way to install and run eve, for people other than the owner:
 one pasted line, two browser sign-ins (OpenRouter, Composio), and a web app on the same Wi-Fi. It is the same code with
 other switches, chosen by one variable:
 
@@ -81,7 +81,7 @@ def is_lite(env: Optional[Mapping[str, str]] = None) -> bool:
     return active(env) == LITE
 
 
-# ---- the switches eve lite forces (docs/plans/eve-lite.md M1) -------------------------------------------------------
+# ---- the switches eve lite forces (docs/lite.md) -------------------------------------------------------
 #
 # Each value reads as off (or as lite's one choice) through its own module's configured() or enabled()
 # (test_profile_lite_gate.py checks every one, against an environment that turned it on). Groups as in the spec.
@@ -108,13 +108,12 @@ LITE_FORCED: dict[str, str] = {
     # devices: the owner's apps (app_registry; any app added later is forced off below) and the phone's faces
     "EVE_LIGHTS": "0", "EVE_SPOTIFY": "0", "EVE_FIRETV": "0", "EVE_PIKA": "0", "EVE_OBSBOT": "0",
     "EVE_PHONE_EXPRESSIONS": "0",
-    # other: Meet, America, OpenTable, AgentCard, Canvas, the chief of staff, Updates, phone location, the command-risk
-    # gate on Claude Code's hooks, and the release check (lite updates by re-running its install line)
+    # other: Meet, America, OpenTable, AgentCard, Canvas, the chief of staff, Updates, phone location and the
+    # command-risk gate on Claude Code's hooks
     "EVE_MEET": "0", "EVE_AMERICA": "0", "EVE_OPENTABLE": "0", "EVE_AGENTCARD": "0", "EVE_CANVAS": "0",
     "EVE_CHIEF": "off", "EVE_UPDATES": "0", "EVE_PHONE_LOCATION": "0", "EVE_COMMAND_RISK": "off",
     # The New York Times (nyt.py): its key is secret-shaped and removed anyway; off, its keyless headlines go too
     "EVE_NYT": "0",
-    "EVE_BRIDGE_NO_UPDATE_CHECK": "1",
 }
 # An app added with `eve-bridge app new` brings its own switch (app_registry.APPS): forced off too, so a new app never
 # reaches eve lite by default and its author edits nothing here.
@@ -261,11 +260,9 @@ LITE_CLASSIFIED: dict[str, str] = {
     **_why("kept: where the env file is (lite's installer writes the default one)", "EVE_ENV_FILE"),
     **_why("kept: where lite_web serves the web page from (default: the packaged web_lite)", "EVE_WEB_DIR"),
     # settings of features lite forces off
-    **_why(_MAC_TASKS, "EVE_AGENT_EXEC_TIMEOUT", "EVE_AGENT_MAX_SECS", "EVE_AGENT_MAX_TURNS", "EVE_AGENT_MODEL",
-           "EVE_AGENT_PLAN_REASONING", "EVE_AGENT_REASONING", "EVE_AGENT_RUNS_DIR", "EVE_AGENT_VERIFY",
-           "EVE_AGENT_VERIFY_REASONING", "EVE_BROWSER_INTENT", "EVE_BROWSER_INTENT_IDLE_S", "EVE_BROWSER_MODEL",
-           "EVE_FAST_LANE", "EVE_FAST_LANE_DECIDE",
-           "EVE_LANE_FIRST", "EVE_PLAN_EXEC", "EVE_PLAN_EXEC_REASONING", "EVE_REFLEXES", "EVE_ROUTER_MODEL",
+    **_why(_MAC_TASKS, "EVE_AGENT_MODEL",
+           "EVE_AGENT_RUNS_DIR", "EVE_BROWSER_INTENT", "EVE_BROWSER_INTENT_IDLE_S", "EVE_BROWSER_MODEL",
+           "EVE_PLAN_EXEC_REASONING", "EVE_REFLEXES", "EVE_ROUTER_MODEL",
            "EVE_QUIT_ALL_KEEP", "EVE_CODEX_AUTH", "EVE_CODEX_BIN", "EVE_CODEX_ROUTINE_ACCESS",
            "EVE_CODEX_SITE_ACCESS", "EVE_AX_PRESS", "EVE_DECISIONS", "EVE_JEV_GROUPS", "EVE_JEV_STEP",
            "EVE_CHROME_DEBUG_PORT", "EVE_CHROME_DIR", "EVE_CHROME_PROFILE", "EVE_OWN_CHROME_DIR", "EVE_VAULT_INDEX",
@@ -333,7 +330,7 @@ LITE_CLASSIFIED: dict[str, str] = {
 }
 
 
-# ---- the tools eve lite has (docs/plans/eve-lite.md M2) ---------------------------------------------------------
+# ---- the tools eve lite has (docs/lite.md) ---------------------------------------------------------
 
 LITE_TOOL_NAMES: frozenset[str] = frozenset({
     "remember", "think_hard",
@@ -374,7 +371,7 @@ def filter_tools(tools: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
 
 EXEC_ALLOW: frozenset[str] = frozenset({
     "/usr/bin/pmset",            # the battery quick answer (quick_answers.py)
-    "/sbin/ifconfig",            # the watcher's guard against pages that reach this Mac's own network (watch.py)
+    "/sbin/ifconfig",            # the watcher's guard against pages that reach this Mac's own network (page_fetch.py)
     "/usr/sbin/scutil",          # the Mac's LocalHostName, the LAN certificate's name (lan_net.py)
 })
 # Folders under the home that macOS guards with a privacy prompt (or Full Disk Access): the spec's list, then the same

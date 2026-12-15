@@ -1,4 +1,4 @@
-"""telegram.py in eve lite (EVE_PROFILE=lite; docs/plans/eve-lite.md M2, WP-3): the brain of eve's web app.
+"""telegram.py in eve lite (EVE_PROFILE=lite; docs/lite.md): the brain of eve's web app.
 
 It is configured without Telegram (app-only, no token, one local chat). A code word of a feature eve lite does not
 have gets LITE_NOT_HERE and nothing else happens; a call to a tool eve lite does not have is refused before any
@@ -20,23 +20,20 @@ import openai
 import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say, settle
 
-from eve_bridge.chat import chat_log, telegram
-from eve_bridge.chat.telegram import (
+from eve_bridge.chat import bot_api, chat_log, inlet_tools, telegram
+from eve_bridge.chat import config as chat_config
+from eve_bridge.chat.lines import (
     FAILED_LINE,
     LITE_KEY_REJECTED_LINE,
     LITE_NO_CREDIT_LINE,
-    LITE_NOT_HERE,
     LITE_TOOL_OFF,
     NOTHING_TO_STOP_LINE,
     STEALTH_ON_LINE,
-    MutedBotApi,
-    TelegramConfig,
-    configured,
-    key_rejected,
-    no_credit,
 )
+from eve_bridge.chat.model_call import key_rejected, no_credit
+from eve_bridge.chat.telegram import LITE_NOT_HERE, MutedBotApi, TelegramConfig, configured
 from eve_bridge.core import profile, tool_gate
-from eve_bridge.services import composio_tools, watch
+from eve_bridge.services import apps_mcp, composio_tools, watch
 
 PLACEHOLDER = "placeholder-not-a-key"
 TOKEN = "123456:test-token-not-real"
@@ -187,7 +184,7 @@ def test_lite_configures_the_web_apps_brain_with_one_local_chat_and_no_token() -
     cfg = configured(LITE_ENV)
     assert cfg.enabled and cfg.app_only and cfg.token == ""
     assert cfg.owner_ids == frozenset({profile.LITE_CHAT_ID})
-    assert cfg.model == telegram.DEFAULT_MODEL and cfg.effort == telegram.DEFAULT_EFFORT
+    assert cfg.model == chat_config.DEFAULT_MODEL and cfg.effort == chat_config.DEFAULT_EFFORT
     assert "Chat brain (eve's web app" in cfg.about and "Telegram" not in cfg.about
     # a token or an owner left in the environment changes nothing: lite never talks to Telegram
     leftover = configured({**LITE_ENV, "EVE_TELEGRAM": "1", "EVE_TELEGRAM_TOKEN": TOKEN, "EVE_TELEGRAM_OWNER": "42"})
@@ -197,7 +194,7 @@ def test_lite_configures_the_web_apps_brain_with_one_local_chat_and_no_token() -
     tuned = configured({**LITE_ENV, "EVE_TELEGRAM_MODEL": "gpt-6-sol", "EVE_TELEGRAM_EFFORT": "medium",
                         "EVE_APP_THINK_EFFORT": "sideways"})
     assert (tuned.model, tuned.effort, tuned.app_think_effort) == ("gpt-6-sol", "medium",
-                                                                   telegram.DEFAULT_APP_THINK_EFFORT)
+                                                                   chat_config.DEFAULT_APP_THINK_EFFORT)
 
 
 def test_full_eve_keeps_its_own_door_rule() -> None:
@@ -219,10 +216,10 @@ def test_make_inlet_mutes_telegram_and_the_inlet_has_its_one_chat(monkeypatch: p
             seen["api"] = api
 
     monkeypatch.setattr(telegram, "TelegramInlet", Inlet)
-    hidden = set(telegram._hidden_tokens)
+    hidden = set(bot_api._hidden_tokens)
     telegram.make_inlet(configured(LITE_ENV))
     assert isinstance(seen["api"], MutedBotApi) and not hasattr(seen["api"], "_client")
-    assert seen["api"].notifier is None and telegram._hidden_tokens == hidden    # "" is nothing to hide
+    assert seen["api"].notifier is None and bot_api._hidden_tokens == hidden    # "" is nothing to hide
     monkeypatch.undo()
     rig = lite_rig(tmp_path)
     assert rig.inlet._chat_id == profile.LITE_CHAT_ID
@@ -307,9 +304,9 @@ NOT_LITE_TOOLS = ("screenshot", "start_task", "send_file", "list_files", "read_f
 
 def spy_handlers(monkeypatch: pytest.MonkeyPatch) -> dict[str, Spy]:
     """Every fixed tool's handler (TOOL_HANDLERS) swapped for a spy, so any handler that runs is seen."""
-    spies = {name: Spy() for name in telegram.TOOL_HANDLERS}
+    spies = {name: Spy() for name in inlet_tools.TOOL_HANDLERS}
     for name, spy in spies.items():
-        monkeypatch.setitem(telegram.TOOL_HANDLERS, name, spy)
+        monkeypatch.setitem(inlet_tools.TOOL_HANDLERS, name, spy)
     return spies
 
 
@@ -493,7 +490,7 @@ def test_a_long_email_is_asked_whole_with_gmails_room_and_a_long_post_elsewhere_
     Gmail (apps_mcp.WHOLE_ASK_CHARS), where the shorter limit would refuse it unasked. Any other app keeps that
     limit (control), and full eve's question for the same call is what it was (control)."""
     body = "A paragraph of the letter, as the owner dictated it. " * 40           # about 2,100 characters
-    assert telegram.tool_gate.SHOW_CHARS < len(body) < telegram.apps_mcp.WHOLE_ASK_CHARS - 200
+    assert tool_gate.SHOW_CHARS < len(body) < apps_mcp.WHOLE_ASK_CHARS - 200
     mail = {"tools": [{"tool_slug": "GMAIL_SEND_EMAIL", "arguments": {
         "recipient_email": "reader@example.org", "subject": "The letter", "body": body}}],
         "sync_response_to_workbench": False}
@@ -511,5 +508,5 @@ def test_a_long_email_is_asked_whole_with_gmails_room_and_a_long_post_elsewhere_
     assert len(asked) == 1 and body.strip() in asked[0] and "reader@example.org" in asked[0]
     assert refused["ok"] is False and "said no" in refused["reason"] and rig.inlet._apps.executed == []
     too_long = asyncio.run(rig.inlet._app_tool("COMPOSIO_MULTI_EXECUTE_TOOL", post, 1))
-    assert too_long == telegram.tool_gate.TOO_LONG and len(asked) == 1
+    assert too_long == tool_gate.TOO_LONG and len(asked) == 1
     assert rig.inlet._write_question(composio_tools, "COMPOSIO_MULTI_EXECUTE_TOOL", mail) is None

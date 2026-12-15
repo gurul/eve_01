@@ -37,7 +37,7 @@ if [ -z "${BASH_VERSION:-}" ] || (shopt -oq posix) 2>/dev/null; then exec /bin/b
 set -euo pipefail
 
 REPO="gurul/eve_01"
-# No wheel on PyPI for the first six, and pymsgbox is only theirs. desktop_worker.py and desk_lane.py import pyautogui
+# No wheel on PyPI for the first six, and pymsgbox is only theirs. desk_lane.py imports pyautogui
 # inside functions, and eve lite offers neither.
 NO_WHEEL="pyautogui mouseinfo pygetwindow pyrect pyscreeze pytweening pymsgbox"
 # What a release is built from. node_modules and the page build:web writes are not in it (tree_changes leaves them

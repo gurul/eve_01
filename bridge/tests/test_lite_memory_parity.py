@@ -1,5 +1,5 @@
 """lite.build_memory and lite.start_dream are full eve's Daemon._build_memory and Daemon._start_dream, copied
-(docs/plans/eve-lite.md M1, WP-9): eve lite never imports daemon.py, so it keeps its own copy of the steps, and this file
+(docs/lite.md): eve lite never imports daemon.py, so it keeps its own copy of the steps, and this file
 holds the copy to the original.
 
 * Statement for statement: each function's body, without its docstring, is the daemon's with what the daemon reads off

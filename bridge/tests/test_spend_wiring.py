@@ -82,7 +82,7 @@ def test_every_computer_agent_model_call_is_metered(_spend_ledger_in_tmp: Path) 
         return {"id": "r", "usage": {"input_tokens": M, "output_tokens": 0}}
 
     agent = ComputerAgent(create, config=AgentConfig(model="gpt-6-astra"))
-    asyncio.run(agent._create({"model": "gpt-6-astra"}, 1))
+    asyncio.run(agent._create({"model": "gpt-6-astra"}))
     row = one(_spend_ledger_in_tmp)
     assert (row["f"], row["p"], row["usd"]) == ("browser & Mac tasks", "openrouter", pytest.approx(10.0))
 

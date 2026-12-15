@@ -36,11 +36,10 @@ moves the folder. A line looks like this:
  "src": "reported", "tok": {"in": 3100, "cached": 2900, "out": 80}}
 ```
 
-- Since 2026-10-08 every model call goes through OpenRouter on one key
-  ([one key: OpenRouter](../openrouter.md)), so the provider is `openrouter` and the
-  dollars are OpenRouter's own `usage.cost` when the reply carries it (`reported`).
-  The desk voice's Live sessions are the one exception: they are still OpenAI's, and
-  stay `openai`. Older lines keep the provider they were written with.
+- The provider is the one the call went to: `anthropic` for Claude on `ANTHROPIC_API_KEY`,
+  `openai` for OpenAI's models on `OPENAI_API_KEY` (the desk voice's Live sessions
+  included), `openrouter` for the rest ([model keys](../openrouter.md)). On OpenRouter the
+  dollars are its own `usage.cost` when the reply carries it (`reported`).
 
 - A line holds the provider, model, feature, dollars and token counts, and
   sometimes a short note. It never holds your words or eve's answer.
@@ -63,13 +62,13 @@ moves the folder. A line looks like this:
 
 | Feature | What is metered | How |
 |---|---|---|
-| chat | Every model call in a Telegram text turn (`telegram.py`) | Responses usage × rate |
+| chat | Every model call in a chat turn (`eve_bridge/chat`) | Responses usage × rate |
 | thinking | Each round of `think_hard` (`think.py`) | Responses usage × rate, plus hosted web searches |
 | voice | The Live session's billed seconds (`session.usage.updated` / `session.closed`). Each delegated backend call (`response.completed`). The intent classifier (`intent.py`). | $0.05 per minute, billed per second. Backend and classifier: usage × rate. A session that sent no usage event is timed by eve's own clock and marked "clock-timed". |
-| browser & Mac tasks | Every model call of the Responses computer agent: the loop, the plan and the checks (`computer_agent.py`) | Responses usage × rate |
+| browser & Mac tasks | Every model call of the browser lane: its plans and the answer read from the page (`computer_agent.py`). A Codex task runs on your Codex plan and is not metered here | Responses usage × rate |
 | search | Each web search through OpenRouter (`websearch.py`) | OpenRouter's own `usage.cost`. Without it, the line is unpriced (the search fee alone would not be the full cost). |
 | jev | Each Jev decision (`jev.py`, the route's host is the provider) | OpenRouter's `usage.cost` when present, else input tokens × Jev's rate. Output is free. |
-| app builder | Each build or repair round (`miniapp.py`, `apps_maker.py`), Claude through OpenRouter | OpenRouter's `usage.cost`, else Anthropic usage × rate |
+| app builder | Each build or repair round (`miniapp.py`, `apps_maker.py`), Claude on Anthropic or OpenRouter | OpenRouter's `usage.cost`, else Anthropic usage × rate |
 | memory | The nightly dream (`records.py`). mem0's fact extraction and embeddings (`mem0_memory.py`, which wraps mem0's own clients). | usage × rate |
 | camera | Describe and locate (`scene.py`) | Responses usage × rate |
 | exploring | Explore notes and diary thoughts (`explore.py`, `diary.py`) | Responses usage × rate |
@@ -100,12 +99,12 @@ the date it was checked. All are USD per million tokens unless stated.
     about $0.003 a minute.
   - text-embedding-3-small: $0.02.
   - Hosted web search: $10 per 1,000 calls.
-- **Anthropic**, from platform.claude.com/docs/en/about-claude/pricing,
-  checked 2026-09-24. claude-opus-5-5:
+- **Anthropic**, from platform.claude.com/docs/en/about-claude/pricing:
 
-  | Input | Output | Cache read | 5-minute cache write | 1-hour cache write |
-  |---|---|---|---|---|
-  | $4 | $20 | $0.20 | $5 | $8 |
+  | Model | Input | Output | Cache read | 5-minute cache write | 1-hour cache write |
+  |---|---|---|---|---|---|
+  | claude-opus-5-5 (checked 2026-09-24) | $4 | $20 | $0.20 | $5 | $8 |
+  | claude-sonnet-5-5 (checked 2026-12-10) | $2 | $10 | $0.10 | $2.50 | $4 |
 
 - **Jev**: $0.042 per million input tokens, output free (docs.typesafe.ai,
   2026-09-21).

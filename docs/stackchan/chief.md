@@ -9,7 +9,7 @@ This page covers the parts built so far: the **record** (the card and its
 ledger), the **proof** (the oracles that decide when a card is done), the
 **desk** (the gate every message the chief would send goes through), the
 **chief** itself (its chat tools, the dispatcher and the loop), its
-**lessons** (Reflexion), its **replanner** and its **Lean model**. The Telegram chat carries it,
+**lessons** (Reflexion), its **replanner** and the **rules** its tests replay. The Telegram chat carries it,
 and it is on by default since its capture eval passed on 2026-09-29. The
 voice has only the self-context line. What is on, in shadow and off is in
 [one list](#on-shadow-and-off).
@@ -20,8 +20,7 @@ Code: `bridge/src/eve_bridge/chief/chief_card.py`, `chief_ledger.py`,
 `bridge/tests/test_chief_record.py`, `test_chief_receipt.py`,
 `test_chief_desk.py`, `test_chief.py`, `test_chief_reflect.py`,
 `test_chief_replan.py`, `test_telegram_chief.py`, `test_chief_eval.py` and
-`test_chief_regressions.py`. The
-model: `verification/Eve/Chief.lean`.
+`test_chief_regressions.py`.
 
 ## The card
 
@@ -495,18 +494,17 @@ passes: it asks, and logs `would_replan`.
 - Autonomy earned from past receipts. `/jobs` counts the retries that fixed a
   step; nothing uses the count.
 
-## The proof in Lean
+## The rules, replayed against a model
 
-`verification/Eve/Chief.lean` models one card, the desk and the lesson
-store, and proves seven properties over every trace: done needs evidence,
-one yes per act, the budget before each step, the push budget and quiet
-hours, no act run again after a restart without a new yes, no automatic
-retry of a one-way act, and at most 3 lessons a key.
+`bridge/tests/test_chief_regressions.py` holds the chief to seven properties: done
+needs evidence, one yes per act, the budget before each step, the push budget
+and quiet hours, no act run again after a restart without a new yes, no
+automatic retry of a one-way act, and at most 3 lessons a key.
 
-`bridge/tests/test_chief_regressions.py` holds the Python to the model. It copies
-the model's rules into Python, reads the constants from the `.lean` file,
-and first checks that the copy reproduces every worked trace Lean proved.
-Then 240 seeded traces drive the real chief with fakes: executor results of
+The test carries a small model of one card, the desk and the lesson store in
+Python, and first checks it against worked traces. The model was first written
+and proved in Lean; the Lean files were removed on 2026-10-22 and the test keeps
+the constants itself. Then 240 seeded traces drive the real chief with fakes: executor results of
 each kind, every owner answer and code word, the clock across quiet hours,
 and restarts. Every ledger line becomes the model's event. After every move,
 both must agree on:
@@ -528,7 +526,7 @@ unverified until Reopen.
 
 ## Not done yet
 
-- The replanner is not in `Chief.lean`: the Lean replay runs with it off, and
+- The replanner is not in that model: the replay runs with it off, and
   its rules are held by `test_chief_replan.py` instead.
 - A replan does not tell the owner that the plan changed. `/jobs c<N>` shows
   the new steps and the count, and an act's Go names the act as before.

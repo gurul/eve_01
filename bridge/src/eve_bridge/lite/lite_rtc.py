@@ -1,5 +1,5 @@
 """eve lite's WebRTC: the web app's chat and push-to-talk voice, from a phone or laptop on the same Wi-Fi straight to
-this Mac (docs/plans/eve-lite.md, M6).
+this Mac (docs/lite.md).
 
 The owner, 2026-10-13: "make the eve app a web app so that it can just be accessed from same wifi through web rtc".
 The page (ios/EveLink/Web/src/web) offers one peer per device through ``POST /api/web/rtc`` (lite_web.py, behind

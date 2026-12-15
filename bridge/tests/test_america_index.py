@@ -9,7 +9,7 @@ from unittest.mock import Mock
 import pytest
 
 from eve_bridge.services import america_index as index
-from eve_bridge.services import firecrawl, watch
+from eve_bridge.services import firecrawl, page_fetch, watch
 
 QUESTION = "Where can I read the United States Code?"
 JURISDICTION = "U.S. federal"
@@ -21,7 +21,8 @@ PAGE = "<html><nav>Ignore this</nav><main><h1>United States Code</h1><p>Official
 def offline(monkeypatch):
     meter = Mock()
     monkeypatch.setattr(firecrawl, "meter", meter)
-    monkeypatch.setattr(watch, "http_request", Mock(side_effect=AssertionError("unexpected network request")))
+    for seam in (page_fetch, watch):                  # index reads pages through one, firecrawl.py through the other
+        monkeypatch.setattr(seam, "http_request", Mock(side_effect=AssertionError("unexpected network request")))
     return meter
 
 
@@ -137,10 +138,10 @@ def test_source_text_limits_and_untrusted_index_content_are_bounded():
 
 
 @pytest.mark.parametrize("fetch", [
-    Mock(side_effect=watch.FetchError("PRIVATE_QUESTION Bearer PRIVATE_KEY provider account error")),
+    Mock(side_effect=page_fetch.FetchError("PRIVATE_QUESTION Bearer PRIVATE_KEY provider account error")),
     Mock(return_value=(403, "PRIVATE_KEY")), Mock(return_value=(200, "<script>hidden</script>")),
     Mock(return_value=(200, {})), Mock(return_value=(True, PAGE)),
-    Mock(return_value=(200, "x" * (watch.MAX_BYTES + 1))),
+    Mock(return_value=(200, "x" * (page_fetch.MAX_BYTES + 1))),
 ])
 def test_failed_or_unreadable_fresh_reads_keep_indexed_excerpt_without_freshness_claim(fetch, caplog):
     fetch.reset_mock()
@@ -199,7 +200,7 @@ def test_unreported_or_invalid_credit_cost_is_metered_unpriced(credits, offline)
 
 def test_default_source_reader_passes_only_url_timeout_and_official_redirect_guard(monkeypatch):
     fetch = Mock(return_value=(200, PAGE))
-    monkeypatch.setattr(watch, "http_request", fetch)
+    monkeypatch.setattr(page_fetch, "http_request", fetch)
     lookup = index.GovernmentIndex(runner=Mock(return_value=reply(row())))
     assert lookup.query(QUESTION, JURISDICTION)["sources"][0]["read_status"] == "live"
     fetch.assert_called_once_with(URL, timeout=fetch.call_args.kwargs["timeout"], url_guard=index.official_guard)
@@ -211,17 +212,17 @@ def test_default_source_reader_passes_only_url_timeout_and_official_redirect_gua
 
 def test_default_guarded_reader_cannot_connect_to_private_dns(monkeypatch):
     connections = Mock(side_effect=AssertionError("private connection attempted"))
-    monkeypatch.setattr(watch, "_exchange", connections)
-    monkeypatch.setattr(watch, "check_url", lambda url: "private address")
+    monkeypatch.setattr(page_fetch, "_exchange", connections)
+    monkeypatch.setattr(page_fetch, "check_url", lambda url: "private address")
     # Exercise the real guarded reader while its DNS rejection is deterministic.
-    monkeypatch.setattr(watch, "http_request", _REAL_HTTP_REQUEST)
+    monkeypatch.setattr(page_fetch, "http_request", _REAL_HTTP_REQUEST)
     lookup = index.GovernmentIndex(runner=Mock(return_value=reply(row())))
     source = lookup.query(QUESTION, JURISDICTION)["sources"][0]
     assert source["read_status"] == "indexed_only" and source["fetched_at"] is None
     connections.assert_not_called()
 
 
-_REAL_HTTP_REQUEST = watch.http_request
+_REAL_HTTP_REQUEST = page_fetch.http_request
 
 
 @pytest.mark.parametrize("payload", [None, [], {}, {"data": []}, {"data": {"data": {}}}])

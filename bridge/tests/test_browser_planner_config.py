@@ -4,12 +4,12 @@ from eve_bridge.computer import computer_agent as ca
 from eve_bridge.daemon import Daemon
 
 
-def test_browser_default_keeps_desktop_and_other_budgets():
-    cfg = ca.AgentConfig(max_turns=9, max_secs=83, verify=False)
+def test_browser_default_keeps_the_other_settings():
+    cfg = ca.AgentConfig(api_timeout_secs=83.0, plan_exec_effort='medium')
     browser = ca.browser_config(cfg, {})
     assert browser.model == 'gpt-6-luna'
     assert cfg.model == 'gpt-6.1-terra'
-    assert browser is not cfg and browser.max_turns == 9 and browser.max_secs == 83 and not browser.verify
+    assert browser is not cfg and browser.api_timeout_secs == 83.0 and browser.plan_exec_effort == 'medium'
 
 
 def test_explicit_models_take_precedence():

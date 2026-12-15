@@ -10,6 +10,7 @@ import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, run_rig, say, settle
 
 from eve_bridge.apps import muse_cards, muse_pi
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.chat import telegram
 from eve_bridge.link import link_chat
 
@@ -181,7 +182,7 @@ def test_an_app_turns_muse_answer_is_drawn_and_kept_as_the_card(monkeypatch: pyt
     line = {"ts": "2026-12-10T21:58:04", "ch": "telegram", "conv": "c", "who": "eve", "kind": "relay",
             "text": kept[0][2]}
     row = link_chat._row("2026-12-10", 1, line)
-    assert row is not None and row["text"] == f"**{telegram.MUSE_TITLE}**\n\n{CARD}"     # history draws it too
+    assert row is not None and row["text"] == f"**{chat_lines.MUSE_TITLE}**\n\n{CARD}"     # history draws it too
 
 
 def test_outside_the_app_a_muse_answer_is_never_drawn(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -194,7 +195,7 @@ def test_outside_the_app_a_muse_answer_is_never_drawn(monkeypatch: pytest.Monkey
 
     run_rig(rig, during)
     assert asked == ["Which laptop?"] and drew == []
-    assert rig.api.titled[-1] == (telegram.MUSE_TITLE, None, LIST)
+    assert rig.api.titled[-1] == (chat_lines.MUSE_TITLE, None, LIST)
 
 
 def test_a_cut_muse_answer_is_never_drawn(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -10,7 +10,8 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import lines as chat_lines
+from eve_bridge.chat import telegram, tool_offer
 from eve_bridge.chat.telegram import TelegramConfig, TelegramInlet
 from eve_bridge.coding import claude_launch as cl
 
@@ -335,7 +336,7 @@ def test_every_offered_tool_is_accepted_when_the_model_calls_it() -> None:
     def call(name: str) -> dict:
         return {"output": [{"type": "function_call", "name": name, "call_id": "c1", "arguments": "{}"}]}
 
-    for tool in telegram.TOOLS:
+    for tool in tool_offer.TOOLS:
         calls, _, _ = telegram.parse_response(call(tool["name"]))
         assert [c["name"] for c in calls] == [tool["name"]]
     # The memory tools are offered per turn (only with memory on), so they are accepted as that turn's lent tools.
@@ -372,7 +373,7 @@ def test_claude_on_with_nothing_running_walks_the_tree_then_joins_what_opens(roo
     async def go() -> JoinRig:
         rig = JoinRig(root, [])
         await rig.text("claude on")
-        assert rig.inlet.claude is False and rig.api.sent[-1].startswith(telegram.CLAUDE_NONE_LINE)
+        assert rig.inlet.claude is False and rig.api.sent[-1].startswith(chat_lines.CLAUDE_NONE_LINE)
         assert "Work" in rig.api.buttons[-1]
         await rig.text("Work")
         await rig.text("era maker")
@@ -382,7 +383,7 @@ def test_claude_on_with_nothing_running_walks_the_tree_then_joins_what_opens(roo
     assert rig.opened == [(root / "work" / "era-maker", "era-code")]
     assert rig.inlet.claude is True
     assert rig.inlet._relay_pin == str((root / "work" / "era-maker").resolve())
-    assert rig.api.sent[-1] == telegram.CLAUDE_ON_LINE
+    assert rig.api.sent[-1] == chat_lines.CLAUDE_ON_LINE
 
 
 def test_claude_on_with_several_sessions_asks_which_and_follows_only_that_one(root: Path) -> None:
@@ -391,8 +392,8 @@ def test_claude_on_with_several_sessions_asks_which_and_follows_only_that_one(ro
     async def go() -> JoinRig:
         rig = JoinRig(root, [a, b])
         await rig.text("claude on")
-        assert rig.inlet.claude is False and rig.api.sent[-1] == telegram.CLAUDE_PICK_LINE
-        assert rig.api.buttons[-1] == ["claude on eve", "claude on era-maker", telegram.NEW_CLAUDE_BUTTON]
+        assert rig.inlet.claude is False and rig.api.sent[-1] == chat_lines.CLAUDE_PICK_LINE
+        assert rig.api.buttons[-1] == ["claude on eve", "claude on era-maker", chat_lines.NEW_CLAUDE_BUTTON]
         await rig.text("claude on era-maker")
         assert rig.inlet.claude and rig.inlet._relay_pin == b
         before = len(rig.api.sent)
@@ -414,4 +415,4 @@ def test_claude_on_with_one_session_joins_it_at_once(root: Path) -> None:
         return rig
 
     rig = asyncio.run(go())
-    assert rig.inlet.claude and rig.api.sent == [telegram.CLAUDE_ON_LINE] and not rig.opened
+    assert rig.inlet.claude and rig.api.sent == [chat_lines.CLAUDE_ON_LINE] and not rig.opened

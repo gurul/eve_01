@@ -385,8 +385,7 @@ against a bar of 24). So eve now knows your repositories themselves.
 [eve lite](lite.md) has no direct apps: no Google Cloud client, no Google key, no GitHub
 token (the owner, 2026-10-13: "the google env key setup is unnecessary for this variant").
 Its one way to any app is **Composio Connect**, Composio's hosted MCP server for a person's
-own agent, signed in once in the browser. Spike S1 ([its notes](plans/eve-lite-s1.md),
-2026-10-13) checked that sign-in against Composio's live services; a full sign-in by a
+own agent, signed in once in the browser. Spike S1 (2026-10-13) checked that sign-in against Composio's live services; a full sign-in by a
 person is manual gate M5, still pending.
 
 **The sign-in** (`onboarding.ComposioConnectLogin`): OAuth with PKCE, as the MCP
@@ -459,8 +458,7 @@ Every other rule is full eve's:
   connections); a `session_id` string or none; and no other key. Any other shape asks, a
   remove or a rename included.
 
-The Lean model `Eve/AppsPolicy.lean` proves both halves: with `personal_direct` true,
-`decide` is today's for every call; and in lite, every write that is not routine, every code
+So with `personal_direct` true, `decide` is full eve's for every call; and in lite, every write that is not routine, every code
 tool and every connection change `manage_needs_yes` does not prove runs only after a whole
 question and a bare yes.
 
@@ -472,7 +470,7 @@ loopback callback or never comes back to it; the token endpoint refuses the code
 refresh for a public client; `/mcp` refuses the token; or its tool list lacks the meta tools.
 A changed tool schema is not one of them: the fixtures are refreshed from Connect instead.
 
-It would be Composio's CLI-session login (WP-6b in [the spec](plans/eve-lite.md)). eve asks
+It would be Composio's CLI-session login (WP-6b in the build spec). eve asks
 Composio's backend for a session, the browser opens Composio's dashboard to approve it, and
 eve polls the session by its UUID only, never its short code. It gets a project API key: an
 `ak_` key is used as it is, and a `uak_` user key is traded once for a project key. The key is
@@ -500,10 +498,7 @@ so the session id never reaches a log.
   positive control that does send updates when the delivery control is omitted.
   Calendar preparation tests cover a guest appearing between inspection and
   execution, incomplete attendee metadata, failed reads and strict owner overrides.
-- `verification/Eve/AppsPolicy.lean` models the current `auto`/`write` decision,
-  the calendar delivery boundary, strict owner overrides and whole-act approval.
-  Provider argument classification is checked in Python; the Lean model states
-  that boundary explicitly. The prompt change has a separate
+  The prompt change has a separate
   [blind evaluation](evals/routine-confirmations-2026-10-09/BAR.md).
 - `bridge/tests/test_apps_mcp.py`:
   - The opening words (compound requests and negative controls), `open_app`

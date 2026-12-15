@@ -1,5 +1,5 @@
 """phone_call.PhoneCalls.serve_socket: a call on a socket that is already open, ``serve`` without the WebSocket
-handshake (eve lite's WebRTC call, lite_rtc.RtcCallSocket; docs/plans/eve-lite.md, M6 and M11).
+handshake (eve lite's WebRTC call, lite_rtc.RtcCallSocket; docs/lite.md).
 
 A scripted call gives the same messages, audio and effects through ``serve`` over a real WebSocket
 and through ``serve_socket`` over an in-memory socket. test_phone_call.py, unmodified, covers ``serve`` itself."""

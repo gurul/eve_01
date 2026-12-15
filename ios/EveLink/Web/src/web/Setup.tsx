@@ -1,4 +1,4 @@
-// "Set up eve" on the Mac's own browser (docs/plans/eve-lite.md, user flow A): two browser approvals and nothing
+// "Set up eve" on the Mac's own browser (docs/lite.md): two browser approvals and nothing
 // else. 1. OpenRouter: OAuth PKCE mints eve's one model key. 2. Composio, or Skip for now. Each sign-in leaves this
 // page for the provider's and comes back to it; eve then restarts in about 5 s (the Root shows that).
 

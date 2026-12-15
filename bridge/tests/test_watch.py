@@ -11,8 +11,12 @@ from typing import Any, Optional
 
 import pytest
 
-from eve_bridge.services import watch
-from eve_bridge.services.watch import FetchError, RateLimiter, Reading, Watch, WatchConfig, Watcher
+from eve_bridge.services import page_fetch, page_readings, watch, watch_limits, watch_rules
+from eve_bridge.services.page_fetch import FetchError
+from eve_bridge.services.page_readings import Reading
+from eve_bridge.services.watch import WatchConfig, Watcher
+from eve_bridge.services.watch_limits import RateLimiter
+from eve_bridge.services.watch_rules import Watch
 
 
 class Clock:
@@ -115,14 +119,14 @@ PLAIN = """<html><head><title>Shop</title><style>.p{}</style></head><body><div>N
 
 
 def test_structured_prices_are_read_without_a_model() -> None:
-    r = watch.structured(JSON_LD_EVENT)
+    r = page_readings.structured(JSON_LD_EVENT)
     assert (r.value, r.currency, r.available) == (85.0, "USD", True)   # the lowest offer; one tier on sale
     assert r.name == "Big Show Seattle"
-    r = watch.structured(META_PRODUCT)
+    r = page_readings.structured(META_PRODUCT)
     assert (r.value, r.currency) == (1299.0, "USD")
-    r = watch.structured(ITEMPROP)
+    r = page_readings.structured(ITEMPROP)
     assert r.value == 42.10 and r.currency == ""
-    assert watch.structured(PLAIN).value is None                        # nothing stated: no guess
+    assert page_readings.structured(PLAIN).value is None                        # nothing stated: no guess
     # the positive control: a JSON-LD page read through the watcher makes zero model calls
     asks: list[Any] = []
     w = make_watcher(Path("/nonexistent/w.json"), fetch=lambda url, **kw: (200, JSON_LD_EVENT),
@@ -157,10 +161,10 @@ def test_a_page_without_structure_asks_the_model_once(tmp_path: Path) -> None:
     assert "Now only $19.99 & free shipping" in user and "window.price" not in user and ".p{}" not in user
     assert w.limiter.model_calls_today == 1
     # the model's answer is checked, not passed on: a string price, a NaN, a non-bool availability are dropped
-    bad = watch.model_reading(model_reply({"price": "cheap", "available": "yes", "currency": "dollars"}), "model")
+    bad = page_readings.model_reading(model_reply({"price": "cheap", "available": "yes", "currency": "dollars"}), "model")
     assert (bad.value, bad.available, bad.currency) == (None, None, "")
     with pytest.raises(FetchError):
-        watch.model_reading({"choices": [{"message": {"content": "I think it is $5"}}]}, "model")
+        page_readings.model_reading({"choices": [{"message": {"content": "I think it is $5"}}]}, "model")
     # the same page text again: the last answer is reused, no second call
     again = asyncio.run(w.read(item))
     assert len(asks) == 1 and again.value == 19.99 and again.available is True
@@ -188,7 +192,7 @@ def test_a_phrase_is_found_by_code(tmp_path: Path) -> None:
 # ---- G5: conditions fire on the edge ----------------------------------------------------------
 
 def run_readings(w: Watch, readings: list[Reading]) -> list[Optional[str]]:
-    return [watch.evaluate(w, r) for r in readings]
+    return [watch_rules.evaluate(w, r) for r in readings]
 
 
 def test_conditions_fire_on_the_edge_and_rearm() -> None:
@@ -259,7 +263,7 @@ def test_watches_survive_a_restart(tmp_path: Path) -> None:
     assert out["ok"] and out["id"] == "w1" and out["now"] == "$310" and out["every"] == "15 min"
     assert "already" not in out
     assert path.stat().st_mode & 0o777 == 0o600
-    assert not [p for p in path.parent.iterdir() if p.name.startswith(".watches-")]   # no temp file left behind
+    assert not [p for p in path.parent.iterdir() if p.name.startswith(".")]   # no temp file left behind
     again = make_watcher(path)
     assert [(x.id, x.target, x.condition, x.value, x.last_value, x.checks) for x in again.watches] == \
         [("w1", "aapl", "below", 300.0, 310.0, 1)]
@@ -285,16 +289,16 @@ def args(**kw: Any) -> dict[str, Any]:
 
 def test_guards_refuse_private_urls_and_raise_short_intervals(tmp_path: Path) -> None:
     public = lambda host: host.endswith(".example")  # noqa: E731
-    assert watch.check_url("https://shop.example/p", resolve=public) == ""
+    assert page_fetch.check_url("https://shop.example/p", resolve=public) == ""
     for bad in ("file:///etc/passwd", "ftp://shop.example/x", "https://user:pw@shop.example/", "javascript:alert(1)"):
-        assert watch.check_url(bad, resolve=public) != "", bad
+        assert page_fetch.check_url(bad, resolve=public) != "", bad
     # the real resolver: loopback, private, link-local (the cloud metadata address) and unknown names are refused
     for bad in ("http://127.0.0.1:8000/", "http://localhost/", "http://10.0.0.5/", "http://192.168.1.1/",
                 "http://169.254.169.254/latest/meta-data/", "http://[::1]/", "http://no-such-host.invalid/"):
-        assert watch.check_url(bad) != "", bad
+        assert page_fetch.check_url(bad) != "", bad
     # the fetch itself refuses too, whoever calls it
     with pytest.raises(FetchError, match="private"):
-        watch.http_request("http://127.0.0.1:1/")
+        page_fetch.http_request("http://127.0.0.1:1/")
 
     w = make_watcher(tmp_path / "w.json", fetch=lambda url, **kw: (200, JSON_LD_EVENT))
     assert not asyncio.run(w.add(args(target="http://192.168.1.1/admin")))["ok"]
@@ -305,9 +309,9 @@ def test_guards_refuse_private_urls_and_raise_short_intervals(tmp_path: Path) ->
     assert not asyncio.run(w.add(args(condition="drop_pct", value=100)))["ok"]
     # every_minutes below the kind's floor is raised to it, and above the ceiling lowered
     out = asyncio.run(w.add(args(every_minutes=0.5)))
-    assert out["ok"] and w.watches[-1].every_secs == watch.FLOOR_SECS["page"]
+    assert out["ok"] and w.watches[-1].every_secs == watch_rules.FLOOR_SECS["page"]
     asyncio.run(w.add(args(every_minutes=10**9)))
-    assert w.watches[-1].every_secs == watch.MAX_EVERY_SECS
+    assert w.watches[-1].every_secs == watch_rules.MAX_EVERY_SECS
     # the cap
     while len(w.watches) < watch.MAX_WATCHES:
         w.watches.append(Watch(id=f"x{len(w.watches)}", kind="quote", target="A", label="A", condition="change"))
@@ -365,7 +369,7 @@ def test_a_blocked_page_falls_back_to_search(tmp_path: Path) -> None:
     assert out["ok"] and out["now"] == "not available" and "web search" in out["note"]
     assert out["detail"] == "Presale starts Oct 3 (tix.example)."
     item = w.watches[0]
-    assert item.via == "search" and item.every_secs >= watch.FLOOR_SECS["search"] and w.host(item) == watch.OPENROUTER_HOST
+    assert item.via == "search" and item.every_secs >= watch_rules.FLOOR_SECS["search"] and w.host(item) == page_fetch.OPENROUTER_HOST
     assert len(fetched) == 1 and len(asks) == 1
     tools = asks[0]["tools"]
     assert tools and tools[0]["type"] == "openrouter:web_search"
@@ -396,7 +400,7 @@ def test_repeated_errors_back_off_and_tell_once(tmp_path: Path) -> None:
         asyncio.run(w.tick())
         gaps.append(item.next_at - clock.t)
     # the watch's own interval stretches with each failure, up to MAX_ERROR_STRETCH times
-    assert gaps[0] < gaps[1] < gaps[2] and max(gaps) <= item.every_secs * watch.MAX_ERROR_STRETCH * 1.1
+    assert gaps[0] < gaps[1] < gaps[2] and max(gaps) <= item.every_secs * watch_rules.MAX_ERROR_STRETCH * 1.1
     assert item.errors == 6
     assert sent == ["I can't read Apple right now (the site answered HTTP 500). I'll keep trying, less often."]
     # a 429 with Retry-After holds the host in the limiter (this rig's limiter caps a backoff at 600 s)
@@ -429,9 +433,9 @@ def test_the_listing_is_plain_and_the_switch_reads_the_environment(tmp_path: Pat
     assert watch.make_watcher(watch.configured({"EVE_WATCH": "off"})) is None
     cfg = watch.configured({"EVE_WATCH_RATE": "abc", "EVE_WATCH_HOST_GAP": "5",
                             "EVE_WATCH_MODEL": "openai/gpt-x"})
-    assert cfg.rate_per_min == watch.DEFAULT_RATE_PER_MIN and cfg.host_gap_secs == 5
+    assert cfg.rate_per_min == watch_limits.DEFAULT_RATE_PER_MIN and cfg.host_gap_secs == 5
     assert cfg.model == "openai/gpt-x"             # allowed since every model call is on OpenRouter (2026-10-08)
-    assert watch.configured({}).model == watch.DEFAULT_MODEL
+    assert watch.configured({}).model == page_readings.DEFAULT_MODEL
 
 
 # ---- the swarm's ports: lenient JSON-LD, microdata, prices, quotes, the limiter's clock -------------------
@@ -441,15 +445,15 @@ def test_messy_structured_data_is_still_read() -> None:
     messy = ('<script type="application/ld+json">//<![CDATA[\n{"@type":"Product","name":"Desk\nLamp",'
              '"offers":{"price":"49,99","priceCurrency":"EUR","availability":"InStock"}}\n'
              '{"@type":"BreadcrumbList"}\n//]]></script>')
-    r = watch.structured(messy)
+    r = page_readings.structured(messy)
     assert (r.value, r.currency, r.available) == (49.99, "EUR", True)
     # the item's name beats a founder's in an earlier block
     two = ('<script type="application/ld+json">{"@type":"Organization","founder":{"@type":"Person","name":"A Founder"}}'
            '</script><script type="application/ld+json">{"@type":"Product","name":"Falcon","offers":{"price":9}}</script>')
-    assert watch.structured(two).name == "Falcon"
+    assert page_readings.structured(two).name == "Falcon"
     # an entity-escaped block
     escaped = '<script type="application/ld+json">{&quot;offers&quot;:{&quot;price&quot;:12}}</script>'
-    assert watch.structured(escaped).value == 12
+    assert page_readings.structured(escaped).value == 12
     # microdata: price in the element's text, availability in a link's href, attributes in any order
     micro = ('<div itemscope itemtype="https://schema.org/Product"><h1>Mug</h1>'
              '<div itemprop="offers" itemscope itemtype="https://schema.org/Offer">'
@@ -457,25 +461,25 @@ def test_messy_structured_data_is_still_read() -> None:
              "<link itemprop='availability' href='https://schema.org/OutOfStock'></div>"
              '<div itemprop="review" itemscope itemtype="https://schema.org/Review">'
              '<span itemprop="price">5</span></div></div>')
-    r = watch.structured(micro)
+    r = page_readings.structured(micro)
     assert (r.value, r.currency, r.available) == (1299.0, "USD", False)
     # a price inside a review's scope is not the item's
     only_review = ('<div itemscope itemtype="https://schema.org/Review"><span itemprop="price">5</span></div>')
-    assert watch.structured(only_review).value is None
+    assert page_readings.structured(only_review).value is None
     # European and grouped prices
     for raw, want in (("1.299,00 €", 1299.0), ("12,5", 12.5), ("1,299", 1299.0), ("CHF 1'250.50", 1250.5)):
-        assert watch._price(raw) == want, raw
+        assert page_readings._price(raw) == want, raw
 
 
 def test_quotes_read_minor_units_and_unknown_symbols(tmp_path: Path) -> None:
     now = 1_800_000_000
     meta = {"symbol": "VOD.L", "currency": "GBp", "regularMarketPrice": 7250,
             "currentTradingPeriod": {"regular": {"start": now - 50000, "end": now - 20000}}, "fulldayPrice": 7300}
-    r = watch.quote_reading(meta, 7250.0, now)
+    r = page_readings.quote_reading(meta, 7250.0, now)
     assert (r.value, r.currency) == (72.5, "GBP") and r.note == "after hours £73"
     # inside the session, no extended-hours note
     meta["currentTradingPeriod"]["regular"] = {"start": now - 100, "end": now + 100}
-    assert watch.quote_reading(meta, 7250.0, now).note == ""
+    assert page_readings.quote_reading(meta, 7250.0, now).note == ""
     sent: list[dict[str, Any]] = []
     w = make_watcher(tmp_path / "h.json", fetch=lambda url, **kw: sent.append(kw) or (200, quote_body(1)))
     asyncio.run(w.read(Watch(id="q", kind="quote", target="AAPL", label="A", condition="change")))
@@ -497,7 +501,7 @@ def test_a_clock_that_steps_back_mints_no_tokens() -> None:
     assert lim.ready_in("a") == pytest.approx(10.0)
     # a Rate-Limit-Reset in epoch ms is honoured when there is no Retry-After (Ticketmaster's quota header)
     import time as _time
-    assert 58 <= watch._retry_after({"Rate-Limit-Reset": str(int((_time.time() + 60) * 1000))}) <= 60
+    assert 58 <= page_fetch._retry_after({"Rate-Limit-Reset": str(int((_time.time() + 60) * 1000))}) <= 60
 
 
 # ---- vision: a page that only shows its price in a browser --------------------------------------
@@ -524,7 +528,7 @@ def test_a_js_page_is_rendered_then_seen(tmp_path: Path) -> None:
     out = asyncio.run(w.add(args(target="https://seats.example/show", label="Show", condition="below", value=80)))
     assert out["ok"] and out["now"] == "$64, available" and "renders it and looks at it" in out["note"]
     item = w.watches[0]
-    assert item.via == "browser" and item.every_secs >= watch.FLOOR_SECS["browser"]
+    assert item.via == "browser" and item.every_secs >= watch_rules.FLOOR_SECS["browser"]
     # the text model once (nothing there), then the vision model with the screenshot as an image
     assert len(asks) == 2
     image = asks[1]["messages"][1]["content"][1]
@@ -586,21 +590,21 @@ def test_ticketmaster_statuses_follow_its_own_definitions() -> None:
     now = 1_800_000_000
     day = 86400
     # offsale before the public sale: watched, not available, and the note says when it opens
-    r = watch.ticketmaster_reading([tm_event("offsale", public=(now + 3 * day, None))], now)
+    r = page_readings.ticketmaster_reading([tm_event("offsale", public=(now + 3 * day, None))], now)
     assert r.available is False and "1 date listed, 0 on sale now." in r.note and "the public sale opens" in r.note
     # a presale window open now counts, even while the status is offsale
-    r = watch.ticketmaster_reading([tm_event("offsale", public=(now + day, None), presale=(now - 60, now + 3600))], now)
+    r = page_readings.ticketmaster_reading([tm_event("offsale", public=(now + day, None), presale=(now - 60, now + 3600))], now)
     assert r.available is True
     # onsale and rescheduled are on sale; postponed and canceled are not; an ended offsale is dropped
-    assert watch.ticketmaster_reading([tm_event("onsale")], now).available is True
-    assert watch.ticketmaster_reading([tm_event("rescheduled")], now).available is True
-    assert watch.ticketmaster_reading([tm_event("postponed"), tm_event("canceled")], now).available is False
-    r = watch.ticketmaster_reading([tm_event("offsale", public=(now - 9 * day, now - day))], now)
+    assert page_readings.ticketmaster_reading([tm_event("onsale")], now).available is True
+    assert page_readings.ticketmaster_reading([tm_event("rescheduled")], now).available is True
+    assert page_readings.ticketmaster_reading([tm_event("postponed"), tm_event("canceled")], now).available is False
+    r = page_readings.ticketmaster_reading([tm_event("offsale", public=(now - 9 * day, now - day))], now)
     assert r.available is False and r.note.startswith("0 dates listed")
     # no priceRanges: the price is unknown, never 0; with one, the lowest min
-    assert watch.ticketmaster_reading([tm_event("onsale")], now).value is None
-    assert watch.ticketmaster_reading([tm_event("onsale", price=89.5), tm_event("onsale", price=45.0)], now).value == 45.0
-    assert watch.ticketmaster_reading([], now).available is False
+    assert page_readings.ticketmaster_reading([tm_event("onsale")], now).value is None
+    assert page_readings.ticketmaster_reading([tm_event("onsale", price=89.5), tm_event("onsale", price=45.0)], now).value == 45.0
+    assert page_readings.ticketmaster_reading([], now).available is False
 
 
 def test_ticketmaster_resolves_the_artist_and_matches_links(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -609,8 +613,8 @@ def test_ticketmaster_resolves_the_artist_and_matches_links(tmp_path: Path, monk
         {"id": "T1", "name": "Big Band Tribute", "aliases": ["big band"], "upcomingEvents": {"_total": 90}},
         {"id": "K8vZ", "name": "Big Band", "upcomingEvents": {"_total": 12}},
         {"id": "K9", "name": "Big Band Theory", "upcomingEvents": {"_total": 40}}]}}
-    assert watch.pick_attraction("big band!", attractions) == "K8vZ"
-    assert watch.pick_attraction("nobody", attractions) == ""
+    assert page_readings.pick_attraction("big band!", attractions) == "K8vZ"
+    assert page_readings.pick_attraction("nobody", attractions) == ""
     calls: list[str] = []
     now = 1_800_000_000
 
@@ -676,14 +680,14 @@ def test_a_model_services_429_holds_the_model_service_not_the_page() -> None:
     w = make_watcher(Path("/nonexistent/w.json"), clock=clock)
 
     def ask(body: dict[str, Any]) -> dict[str, Any]:
-        raise FetchError("the site answered HTTP 429", 429, 120, host=watch.OPENROUTER_HOST)
+        raise FetchError("the site answered HTTP 429", 429, 120, host=page_fetch.OPENROUTER_HOST)
 
     w._fetch, w._ask = (lambda url, **kw: (200, "<p>no price here</p>")), ask
     item = Watch(id="w1", kind="page", target="https://shop.example/p", label="x", condition="below", value=5,
                  every_secs=600)
     with pytest.raises(FetchError):
         asyncio.run(w.check(item))
-    assert w.limiter.backed_off(watch.OPENROUTER_HOST) >= 119 and w.limiter.backed_off("shop.example") == 0
+    assert w.limiter.backed_off(page_fetch.OPENROUTER_HOST) >= 119 and w.limiter.backed_off("shop.example") == 0
     # the backoff ladder never overflows, however many strikes
     lim = limiter(clock)
     for _ in range(1100):
@@ -693,14 +697,14 @@ def test_a_model_services_429_holds_the_model_service_not_the_page() -> None:
 
 def test_a_reading_in_another_currency_is_no_price() -> None:
     w = Watch(id="w1", kind="page", target="https://shop.example/p", label="Lamp", condition="below", value=50)
-    assert watch.evaluate(w, Reading(value=60, currency="USD")) is None
-    assert watch.evaluate(w, Reading(value=45, currency="EUR")) is None          # 45 EUR is not under $50
+    assert watch_rules.evaluate(w, Reading(value=60, currency="USD")) is None
+    assert watch_rules.evaluate(w, Reading(value=45, currency="EUR")) is None          # 45 EUR is not under $50
     assert w.last_value == 60 and w.currency == "USD"
-    assert watch.evaluate(w, Reading(value=45, currency="USD")) is not None
+    assert watch_rules.evaluate(w, Reading(value=45, currency="USD")) is not None
     # a change that is both a price move and an availability flip says both
     c = Watch(id="w2", kind="page", target="https://shop.example/p", label="Lamp", condition="change")
-    watch.evaluate(c, Reading(value=80, currency="USD", available=False))
-    alert = watch.evaluate(c, Reading(value=70, currency="USD", available=True))
+    watch_rules.evaluate(c, Reading(value=80, currency="USD", available=False))
+    alert = watch_rules.evaluate(c, Reading(value=70, currency="USD", available=True))
     assert alert is not None and "down from $80" in alert and "available now" in alert
 
 
@@ -716,7 +720,7 @@ def test_a_hand_edited_store_never_stops_the_loop(tmp_path: Path) -> None:
     w = make_watcher(path)
     assert [x.id for x in w.watches] == ["w1", "w2"]
     w2 = w.watches[1]
-    assert w2.next_at == 0.0 and w2.armed is True and w2.every_secs == watch.FLOOR_SECS["quote"]
+    assert w2.next_at == 0.0 and w2.armed is True and w2.every_secs == watch_rules.FLOOR_SECS["quote"]
     assert w.remove("W1")["ok"] and [x.id for x in w.watches] == ["w2"]
     asyncio.run(w.tick())                                        # sorting by next_at no longer raises
 
@@ -725,7 +729,7 @@ def test_ticketmaster_far_future_dates_and_a_retried_lookup(tmp_path: Path, monk
     now = 1_800_000_000
     far = tm_event("offsale", public=(now + 86400, None))
     far["sales"]["public"]["startDateTime"] = "9999-12-31T23:59:59Z"
-    r = watch.ticketmaster_reading([far], now)
+    r = page_readings.ticketmaster_reading([far], now)
     assert r.available is False and "opens later" in r.note
     monkeypatch.setenv("TICKETMASTER_API_KEY", "tm-test")
     calls: list[str] = []

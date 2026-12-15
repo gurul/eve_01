@@ -14,7 +14,8 @@ import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, run_rig, say, settle, update
 
 from eve_bridge.apps import muse_pi
-from eve_bridge.chat import telegram
+from eve_bridge.chat import inlet_relay, telegram
+from eve_bridge.chat import lines as chat_lines
 
 HOST = "pi@example.invalid"
 
@@ -91,17 +92,17 @@ def test_muse_on_sends_words_to_muse_titled_muse_until_muse_off(muse: list[str])
     async def during() -> None:
         inlet = rig.inlet
         await settle()
-        assert inlet.muse is True and api.sent[-1] == (OWNER, telegram.MUSE_ON_LINE)
+        assert inlet.muse is True and api.sent[-1] == (OWNER, chat_lines.MUSE_ON_LINE)
         api.feed(update("what's the capital of France?", update_id=2))
         await settle()
         assert muse == ["what's the capital of France?"]
-        assert api.titled[-1] == (telegram.MUSE_TITLE, None, "Muse heard: what's the capital of France?")
+        assert api.titled[-1] == (chat_lines.MUSE_TITLE, None, "Muse heard: what's the capital of France?")
         api.feed(update("eve: hello", update_id=3))                    # "eve: ..." still reaches eve
         await settle()
         assert muse == ["what's the capital of France?"] and len(rig.create.requests) == 1
         api.feed(update("muse off", update_id=4))
         await settle()
-        assert inlet.muse is False and api.sent[-1] == (OWNER, telegram.MUSE_OFF_LINE)
+        assert inlet.muse is False and api.sent[-1] == (OWNER, chat_lines.MUSE_OFF_LINE)
         api.feed(update("and now?", update_id=5))
         await settle()
         assert muse == ["what's the capital of France?"] and len(rig.create.requests) == 2
@@ -116,7 +117,7 @@ def test_muse_on_without_a_pi_says_so_and_stays_off(monkeypatch: pytest.MonkeyPa
 
     async def during() -> None:
         await settle()
-        assert rig.inlet.muse is False and api.sent[-1] == (OWNER, telegram.MUSE_UNAVAILABLE_LINE)
+        assert rig.inlet.muse is False and api.sent[-1] == (OWNER, chat_lines.MUSE_UNAVAILABLE_LINE)
 
     run_rig(rig, during)
 
@@ -150,7 +151,7 @@ def test_a_failed_ask_is_said_plainly(monkeypatch: pytest.MonkeyPatch) -> None:
 
     async def during() -> None:
         await settle()
-        assert api.titled[-1] == (telegram.MUSE_TITLE, None, muse_pi.UNREACHABLE_LINE)
+        assert api.titled[-1] == (chat_lines.MUSE_TITLE, None, muse_pi.UNREACHABLE_LINE)
 
     run_rig(rig, during)
 
@@ -259,7 +260,7 @@ def test_a_muse_answer_stays_in_the_apps_history() -> None:
             "text": "Muse: Here is everything I found."}
     row = link_chat._row("2026-10-27", 3, line)
     assert row is not None and row["role"] == "eve" and row["kind"] == "say"
-    assert row["text"] == f"**{telegram.MUSE_TITLE}**\n\nHere is everything I found."
+    assert row["text"] == f"**{chat_lines.MUSE_TITLE}**\n\nHere is everything I found."
     other = dict(line, text="a relay line that is not Muse's")
     assert link_chat._row("2026-10-27", 4, other) is None
 
@@ -299,8 +300,8 @@ def test_a_slow_muse_answer_keeps_the_call_up(monkeypatch: pytest.MonkeyPatch) -
         await asyncio.sleep(0.05)
         return muse_pi.Answer(True, "Done.")
 
-    monkeypatch.setattr(telegram, "MUSE_CALL_NUDGE_SECS", 0.1)
-    monkeypatch.setattr(telegram, "MUSE_PROGRESS_GAP_SECS", 0.0)
+    monkeypatch.setattr(inlet_relay, "MUSE_CALL_NUDGE_SECS", 0.1)
+    monkeypatch.setattr(inlet_relay, "MUSE_PROGRESS_GAP_SECS", 0.0)
     rig, read = _call_rig(monkeypatch, ask)
 
     async def go() -> None:
@@ -315,7 +316,7 @@ def test_a_slow_muse_answer_keeps_the_call_up(monkeypatch: pytest.MonkeyPatch) -
         await settle()
 
     asyncio.run(go())
-    assert telegram.MUSE_STILL_LINE in read and "Searching the web" in read and read[-1] == "Done."
+    assert chat_lines.MUSE_STILL_LINE in read and "Searching the web" in read and read[-1] == "Done."
     n = len(read)
     asyncio.run(asyncio.sleep(0.25))
     assert len(read) == n                                              # the nudge stopped with the answer
@@ -327,8 +328,8 @@ def test_a_typed_muse_turn_reads_nothing_aloud(monkeypatch: pytest.MonkeyPatch) 
         await asyncio.sleep(0.2)
         return muse_pi.Answer(True, "Typed answer.")
 
-    monkeypatch.setattr(telegram, "MUSE_CALL_NUDGE_SECS", 0.05)
-    monkeypatch.setattr(telegram, "MUSE_PROGRESS_GAP_SECS", 0.0)
+    monkeypatch.setattr(inlet_relay, "MUSE_CALL_NUDGE_SECS", 0.05)
+    monkeypatch.setattr(inlet_relay, "MUSE_PROGRESS_GAP_SECS", 0.0)
     rig, read = _call_rig(monkeypatch, ask)
 
     async def go() -> None:

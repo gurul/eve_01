@@ -133,7 +133,7 @@ vault at another keychain file, and `EVE_VAULT_INDEX` moves the index.
 
 ## Checks
 
-The ledger is [vault-gates.md](vault-gates.md). Tests: `bridge/tests/test_vault.py`,
+The ledger is [vault-gates.md](history/vault-gates.md). Tests: `bridge/tests/test_vault.py`,
 `test_vault_fill.py`, `test_vault_mcp.py`. Live checks: `EVE_LIVE=1` for the
 Keychain, Chromium and Accessibility tests, `bridge/tools/vault_codex_check.py`
 (a Codex thread lists `eve_vault`) and `bridge/tools/vault_codex_e2e.py` (a real

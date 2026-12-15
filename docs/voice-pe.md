@@ -226,7 +226,8 @@ Add the settings to `~/.config/eve-bridge/env`, then restart the daemon:
 
 ```
 EVE_CONTROLLER_SERIAL=<the Voice PE's serial>
-EVE_VOICE=0            # no "hey eve": you talk by holding the Voice PE's button
+# no "hey eve": you talk by holding the Voice PE's button
+EVE_VOICE=0
 ```
 
 The daemon keeps its one robot link (`EVE_SERIAL_PORT`) for the
@@ -259,8 +260,8 @@ present and the setting is missing, both scripts refuse to guess.
 | Dial | Quadrature on GPIO 16 / 18 |
 | Mute switch | GPIO 3, HIGH = microphones cut |
 
-`sb_i2s.*` and `sb_codec.*` come from `~/Documents/personal/homeboxV0`
-(commit `9c8a4f8`). In that repository, `scripts/check-pins.mjs` and
+`sb_i2s.*` and `sb_codec.*` come from the owner's homeboxV0 repository
+(commit `9c8a4f8`). There, `scripts/check-pins.mjs` and
 `scripts/check-aic3204.mjs` compare them against the upstream ESPHome
 firmware. This copy has two changes, both from the first run on a real
 board. `sb_codec.cpp` waits 3 s after the XMOS reset, reads the DAC back,

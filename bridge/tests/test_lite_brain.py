@@ -1,4 +1,4 @@
-"""eve lite's brain as the model reads it (EVE_PROFILE=lite; docs/plans/eve-lite.md M2, WP-3).
+"""eve lite's brain as the model reads it (EVE_PROFILE=lite; docs/lite.md).
 
 A lite turn offers exactly eve lite's tools, whatever else is lent; every instruction it is sent names only tools that
 turn offers and no app (the owner's rule for prompts, AGENTS rules 6 and 7); the app block names eve's web app; the
@@ -19,20 +19,18 @@ from test_telegram import call, say
 from test_telegram_lite import COMPOSIO_NAMES, LITE_ENV, FakeConnect, Spy, app_turns, drain, lite_rig
 
 from eve_bridge.apps import app_registry, canvas, events, phone_location
-from eve_bridge.chat import share, telegram
-from eve_bridge.chat.telegram import (
+from eve_bridge.chat import inlet_history, inlet_tools, prompts, share, telegram, tool_offer
+from eve_bridge.chat.prompts import (
     APP_STYLE_LITE,
-    CALL_NOTE,
     CALL_NOTE_LITE,
-    INSTRUCTIONS_LITE,
     LITE_APP_SWAPS,
     apps_block_lite,
     lite_app_block,
-    offered_names,
 )
+from eve_bridge.chat.telegram import CALL_NOTE, INSTRUCTIONS_LITE, offered_names
 from eve_bridge.chief import chief
 from eve_bridge.core import profile
-from eve_bridge.link import apps_maker, link_chat
+from eve_bridge.link import apps_maker, link_cards
 from eve_bridge.memory import memory, second_brain
 from eve_bridge.routing import menu_tools
 from eve_bridge.services import agentcard, america, apps_mcp, opentable, science_search, watch, websearch
@@ -152,11 +150,11 @@ def test_own_tools_and_tools_for_filter_in_lite_and_not_in_full_eve(monkeypatch:
     monkeypatch.setenv("EVE_ROBOT", "1")
     monkeypatch.delenv("EVE_PROFILE", raising=False)
     full_own = telegram.own_tools()
-    assert full_own is telegram.TOOLS                                    # full eve: the very list, as before
+    assert full_own is tool_offer.TOOLS                                    # full eve: the very list, as before
     monkeypatch.setenv("EVE_PROFILE", "lite")
     assert offered_names(telegram.own_tools()) == ["remember", "think_hard"]
     cfg = telegram.configured(LITE_ENV)
-    lent = telegram.tools_for(cfg, memory_tools=[{"type": "function", "name": n} for n in
+    lent = tool_offer.tools_for(cfg, memory_tools=[{"type": "function", "name": n} for n in
                                                  ("memory_search", "capture_note")],
                               extra=[{"type": "function", "name": "COMPOSIO_SEARCH_TOOLS"},
                                      {"type": "function", "name": "gmail__send_message"}],
@@ -195,7 +193,7 @@ def test_every_lite_app_turns_instructions_name_only_what_it_offers(shape: str, 
     assert "eve's web app" in text and APP_STYLE_LITE in text
     assert "computer agent" not in text and "the Mac's screen" not in text      # no task, no agent, in lite
     if shape == "everything":
-        assert telegram._RECALL_NOTES_LITE in text and "recent_messages" in text
+        assert prompts._RECALL_NOTES_LITE in text and "recent_messages" in text
     if shape == "search_and_execute_only":
         assert "COMPOSIO_MANAGE_CONNECTIONS" not in text and "COMPOSIO_SEARCH_TOOLS" in text
     if shape in ("no_apps", "apps_not_started"):
@@ -218,7 +216,7 @@ def test_a_push_to_talk_turn_reads_the_web_apps_call_note(lite: None, tmp_path: 
     request = rig.create.requests[0]
     note = " ".join(str(i) for i in request["input"] if i.get("role") == "developer")
     assert CALL_NOTE_LITE in note and CALL_NOTE not in note
-    assert telegram._TEXT_STYLE_LITE in request["instructions"]           # a call turn keeps the texting style
+    assert prompts._TEXT_STYLE_LITE in request["instructions"]           # a call turn keeps the texting style
     assert problems(request["instructions"], offered_names(request["tools"])) == []
     assert problems(CALL_NOTE_LITE, []) == [] and "shown in the chat" in CALL_NOTE_LITE
     assert heard == ["It's sunny."]
@@ -249,15 +247,15 @@ def card_then_call(rig: Any) -> tuple[list[str], dict[str, Any]]:
 
 def test_a_call_turn_reads_an_earlier_card_in_lite_words_and_its_taint_still_carries(
         lite: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A call cannot draw a card, so its history reads the card as a placeholder (link_chat.history_text). eve lite's
+    """A call cannot draw a card, so its history reads the card as a placeholder (link_cards.history_text). eve lite's
     placeholder points at its chat, not the phone app; and the card, written after a web search, still taints the
     call turn that shows it (the taint marks are made from the same words)."""
-    monkeypatch.setitem(telegram.TOOL_HANDLERS, "web_search", Spy({"ok": True, "answer": "Coffee: 95 mg; tea: 47."}))
+    monkeypatch.setitem(inlet_tools.TOOL_HANDLERS, "web_search", Spy({"ok": True, "answer": "Coffee: 95 mg; tea: 47."}))
     rig = lite_rig(tmp_path, call("web_search", {"query": "caffeine tea vs coffee"}), say(PROGRAM),
                    say("Tea, it has half the caffeine."), memory=False)     # no transcript: the marks alone carry
     heard, request = card_then_call(rig)
     history = " ".join(str(i) for i in request["input"] if i.get("role") == "assistant")
-    assert telegram.OPENUI_PLACEHOLDER_LITE in history and "Eve Link" not in history and "openui-lang" not in history
+    assert inlet_history.OPENUI_PLACEHOLDER_LITE in history and "Eve Link" not in history and "openui-lang" not in history
     assert rig.inlet._taint == telegram.tool_gate.CARRIED                # the card's outside words carried over
     assert heard == ["Tea, it has half the caffeine."]
 
@@ -265,13 +263,13 @@ def test_a_call_turn_reads_an_earlier_card_in_lite_words_and_its_taint_still_car
 def test_full_eves_call_turn_reads_the_card_as_it_always_did(full_profile: None, tmp_path: Path,
                                                              monkeypatch: pytest.MonkeyPatch) -> None:
     """Control: with EVE_PROFILE unset the placeholder is link_chat's own, and the taint carries as before."""
-    monkeypatch.setitem(telegram.TOOL_HANDLERS, "web_search", Spy({"ok": True, "answer": "Coffee: 95 mg; tea: 47."}))
+    monkeypatch.setitem(inlet_tools.TOOL_HANDLERS, "web_search", Spy({"ok": True, "answer": "Coffee: 95 mg; tea: 47."}))
     cfg = telegram.TelegramConfig(enabled=True, app_only=True, owner_ids=frozenset({4242}))
     rig = lite_rig(tmp_path, call("web_search", {"query": "caffeine tea vs coffee"}), say(PROGRAM),
                    say("Tea, it has half the caffeine."), config=cfg, memory=False)
     _, request = card_then_call(rig)
     history = " ".join(str(i) for i in request["input"] if i.get("role") == "assistant")
-    assert link_chat.OPENUI_PLACEHOLDER in history and telegram.OPENUI_PLACEHOLDER_LITE not in history
+    assert link_cards.OPENUI_PLACEHOLDER in history and inlet_history.OPENUI_PLACEHOLDER_LITE not in history
     assert rig.inlet._taint == telegram.tool_gate.CARRIED
 
 
@@ -280,8 +278,8 @@ def test_full_eves_call_note_and_style_are_its_own(monkeypatch: pytest.MonkeyPat
     bytes)."""
     monkeypatch.delenv("EVE_PROFILE", raising=False)
     cfg = telegram.TelegramConfig(enabled=True, app_only=True, owner_ids=frozenset({4242}))
-    body = telegram.request(cfg, [telegram.message_item("user", "hi")], app_block=link_chat.app_block())
-    assert telegram.APP_STYLE in body["instructions"] and INSTRUCTIONS_LITE not in body["instructions"]
+    body = telegram.request(cfg, [telegram.message_item("user", "hi")], app_block=link_cards.app_block())
+    assert prompts.APP_STYLE in body["instructions"] and INSTRUCTIONS_LITE not in body["instructions"]
     assert "Eve Link app" in body["instructions"]
 
 
@@ -312,21 +310,21 @@ def test_a_lite_doc_upload_reaches_the_brain_as_its_words_not_a_mac_task(lite: N
 def test_each_swapped_text_is_still_in_link_chats_app_block() -> None:
     """The exact-text swaps (LITE_APP_SWAPS) find their words: a reworded link_chat.py or openui_prompt.txt fails here
     rather than leaving the phone app's name in a lite prompt."""
-    block = link_chat.app_block()
+    block = link_cards.app_block()
     assert block, "openui_prompt.txt is missing: run ios/EveLink/Web/scripts/gen-prompt.mjs"
     for old, new in LITE_APP_SWAPS:
         assert block.count(old) == 1, old
         assert new not in block
-    assert link_chat.APP_RULE.startswith(LITE_APP_SWAPS[0][0])
-    assert LITE_APP_SWAPS[1][0] in link_chat.APP_LINE
+    assert link_cards.APP_RULE.startswith(LITE_APP_SWAPS[0][0])
+    assert LITE_APP_SWAPS[1][0] in link_cards.APP_LINE
 
 
 def test_the_lite_app_block_names_the_web_app_and_keeps_the_rest() -> None:
-    block = link_chat.app_block()
+    block = link_cards.app_block()
     lite = lite_app_block(block)
     assert "## Replying in eve's web app" in lite and "This turn is from eve's web app:" in lite
     assert not [w for w in ("Eve Link", "iPhone", "native cards") if w in lite]
-    assert link_chat.APP_EXAMPLE in lite and lite.endswith(link_chat.APP_LINE.replace("the Eve Link app",
+    assert link_cards.APP_EXAMPLE in lite and lite.endswith(link_cards.APP_LINE.replace("the Eve Link app",
                                                                                        "eve's web app"))
     assert len(lite) - len(block) == sum((len(new) - len(old)) for old, new in LITE_APP_SWAPS)
     assert lite_app_block("") == ""
@@ -344,12 +342,12 @@ def test_the_apps_block_is_built_from_the_names_the_bridge_lists() -> None:
     assert "COMPOSIO_SEARCH_TOOLS" not in manage and "web_search" not in manage and "public web" in manage
     assert problems(manage, ("COMPOSIO_MANAGE_CONNECTIONS",)) == []
     # control: full eve's block names its apps and is not lite's
-    assert "Linear" in telegram.APPS_BLOCK_REST and "Linear" not in every
+    assert "Linear" in prompts.APPS_BLOCK_REST and "Linear" not in every
 
 
 def test_lite_instructions_say_what_eve_lite_is_in_a_positive_set() -> None:
-    assert telegram._TEXT_STYLE_LITE in INSTRUCTIONS_LITE and "no lists" in telegram._TEXT_STYLE_LITE
-    swapped = INSTRUCTIONS_LITE.replace(telegram._TEXT_STYLE_LITE, APP_STYLE_LITE)
+    assert prompts._TEXT_STYLE_LITE in INSTRUCTIONS_LITE and "no lists" in prompts._TEXT_STYLE_LITE
+    swapped = INSTRUCTIONS_LITE.replace(prompts._TEXT_STYLE_LITE, APP_STYLE_LITE)
     assert "no lists" not in swapped and "web app section below" in swapped
     flat = " ".join(INSTRUCTIONS_LITE.split())                              # as the model reads it, lines aside
     for part in ("chat", "remember", "search the web", "keep watch", "think hard", "apps they connect"):

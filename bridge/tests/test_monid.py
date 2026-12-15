@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
 import json
 import logging
@@ -289,16 +288,6 @@ def test_available_needs_the_cli_and_an_active_key(cli: FakeCli) -> None:
 
 def test_balance(cli: FakeCli) -> None:
     assert monid.balance() == {"ok": True, "usd": 0.998, "held_usd": 0.0}
-
-
-def test_the_async_wrappers_run_off_the_loop(cli: FakeCli) -> None:
-    async def go() -> tuple[dict, dict]:
-        out = await monid.arun(monid.SEARCH_PROVIDER, monid.SEARCH_ENDPOINT, monid.search_body(QUERY), 10,
-                               estimate_usd=monid.SEARCH_USD)
-        return out, await monid.abalance()
-
-    out, bal = asyncio.run(go())
-    assert out["ok"] and out["cost_usd"] == 0.002 and out["status"] == "COMPLETED" and bal["ok"]
 
 
 def test_the_real_runner_kills_on_timeout_and_reports_a_missing_binary(tmp_path) -> None:

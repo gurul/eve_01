@@ -57,7 +57,7 @@ def test_the_request_is_the_messages_api_body() -> None:
 
 
 def test_the_instructions_are_cached_in_two_parts_cut_at_the_chats_today_block() -> None:
-    from eve_bridge.chat.telegram import TODAY_HEADER
+    from eve_bridge.chat.prompts import TODAY_HEADER
 
     assert TODAY_HEADER in ar.CACHE_SPLITS
     blocks = ar.system_blocks("Stable part." + TODAY_HEADER + "10:02 owner: hi", ["It is Thursday."])

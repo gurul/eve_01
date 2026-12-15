@@ -14,7 +14,7 @@ import pytest
 
 from eve_bridge.apps import events
 from eve_bridge.routing import toolset_router
-from eve_bridge.services import watch
+from eve_bridge.services import page_fetch, watch, watch_limits
 
 KEY = {"TICKETMASTER_API_KEY": "tm-test-key-value"}
 PACIFIC = ZoneInfo("America/Los_Angeles")       # a real zone: the query follows its daylight saving
@@ -137,10 +137,10 @@ def test_a_slow_answer_times_out_quickly_and_never_raises() -> None:
 
 
 @pytest.mark.parametrize("error,reason", [
-    (watch.FetchError("the site answered HTTP 401", 401), "refused the key"),
-    (watch.FetchError("the site answered HTTP 429", 429), "slow down"),
-    (watch.FetchError("the site took too long to answer"), "did not answer in time"),
-    (watch.FetchError("the site could not be reached"), "could not be reached"),
+    (page_fetch.FetchError("the site answered HTTP 401", 401), "refused the key"),
+    (page_fetch.FetchError("the site answered HTTP 429", 429), "slow down"),
+    (page_fetch.FetchError("the site took too long to answer"), "did not answer in time"),
+    (page_fetch.FetchError("the site could not be reached"), "could not be reached"),
     (RuntimeError("boom " + KEY["TICKETMASTER_API_KEY"]), "could not be reached"),
 ])
 def test_failures_are_reasons_by_status_and_never_carry_the_key(error: Exception, reason: str) -> None:
@@ -169,7 +169,7 @@ def test_the_tool_is_strict_and_sits_in_the_always_carried_events_toolset() -> N
     params = events.TOOL["parameters"]
     assert events.TOOL["strict"] and set(params["required"]) == set(params["properties"])
     assert toolset_router.ALWAYS[toolset_router.EVENTS] == events.TOOL_NAMES
-    assert toolset_router.always_toolset(events.TOOL_NAME) == toolset_router.EVENTS
+    assert toolset_router.ALWAYS[toolset_router.EVENTS] == (events.TOOL_NAME,)
     # its line names watch_add only when the watcher offers the ticketmaster kind
     assert "watch_add" not in events.instructions(False) and "watch_add" in events.instructions(True)
 
@@ -241,7 +241,7 @@ def test_the_watches_pacing_never_refuses_the_owner_s_search() -> None:
 
 
 def test_the_real_limiter_lets_a_second_search_through_at_once() -> None:
-    lim = watch.RateLimiter()
+    lim = watch_limits.RateLimiter()
     fetch = Fetch(_payload(_event("A")))
     finder = _finder(fetch, limiter=lambda: lim)
     assert asyncio.run(finder.search(_args(city="Seattle")))["ok"]
@@ -250,7 +250,7 @@ def test_the_real_limiter_lets_a_second_search_through_at_once() -> None:
 
 def test_a_429_backs_the_shared_key_off_for_the_watches_too() -> None:
     lim = _Limiter()
-    error = watch.FetchError("the site answered HTTP 429", 429, retry_after=20.0)
+    error = page_fetch.FetchError("the site answered HTTP 429", 429, retry_after=20.0)
     out = asyncio.run(_finder(Fetch(error=error), limiter=lambda: lim).search(_args()))
     assert "slow down" in out["reason"] and lim.penalized == [(watch.TM_HOST, 20.0)] and lim.cleared == []
 

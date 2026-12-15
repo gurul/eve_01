@@ -103,11 +103,8 @@ class FakeHelpers:
     def __init__(self, result: dict[str, Any]) -> None:
         self.result, self.goals = result, []
 
-    def bind(self, log, display):
+    def bind(self, log):
         self._log = log
-
-    def begin(self):
-        pass
 
     def lane_first(self, goal: str, dry_run: bool = False):
         self.goals.append(goal)

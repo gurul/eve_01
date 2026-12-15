@@ -68,7 +68,6 @@ from ..computer.plan_contract import (
 from ..models.decider import render_option
 from ..models.typed_ask import JEV_STEP_GATES, StepAnswer, StepGates
 
-STATUSES = ("complete", "partial", "none", "needs_human", "checkpoint", "unavailable")
 EXPECT_WAIT_SECS = 2.5
 EXPECT_POLL_SECS = 0.4
 MAX_WALL_SECS = 30.0
@@ -92,7 +91,7 @@ class Entry:
 
 @dataclass
 class PlanResult:
-    status: str                    # STATUSES
+    status: str                    # complete | partial | none | needs_human | checkpoint | unavailable
     next_index: int = 0            # 0-based index of the step to resume from (needs_human, checkpoint, partial)
     reason: str = ""
     confirm: str = ""              # needs_human: what the human is asked about

@@ -168,7 +168,7 @@ tail the app adds for eve's own brain. With Muse on, Muse is sent words
 only: the label, and any values the card held as `name: value`
 (`tap_words`).
 
-Measured live on 2026-12-10 (`.unlazy/muse_cards_live.py`, made-up
+Measured live on 2026-12-10 (a one-off script, with made-up
 Muse-style answers): 5 of 5 shaped answers became cards the app's own
 validator accepts, in 1.5 to 2.2 s each; 3 of 3 talk answers came back
 unchanged. In an earlier run one schedule answer failed the form check and

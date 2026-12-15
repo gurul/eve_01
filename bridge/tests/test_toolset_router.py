@@ -156,19 +156,23 @@ def test_a_follow_up_that_points_back_adds_the_previous_messages_keywords_and_a_
     assert tr.DRIVE not in tr.keyword_toolsets("and send it to ana")
 
 
-# ---- toolsets_for: keywords always, Jev only adds -----------------------------------------------------------------
+# ---- route_turn: keywords always, Jev only adds -----------------------------------------------------------------
+
+def _toolsets(*args, **kw):
+    return tr.route_turn(*args, **kw).toolsets
+
 
 def test_toolsets_for_is_keywords_union_jev() -> None:
     route = tr.router_from(fake(calendar=0.9, maps=0.1)[0], lambda: 0.0, gates=HALF)
-    assert tr.toolsets_for("my next class and a maps link", "", route) == {tr.CALENDAR, tr.MAPS}
+    assert _toolsets("my next class and a maps link", "", route) == {tr.CALENDAR, tr.MAPS}
     route = tr.router_from(fake(calendar=0.9)[0], lambda: 0.0, gates=HALF)
-    assert tr.toolsets_for("whens my thing w the advisor", "", route) == {tr.CALENDAR}
+    assert _toolsets("whens my thing w the advisor", "", route) == {tr.CALENDAR}
 
 
 def test_jev_hears_the_previous_message_on_a_follow_up() -> None:
     predict, seen = fake(drive=0.95, share=0.95)
     route = tr.router_from(predict, lambda: 0.0, gates=HALF)
-    assert tr.toolsets_for("and send it to ana", "find my resume in drive", route) == {tr.DRIVE, tr.SHARE}
+    assert _toolsets("and send it to ana", "find my resume in drive", route) == {tr.DRIVE, tr.SHARE}
     assert seen[0][0]["previous"] == "find my resume in drive"
 
 
@@ -180,7 +184,7 @@ def test_a_router_that_times_out_leaves_the_keywords_alone() -> None:
         return tr.Route(frozenset({tr.GITHUB}))
 
     try:
-        assert tr.toolsets_for("any slack dms", "", slow, timeout_s=0.05) == {tr.WORKSPACE}
+        assert _toolsets("any slack dms", "", slow, timeout_s=0.05) == {tr.WORKSPACE}
     finally:
         release.set()
 
@@ -189,10 +193,10 @@ def test_a_router_that_raises_or_errs_or_is_none_leaves_the_keywords_alone() -> 
     def boom(text: str, previous: str) -> tr.Route:
         raise RuntimeError("x")
 
-    assert tr.toolsets_for("any slack dms", "", boom) == {tr.WORKSPACE}
+    assert _toolsets("any slack dms", "", boom) == {tr.WORKSPACE}
     erring = tr.router_from(lambda s, q: (_ for _ in ()).throw(TimeoutError()), lambda: 0.0, gates=HALF)
-    assert tr.toolsets_for("any slack dms", "", erring) == {tr.WORKSPACE}
-    assert tr.toolsets_for("any slack dms", "", None) == {tr.WORKSPACE}
+    assert _toolsets("any slack dms", "", erring) == {tr.WORKSPACE}
+    assert _toolsets("any slack dms", "", None) == {tr.WORKSPACE}
 
 
 # ---- the switch ---------------------------------------------------------------------------------------------------

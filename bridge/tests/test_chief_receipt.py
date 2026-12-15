@@ -200,13 +200,13 @@ def test_from_agent_and_from_watch() -> None:
 
 
 def test_a_stored_result_is_checked_strictly() -> None:
-    ok = cc.result_from({"status": "done", "evidence": [{"kind": "links", "ref": READ[0]}], "text": "", "usd": 0,
+    ok = cc._result_from({"status": "done", "evidence": [{"kind": "links", "ref": READ[0]}], "text": "", "usd": 0,
                          "secs": 1})
     assert ok.evidence == (Evidence("links", READ[0]),)
     for bad in ({"status": "finished"}, {"status": "done", "evidence": [{"kind": "vibes", "ref": "x"}]},
                 {"status": "done", "usd": -1}, {"status": "done", "evidence": "x"}):
         with pytest.raises(cc.CardError):
-            cc.result_from(bad)
+            cc._result_from(bad)
 
 
 # ---- the reviewer's attacks after P3 (2026-09-29): each was reproduced first, then fixed ----------------------

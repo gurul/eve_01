@@ -215,6 +215,7 @@ def test_the_daemon_routes_jev_first_then_the_chrome_rule(monkeypatch: pytest.Mo
     from types import SimpleNamespace
 
     from eve_bridge.daemon import Daemon
+    from eve_bridge.host.computer import ComputerHost
 
     monkeypatch.setattr(web_reader, "configured", lambda env=None: ReaderConfig(enabled=True))
     verdicts = {"weather in denver": "web", "check my gmail": "codex", "boom": RuntimeError}
@@ -229,7 +230,7 @@ def test_the_daemon_routes_jev_first_then_the_chrome_rule(monkeypatch: pytest.Mo
         return "chrome"
 
     host = SimpleNamespace(_reader_router=jev)
-    monkeypatch.setattr(Daemon, "_chrome_body", lambda self, *a: {"make_auto": object, "route_body": chrome_route})
+    monkeypatch.setattr(ComputerHost, "_chrome_body", lambda self, *a: {"make_auto": object, "route_body": chrome_route})
     wiring = Daemon._bodies(host, lambda: Codex(), lambda ev: None, None)
     route = wiring["route_body"]
     assert asyncio.run(route("weather in denver")) == "web"

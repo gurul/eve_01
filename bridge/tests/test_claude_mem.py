@@ -354,6 +354,28 @@ def test_mirror_survives_a_dead_worker(caplog) -> None:
     assert len([r for r in caplog.records if "mirror lost" in r.getMessage()]) == 1
 
 
+def test_the_mirror_backs_off_from_a_worker_that_is_gone_and_says_when_it_is_back(caplog, monkeypatch) -> None:
+    """claude-mem was uninstalled on 2026-10-23; the mirror then tried every 5 s for 53 days. It also looks the
+    address up again: a reinstalled worker may listen elsewhere."""
+    caplog.set_level(logging.INFO, logger="eve_bridge.memory.claude_mem")
+    where = {"url": _closed_port_url()}
+    monkeypatch.setattr("eve_bridge.memory.claude_mem.worker_url", lambda *_a: where["url"])
+    mirror = ClaudeMemMirror(MemoryBus(), reconnect_secs=5.0)
+    waits = []
+    for mirror._failures in range(9):
+        waits.append(mirror._wait_secs())
+    assert waits == [5.0, 5.0, 10.0, 20.0, 40.0, 80.0, 160.0, 300.0, 300.0]
+    mirror._failures, mirror.reconnect_secs = 0, 0.01
+    with FakeWorker(sse_events=[], sse_hold=30.0) as worker:
+        mirror.start()
+        assert _wait(lambda: mirror.stats["reconnects"] >= 3)
+        where["url"] = worker.url
+        assert _wait(lambda: any("mirror back" in r.getMessage() for r in caplog.records))
+        mirror.stop(wait=3.0)
+    said = [r.getMessage() for r in caplog.records]
+    assert len(said) == 2 and "mirror lost" in said[0] and said[1].startswith(f"claude-mem: mirror back at {worker.url}")
+
+
 # ---- live ---------------------------------------------------------------------------------
 
 def _worker_up(url: str) -> bool:

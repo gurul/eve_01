@@ -121,7 +121,6 @@ MAX_LISTED = 30
 MAX_ANCESTORS = 40                       # how far up the process tree ``where`` looks
 STATES = ("starting", "working", "waiting", "idle")      # live states; "ended" only in detail
 ENDED_CODE = "ended"                     # the "code" beside ENDED, so the app needs no display text to match
-OFF_LINE = "Work sessions are off on this Mac (EVE_WORK_SESSIONS=0)."
 ENDED = "that session has ended"
 NO_WINDOW = "can't reach that session's window"
 NOT_OURS = "eve can only stop sessions it started or reopened from Work"

@@ -1,4 +1,4 @@
-// eve lite's web app (docs/plans/eve-lite.md, M7): the iOS page's own chat (App.tsx and everything it uses,
+// eve lite's web app (docs/lite.md): the iOS page's own chat (App.tsx and everything it uses,
 // unchanged) run in a browser. createBridge(webPost) stands in for the app's native code: host.ts answers the
 // page's bridge messages over the WebRTC link or HTTPS, and the shell (Root, Shell) draws the top bar, the
 // composer, voice, settings and the setup and pairing screens around it.

@@ -40,6 +40,7 @@ from test_telegram import CFG as TG_CFG
 from test_telegram import FakeApi, FakeCreate, Rig, call, say, tap_update
 from test_voice_agent import FakeAgent, FakeConnection, _eventually, _session, _tool_call
 
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.chat import telegram
 from eve_bridge.daemon import Daemon
 from eve_bridge.memory import claude_mem, dream, mem0_memory, recall, records, transcripts
@@ -430,7 +431,7 @@ def test_a_word_said_to_eve_stays_on_this_mac_and_forget_reaches_every_store(
             if len(tg.api.keyboards) > asked or turn.done():
                 break
             await asyncio.sleep(0.005)
-        assert len(tg.api.keyboards) > asked and tg.api.titled[-1][0] == telegram.GATE_TITLE
+        assert len(tg.api.keyboards) > asked and tg.api.titled[-1][0] == chat_lines.GATE_TITLE
         message_id, key = tg.api.key("Yes")
         tg.inlet._dispatch(tap_update(key, message_id=message_id, uid=TG_CFG_OWNER, update_id=95))
         await turn

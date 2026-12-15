@@ -53,7 +53,6 @@ import json
 import logging
 import os
 import re
-import tempfile
 import threading
 import time
 import xml.etree.ElementTree as ET
@@ -63,6 +62,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 from urllib.parse import urlsplit
+
+from ..core import files
 
 log = logging.getLogger(__name__)
 
@@ -90,7 +91,6 @@ TOOL_NAMES = KEY_TOOL_NAMES + (HEADLINES,)
 OFF_REASON = "The New York Times tools are off on this Mac (EVE_NYT=0)."
 NO_KEY_REASON = ("The New York Times needs an API key for this: the owner adds NYT_API_KEY to eve's env file "
                  "(docs/nyt.md says how). Headlines work without it.")
-SOURCE_WORDS = "the New York Times"
 
 # ---- limits ---------------------------------------------------------------------------------------------------
 
@@ -499,11 +499,8 @@ def _cache_path(*parts: str) -> Path:
 
 def cache_get(path: Path, ttl: Optional[float], now: Optional[datetime]) -> Any:
     """The cached data, or None when absent, unreadable or older than ``ttl`` seconds (None: never too old)."""
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    if not isinstance(raw, dict) or "data" not in raw or not isinstance(raw.get("saved"), (int, float)):
+    raw = files.read_dict(path)
+    if "data" not in raw or not isinstance(raw.get("saved"), (int, float)):
         return None
     if ttl is not None and not (0 <= _wall(now) - raw["saved"] < ttl):
         return None
@@ -514,10 +511,8 @@ def cache_put(path: Path, data: Any, now: Optional[datetime]) -> None:
     """Write atomically (a temporary file, then a rename). A failure is logged by kind and never raised."""
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"saved": _wall(now), "data": data}, f, ensure_ascii=False, separators=(",", ":"))
-        os.replace(tmp, path)
+        files.write_text(path, json.dumps({"saved": _wall(now), "data": data}, ensure_ascii=False,
+                                          separators=(",", ":")))
     except OSError as e:
         log.info("nyt: cache write failed (%s)", type(e).__name__)
 

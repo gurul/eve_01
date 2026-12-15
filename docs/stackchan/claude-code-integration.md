@@ -84,7 +84,7 @@ never receives session state. Run both.
 | `EVE_FOCUS_APPS` | comma-separated app names, in priority order, that tap-to-focus raises (e.g. `Warp,cmux,Composer`) — default: Ghostty, Warp, cmux, Composer, Cursor, VS Code |
 | `EVE_VOICE` / `EVE_WAKE_WORD` / `EVE_WAKE_THRESHOLD` / `EVE_MIC` | the wake word (default on, `hey eve`, 0.25, default input) — [voice.md](voice.md) |
 | `EVE_LIVE_MODEL` / `EVE_LIVE_BACKEND_MODEL` / `EVE_VOICE_NAME` / `EVE_VOICE_IDLE_SECS` | the voice conversation (`gpt-live-1`, `gpt-6-astra`, `marin`, 20 s) |
-| `EVE_COMPUTER_CONTROL` / `EVE_AGENT_MODEL` / `EVE_AGENT_MAX_TURNS` | computer use (on, `gpt-6-astra`, 25 steps); action logs in `~/.config/eve-bridge/agent-runs/` |
+| `EVE_COMPUTER_CONTROL` | computer use, which Codex carries out (on) — [routing.md](routing.md) |
 
 Installing into the wrong config home **fails silently** — hooks written, board animating,
 no session ever prompting. `status` prints the home it resolved; check it first.

@@ -181,7 +181,7 @@ def score_blind(model, rows: list[dict]) -> dict:
 
 
 def blind_verdict(report: dict, min_acc: float, min_recall: float, max_p50_ms: float) -> tuple[bool, list[str]]:
-    """The pre-registered bar (docs/more-expressions-gates.md X3). ``min_acc``/``min_recall`` are percent."""
+    """The pre-registered bar (docs/history/more-expressions-gates.md X3). ``min_acc``/``min_recall`` are percent."""
     reasons = []
     if report["accuracy"] * 100 < min_acc:
         reasons.append(f"top-1 {report['accuracy'] * 100:.1f}% < {min_acc:g}%")

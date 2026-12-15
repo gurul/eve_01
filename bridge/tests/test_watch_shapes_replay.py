@@ -17,8 +17,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import test_telegram as T  # noqa: E402  (the Telegram rig, reused, not re-implemented)
 
-from eve_bridge.services import watch  # noqa: E402
-from eve_bridge.services.watch import Watch, WatchConfig, Watcher  # noqa: E402
+from eve_bridge.services import page_readings, watch, watch_rules  # noqa: E402
+from eve_bridge.services.watch import WatchConfig, Watcher
+from eve_bridge.services.watch_rules import Watch  # noqa: E402
 
 HUGE = "1" + "0" * 400                  # a JSON integer literal no float can hold
 
@@ -39,11 +40,11 @@ def _no_price(body: dict[str, Any]) -> dict[str, Any]:
 
 def test_a_huge_integer_price_is_dropped_not_raised() -> None:
     """Fix: _price and model_reading turn an OverflowError from float(int) into None."""
-    assert watch._price(int(HUGE)) is None
+    assert page_readings._price(int(HUGE)) is None
     page = '<script type="application/ld+json">{"@type":"Product","name":"X","offers":{"price":' + HUGE + '}}</script>'
-    assert watch.structured(page).value is None
+    assert page_readings.structured(page).value is None
     reply = {"choices": [{"message": {"content": '{"price": ' + HUGE + ', "available": true}'}}]}
-    assert watch.model_reading(reply, "model").value is None
+    assert page_readings.model_reading(reply, "model").value is None
 
 
 def test_one_page_with_a_huge_price_does_not_starve_the_other_watches(tmp_path: Path) -> None:
@@ -131,7 +132,7 @@ def test_a_meta_itemprop_price_in_a_review_is_not_the_items() -> None:
             "<link itemprop='availability' href='https://schema.org/OutOfStock'></div>"
             '<div itemprop="review" itemscope itemtype="https://schema.org/Review">'
             '<meta itemprop="price" content="5"></div></div>')
-    r = watch.structured(page)
+    r = page_readings.structured(page)
     assert (r.value, r.currency) == (1299.0, "USD")
 
 
@@ -144,7 +145,7 @@ def test_a_later_products_meta_price_is_not_the_items_and_the_currency_is_kept()
             '<section class="also-like"><div itemscope itemtype="https://schema.org/Product">'
             '<span itemprop="name">Lens cap</span><div itemprop="offers" itemscope itemtype="https://schema.org/Offer">'
             '<meta itemprop="price" content="9.99"><meta itemprop="priceCurrency" content="EUR"></div></div></section>')
-    r = watch.structured(page)
+    r = page_readings.structured(page)
     assert (r.value, r.currency) == (499.0, "EUR")
 
 
@@ -159,13 +160,13 @@ def test_json_ld_related_products_and_member_prices_are_not_the_items() -> None:
                '"price":499,"availability":"https://schema.org/OutOfStock"},"isRelatedTo":[{"@type":"Product",'
                '"name":"Strap","offers":{"@type":"Offer","price":19,"availability":"https://schema.org/InStock"}}]}'
                '</script>')
-    r = watch.structured(related)
+    r = page_readings.structured(related)
     assert (r.value, r.available) == (499.0, False)
     member = ('<script type="application/ld+json">{"@type":"Product","name":"Jacket","offers":{"@type":"Offer",'
               '"price":120,"priceCurrency":"USD","priceSpecification":[{"@type":"UnitPriceSpecification",'
               '"price":120,"priceCurrency":"USD"},{"@type":"UnitPriceSpecification","price":96,"priceCurrency":"USD",'
               '"validForMemberTier":{"@id":"https://shop.example/member-plan#gold"}}]}}</script>')
-    assert watch.structured(member).value == 120.0
+    assert page_readings.structured(member).value == 120.0
 
 
 # ---- 5. main_text drops the item itself: a section's <header>, a custom element named nav-* -----------
@@ -177,11 +178,11 @@ def test_main_text_keeps_the_items_own_header_and_custom_elements() -> None:
     read <main> when the page has one, and match chrome tags only as whole tag names."""
     article = ('<body><nav>Home Shop</nav><main><article><header><h1>Widget</h1><p class=price>$49.00</p>'
                '</header><p>Great widget.</p></article></main><footer>Gift cards from $10</footer></body>')
-    text = watch.main_text(article)
+    text = page_readings.main_text(article)
     assert "$49.00" in text and "Gift cards" not in text
     custom = ('<body><nav-drawer>menu</nav-drawer><div id=product><h1>Widget</h1><p>$49.00 In stock</p></div>'
               '<footer><nav>About</nav></footer></body>')
-    assert "$49.00" in watch.main_text(custom)
+    assert "$49.00" in page_readings.main_text(custom)
 
 
 # ---- 6. money() prints a sub-cent price in scientific notation --------------------------------------
@@ -189,11 +190,11 @@ def test_main_text_keeps_the_items_own_header_and_custom_elements() -> None:
 def test_money_never_prints_scientific_notation() -> None:
     """SHIB-USD trades near $0.00001: the alert read "dropped to $1.234e-05". Fix: format the six significant
     digits positionally (Decimal)."""
-    assert watch.money(0.00001234, "USD") == "$0.00001234"
-    assert watch.money(0.5, "USD") == "$0.5" and watch.money(12.5, "USD") == "$12.50"
+    assert page_readings.money(0.00001234, "USD") == "$0.00001234"
+    assert page_readings.money(0.5, "USD") == "$0.5" and page_readings.money(12.5, "USD") == "$12.50"
     w = Watch(id="w1", kind="quote", target="SHIB-USD", label="Shiba", condition="below", value=0.00001,
               currency="USD")
-    assert "e-" not in watch.describe(w)
+    assert "e-" not in watch_rules.describe(w)
 
 
 # ---- 7. a page that never states the watched fact reads as "no reading yet", forever, silently -------
@@ -233,5 +234,5 @@ def test_json_ld_with_an_unquoted_or_parameterised_type_is_read() -> None:
     parameter were skipped, so a priced page went to the model (a paid call) instead. Fix: quotes optional,
     and anything after application/ld+json inside the attribute allowed."""
     body = '{"@type":"Product","name":"A","offers":{"price":"49.99","priceCurrency":"USD"}}'
-    assert watch.structured(f"<script type=application/ld+json>{body}</script>").value == 49.99
-    assert watch.structured(f'<script type="application/ld+json; charset=utf-8">{body}</script>').value == 49.99
+    assert page_readings.structured(f"<script type=application/ld+json>{body}</script>").value == 49.99
+    assert page_readings.structured(f'<script type="application/ld+json; charset=utf-8">{body}</script>').value == 49.99

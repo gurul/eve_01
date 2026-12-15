@@ -66,7 +66,7 @@ def test_router_state_is_the_request_only_and_the_bodies_are_structured() -> Non
 
     br.ask(predict, "  compare   laptops ", lambda: 0.0)
     assert seen["state"] == {"request": "compare laptops"}
-    assert set(seen["qs"]["body"]["criteria"]) == set(br.OPTION_TO_BODY) == {"owner_computer", "web_reader"}
+    assert set(seen["qs"]["body"]["criteria"]) == {"owner_computer", "web_reader"}
     for option in seen["qs"]["body"]["criteria"].values():
         assert set(option) == {"what", "for", "not_for"}
     assert {k for k, q in seen["qs"].items() if q["type"] == "noul"} == {

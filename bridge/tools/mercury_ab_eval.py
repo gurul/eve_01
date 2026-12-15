@@ -20,7 +20,7 @@ THE BAR, fixed 2026-10-19 before the first run (owner: "run both evals ... wire 
   search      mercury wins + ties >= 50% of judged pairs; mercury unsupported flags <= the incumbent's; mercury
               failed searches <= the incumbent's; mercury p50 wall time < the incumbent's.
   small-talk  mercury wins + ties >= 50%; mercury p50 < the incumbent's; and, separately, tools/small_talk_eval.py's
-              S3b bar on the v2 set with EVE_SMALL_TALK_MODEL set to mercury (docs/small-talk-gates.md).
+              S3b bar on the v2 set with EVE_SMALL_TALK_MODEL set to mercury (docs/history/small-talk-gates.md).
 Prints MERCURY_AB_OK only when every part of the lane's bar holds; exits 1 otherwise. The spend ledger goes to a
 scratch directory, not the owner's day.
 """

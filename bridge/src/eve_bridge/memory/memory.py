@@ -53,6 +53,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
+from ..core import files
 from ..memory.recall import RecallConfig
 from ..memory.transcripts import (
     MEETINGS_SUBDIR,
@@ -230,9 +231,9 @@ def _markdown_files(folder: Path) -> list[Path]:
     out: list[Path] = []
     if not folder.is_dir() or folder.is_symlink():
         return out
-    for base, dirs, files in os.walk(folder, followlinks=False):
+    for base, dirs, names in os.walk(folder, followlinks=False):
         dirs[:] = [d for d in dirs if d != ".git" and not os.path.islink(os.path.join(base, d))]
-        for name in files:
+        for name in names:
             p = Path(base) / name
             if name.endswith(".md") and not p.is_symlink():
                 out.append(p)
@@ -240,27 +241,8 @@ def _markdown_files(folder: Path) -> list[Path]:
 
 
 def _atomic_rewrite(path: Path, text: str) -> None:
-    """Replace `path` whole: a temp file beside it with the same mode, fsync, rename."""
-    mode = os.stat(path).st_mode & 0o7777
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-    try:
-        try:
-            os.fchmod(fd, mode)
-            view = memoryview(text.encode("utf-8"))
-            while view:
-                n = os.write(fd, view)
-                view = view[n:]
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    """Replace `path` whole, keeping its mode (a note is the owner's file). A file that is gone stays gone: raises."""
+    files.write_text(path, text, mode=os.stat(path).st_mode & 0o7777, fsync=True)
 
 
 class MarkdownForgetError(OSError):
@@ -777,8 +759,8 @@ def _file_count(path: Path) -> int:
     if path.is_symlink() or path.is_file():
         return 1
     n = 0
-    for _base, _dirs, files in os.walk(path, followlinks=False):
-        n += len(files)
+    for _base, _dirs, names in os.walk(path, followlinks=False):
+        n += len(names)
     return n
 
 
@@ -841,11 +823,7 @@ def migrate(cfg: RecallConfig, legacy_store: Path, legacy_mem0: Path) -> dict[st
     root = Path(cfg.store).expanduser()
     marker = root / MIGRATED_FILE
     if marker.exists():
-        try:
-            prior = json.loads(marker.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            prior = {}
-        return {"ok": True, "already": True, **(prior if isinstance(prior, dict) else {})}
+        return {"ok": True, "already": True, **files.read_dict(marker)}
     legacy = Path(legacy_store).expanduser()
     old_mem0 = Path(legacy_mem0).expanduser()
     counts: dict[str, int] = {"records": 0, "stars": 0, "mem0": 0, "meetings": 0, "archive": 0,

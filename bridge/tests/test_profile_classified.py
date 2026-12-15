@@ -1,5 +1,5 @@
 """profile.LITE_CLASSIFIED: every EVE_* switch a module of eve lite's daemon reads has a recorded reason to be forced or
-left alone, and every secret those modules read is removed by profile.apply (docs/plans/eve-lite.md WP-2).
+left alone, and every secret those modules read is removed by profile.apply (docs/lite.md).
 
 The module set is worked out here, from the source: the lite composition (lite.py and the parts it builds, M1) and
 everything their imports reach, function-level imports included (a lazy import runs the day its function does), plus
@@ -96,7 +96,8 @@ def closure(roots: list[str], modules: Mapping[str, Path], top_only: bool) -> se
 def lite_module_set(modules: Optional[Mapping[str, Path]] = None) -> set[str]:
     modules = all_modules() if modules is None else modules
     roots = [f"eve_bridge.{m}" for m in COMPOSITION + LITE_MODULES]
-    return closure(roots, modules, top_only=False) | closure(["eve_bridge.cli"], modules, top_only=True)
+    return closure(roots, modules, top_only=False) | closure(
+        ["eve_bridge.cli", "eve_bridge.commands.lite"], modules, top_only=True)
 
 
 def _pattern(node: ast.JoinedStr) -> str:
@@ -154,7 +155,7 @@ def test_the_module_set_comes_from_the_imports() -> None:
     assert not {"eve_bridge.hooks.pretooluse", "eve_bridge.coding.eve_mcp", "eve_bridge.core.installer"} & found
     modules = all_modules()
     telegram_top = imports_of("eve_bridge.chat.telegram", modules["eve_bridge.chat.telegram"], modules, top_only=True)
-    assert "eve_bridge.computer.desk_lane" not in telegram_top and "eve_bridge.services.websearch" in telegram_top
+    assert "eve_bridge.computer.desk_lane" not in telegram_top and "eve_bridge.routing.menu_tools" in telegram_top
     for lite_module in LITE_MODULES:                                  # each lite module once it exists
         if f"eve_bridge.{lite_module}" in modules:
             assert f"eve_bridge.{lite_module}" in found
@@ -170,7 +171,7 @@ def test_the_scanner_catches_an_unclassified_switch() -> None:
     assert unclassified({"eve_bridge.fake": fake}) == {"EVE_CANARY_NOT_CLASSIFIED": ["eve_bridge.fake"],
                                                        "EVE_*_CANARY": ["eve_bridge.fake"]}
     modules = all_modules()
-    assert "EVE_TELEGRAM" in switches_in(_tree(modules["eve_bridge.chat.telegram"]))
+    assert "EVE_TELEGRAM" in switches_in(_tree(modules["eve_bridge.chat.config"]))
     assert "EVE_DESK_LANE" in switches_in(_tree(modules["eve_bridge.computer.desk_lane"]))
 
 

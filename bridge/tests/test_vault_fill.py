@@ -58,21 +58,18 @@ def test_a_fill_step_names_a_vault_handle_and_nothing_else() -> None:
             pc.parse_step(bad, 1, "sign me in")
     assert "fill" in pc.PLAN_SCHEMA["properties"]["steps"]["items"]["properties"]["kind"]["enum"]
     assert "- fill:" in pc.PLAN_INSTRUCTIONS_BROWSER and "- fill:" in pc.PLAN_INSTRUCTIONS_READ
-    assert "- fill:" not in pc.PLAN_INSTRUCTIONS                # the Mac planner has no vault
 
 
-def test_the_planner_is_told_the_vaults_lines_in_the_browser_only() -> None:
+def test_the_planner_is_told_the_vaults_lines() -> None:
     lines = ['v_ab12cd34 login "Chase" for chase.com', 'v_ef56gh78 card "Visa"']
-    text = pc.plan_request_text("sign in to chase", app="browser", outline=["button: Sign in"], apps=[],
+    text = pc.plan_request_text("sign in to chase", outline=["button: Sign in"],
                                 site="chase.com", vault=lines)
     assert "Saved in the vault (id, kind, label, site):" in text
     assert '- v_ab12cd34 login "Chase" for chase.com' in text and '- v_ef56gh78 card "Visa"' in text
-    empty = pc.plan_request_text("sign in", app="browser", outline=[], apps=[], vault=[])
+    empty = pc.plan_request_text("sign in", outline=[], vault=[])
     assert "Saved in the vault: nothing" in empty
-    mac = pc.plan_request_text("open notes", app="Finder", outline=[], apps=["Notes"], vault=lines)
-    assert "vault" not in mac
-    req = pc.plan_request("m", "sign in", app="browser", outline=[], apps=[], effort="low", timeout=5,
-                          browser=True, vault=lines)
+    req = pc.plan_request("m", "sign in", outline=[], effort="low", timeout=5,
+                          vault=lines)
     assert "v_ab12cd34" in req["input"][0]["content"][0]["text"]
 
 
@@ -205,7 +202,7 @@ def test_live_fill_fills_each_form_and_no_value_leaves_the_page(tmp_path: Path) 
         await lane.open_url(f"{base}/login.html")
         outline = await lane.outline()
         seen.append(outline)
-        seen.append(pc.plan_request_text("sign me in", app="browser", outline=outline["lines"], apps=[],
+        seen.append(pc.plan_request_text("sign me in", outline=outline["lines"],
                                          site=outline["site"], vault=outline["vault"]))
         refused = await lane.run_plan(_plan(elsewhere.handle, "the sign-in form"), "sign me in")
         seen.append(refused)

@@ -1,4 +1,4 @@
-"""eve lite's Composio gate (composio_tools.decide_lite, manage_needs_yes; docs/plans/eve-lite.md M2, WP-3).
+"""eve lite's Composio gate (composio_tools.decide_lite, manage_needs_yes; docs/lite.md).
 
 eve lite has no direct apps: Composio Connect is the only way to the owner's own Gmail and Calendar, so decide()
 runs with ``personal_direct=False`` and their reads run while sends still ask (EVE_COMPOSIO_POLICY=gmail=auto, which

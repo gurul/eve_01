@@ -29,3 +29,10 @@ def test_every_data_file_is_packed_into_the_wheel() -> None:
             and "web_lite" not in p.parts and not p.name.startswith(".")}
     assert len(data) > 10
     assert sorted(str(p.relative_to(PKG)) for p in data - packed) == []
+
+
+def test_the_loggers_self_context_silences_are_real_modules() -> None:
+    from eve_bridge.chat import self_context
+
+    missing = [n for n in self_context._QUIET if not (PKG / (n.replace(".", "/") + ".py")).is_file()]
+    assert self_context._QUIET and missing == []

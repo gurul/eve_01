@@ -26,13 +26,14 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import threading
 import time
 import unicodedata
 from pathlib import Path
 from typing import Any, Callable, Optional
+
+from ..core import files
 
 log = logging.getLogger(__name__)
 
@@ -108,12 +109,9 @@ class Reactions:
         """Write the file (under the lock). Atomic: a crash leaves the old file or the new one, never half."""
         if self._path is None:
             return
-        tmp = self._path.with_name(self._path.name + ".tmp")
+        kept = {k: e for k, e in self._by_key.items() if e not in TRANSIENT}
         try:
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump({k: e for k, e in self._by_key.items() if e not in TRANSIENT}, f, ensure_ascii=False)
-            os.replace(tmp, self._path)
+            files.write_text(self._path, json.dumps(kept, ensure_ascii=False))
         except OSError as e:
             log.warning("link reactions: not saved (%s); kept in memory", type(e).__name__)
 

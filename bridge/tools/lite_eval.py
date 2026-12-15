@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""eve lite's prompt, scored blind (docs/plans/eve-lite.md, WP-14). The bar, the oracle's values and the order the
+"""eve lite's prompt, scored blind (docs/lite.md). The bar, the oracle's values and the order the
 pieces were written in are docs/evals/lite-prompt.md; the set is tests/fixtures/lite_eval/blind.json.
 
     .venv/bin/python tools/lite_eval.py --check-set tests/fixtures/lite_eval/blind.json   # SET_OK n=<cases>

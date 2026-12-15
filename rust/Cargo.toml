@@ -11,15 +11,9 @@ license = "PolyForm-Noncommercial-1.0.0 AND MIT"
 publish = false
 
 [workspace.dependencies]
-anyhow = "1"
 thiserror = "2"
-tokio = { version = "1", features = ["full"] }
-futures = "0.3"
-serde = { version = "1", features = ["derive"] }
+serde = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
-tracing = "0.1"
-parking_lot = "0.12"
-libc = "0.2"
 tempfile = "3"
 
 [profile.release]

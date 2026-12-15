@@ -465,7 +465,8 @@ def _number(v: Any) -> bool:
 
 # Where a hub is kept under its slot's name: the chat inlet and the daemon as ``_<slot>``, the voice session and the
 # Mini App server as ``<slot>``. A new slot must not be a name these already use for something else.
-SITES = ("chat/telegram.py", "voice/voice_agent.py", "link/miniapp.py", "daemon.py", "link/link_chat.py")
+SITES = ("chat/telegram.py", "chat/inlet_*.py", "chat/work_signs.py", "voice/voice_agent.py", "link/miniapp.py",
+         "link/link_chat.py", "daemon.py", "host/*.py")
 
 
 def site_names() -> frozenset[str]:
@@ -475,10 +476,7 @@ def site_names() -> frozenset[str]:
 
     here = Path(__file__).resolve().parents[1]
     out: set[str] = set()
-    for name in SITES:
-        path = here / name
-        if not path.is_file():
-            continue
+    for path in sorted(p for pattern in SITES for p in here.glob(pattern)):
         text = path.read_text(encoding="utf-8")
         out |= set(re.findall(r"\b(?:self|server|cls|inlet|session|daemon)\.([A-Za-z_][A-Za-z0-9_]*)", text))
         out |= set(re.findall(r"^\s*(?:async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)", text, re.M))

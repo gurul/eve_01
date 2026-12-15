@@ -20,8 +20,9 @@ from test_daemon_membus import _daemon as _bus_daemon
 from test_daemon_membus import _install_fakes
 
 from eve_bridge import daemon as daemon_mod
-from eve_bridge.chat import self_context, telegram
+from eve_bridge.chat import prompts, self_context, telegram
 from eve_bridge.daemon import Daemon
+from eve_bridge.host import memory as memory_host
 from eve_bridge.memory import mem0_memory, records, transcripts
 from eve_bridge.memory import memory as memory_mod
 from eve_bridge.memory import recall as recall_mod
@@ -144,7 +145,7 @@ def test_run_opens_memory_before_the_ipc_server(monkeypatch) -> None:
         raise Stop
 
     monkeypatch.setattr(Daemon, "_open_memory", open_memory)
-    monkeypatch.setattr(daemon_mod, "_log_permission_config_summary", lambda matchers: None)
+    monkeypatch.setattr(daemon_mod, "log_permission_config_summary", lambda matchers: None)
     monkeypatch.setattr(daemon_mod.voice_agent, "warm_live_import", lambda: None)
     d = SimpleNamespace(matchers=None, ipc=SimpleNamespace(start=ipc_start))
     with pytest.raises(Stop):
@@ -165,7 +166,7 @@ def test_the_dream_loop_starts_in_the_background_with_memory_and_a_client(tmp_pa
             await shutdown.wait()
 
     client = object()
-    monkeypatch.setattr(daemon_mod.dream_mod, "Dreamer", FakeDreamer)
+    monkeypatch.setattr(memory_host.dream_mod, "Dreamer", FakeDreamer)
     monkeypatch.setattr(records, "make_client", lambda environ=None: client)
 
     async def go():
@@ -192,7 +193,7 @@ def test_no_curate_reconcile_or_mem0_loop_is_left() -> None:
     source = inspect.getsource(Daemon.run)
     assert "Daemon._start_dream(self)" in source           # the control: the one loop that remains
     for gone in ("curate_loop", "make_reconciler", "records-reconcile", "mem0-ingest", "chat-memory"):
-        assert gone not in inspect.getsource(daemon_mod), gone
+        assert gone not in inspect.getsource(daemon_mod) + inspect.getsource(memory_host), gone
     assert not hasattr(records, "make_reconciler") and not hasattr(records, "Reconciler")
     assert not hasattr(mem0_memory.OwnerMemory, "loop")
 
@@ -306,7 +307,7 @@ def test_with_memory_off_the_brains_get_nothing_and_prompts_are_unchanged(monkey
         about = inlet.config.about
         assert about.startswith(self_context.HEADER) and about.endswith(self_context.RULE)
         assert body["instructions"] == telegram.INSTRUCTIONS + about
-        for memory_part in (telegram.PROFILE_HEADER, telegram.MEMORY_HINT, telegram.TODAY_HEADER):
+        for memory_part in (prompts.PROFILE_HEADER, prompts.MEMORY_HINT, prompts.TODAY_HEADER):
             assert memory_part not in body["instructions"]
         assert not any(t.get("name") == "memory_search" for t in body["tools"])
     finally:
@@ -367,7 +368,7 @@ def test_shutdown_with_memory_off_writes_nothing(tmp_path: Path) -> None:
 
 
 def test_shutdown_awaits_background_work_then_cuts_off_the_rest(monkeypatch) -> None:
-    monkeypatch.setattr(daemon_mod, "DRAIN_SECS", 0.2)
+    monkeypatch.setattr(memory_host, "DRAIN_SECS", 0.2)
     finished: list[str] = []
 
     async def quick():
@@ -393,7 +394,7 @@ def test_shutdown_awaits_background_work_then_cuts_off_the_rest(monkeypatch) -> 
 
 
 def test_the_drain_budget_is_twelve_seconds() -> None:
-    assert daemon_mod.DRAIN_SECS == 12.0 and daemon_mod.TODAY_BUILD_SECS == 0.05
+    assert memory_host.DRAIN_SECS == 12.0 and memory_host.TODAY_BUILD_SECS == 0.05
 
 
 # ---- a remember on the bus -------------------------------------------------------------------

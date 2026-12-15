@@ -23,7 +23,8 @@ from test_telegram import OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say
 from test_tool_gate import _answer, _Direct, _in, _web_returns
 from test_voice_agent import FakeAgent, FakeConnection, _heard, _session, _tool_call
 
-from eve_bridge.chat import chat_log, telegram
+from eve_bridge.chat import chat_log
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.core import tool_gate
 from eve_bridge.memory import records, transcripts
 from eve_bridge.memory.dream import Dreamer
@@ -192,7 +193,7 @@ def test_a_tainted_reply_still_taints_the_next_turn_after_a_restart(tmp_path: Pa
 
     asyncio.run(go())
     assert rig.agents == []
-    asked = [t for t in rig.api.titled if t[0] == telegram.GATE_TITLE]
+    asked = [t for t in rig.api.titled if t[0] == chat_lines.GATE_TITLE]
     assert len(asked) == 1 and tool_gate.CARRIED in asked[0][2]
 
 
@@ -248,7 +249,7 @@ def test_an_asked_calendar_write_shows_the_whole_act_and_a_huge_one_is_refused_u
 
     asked, huge = asyncio.run(go())
     assert asked["ok"] is False and huge == tool_gate.TOO_LONG and direct.ran == []
-    shown = [t for t in rig.api.titled if t[0] == telegram.APP_ASKS_TITLE]
+    shown = [t for t in rig.api.titled if t[0] == chat_lines.APP_ASKS_TITLE]
     assert len(shown) == 1 and long_value in json.dumps(shown[0], ensure_ascii=False)
 
 

@@ -1,4 +1,4 @@
-"""self_context.py in eve lite (EVE_PROFILE=lite; docs/plans/eve-lite.md M2, WP-3): the live-setup block names only
+"""self_context.py in eve lite (EVE_PROFILE=lite; docs/lite.md): the live-setup block names only
 what eve lite is made of. Its chat brain is eve's web app's, its one door is that web app, its apps line is there only
 while the owner is signed in to Composio Connect, and its commit line starts no git. Parts eve lite does not have get
 no line at all, not even as off. Each check has its control: the same calls with EVE_PROFILE unset, or in another

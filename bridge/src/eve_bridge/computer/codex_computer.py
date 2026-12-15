@@ -256,10 +256,6 @@ def executable() -> str:
     return str(bundled) if bundled.is_file() else (shutil.which('codex') or 'codex')
 
 
-def external_environment() -> dict[str, str]:
-    return codex_auth.launch_environment()[0]
-
-
 class CodexComputerAgent:
     """The run/steer/cancel/status contract shared by Eve's voice and text tools."""
 

@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from eve_bridge import cli
+from eve_bridge.commands import memory as memory_cmd
 from eve_bridge.memory import dream as dream_mod
 from eve_bridge.memory import memory as memory_mod
 from eve_bridge.memory import records
@@ -33,7 +34,7 @@ def _memory(tmp_path: Path, index: Any = None) -> Memory:
 
 
 def _run(monkeypatch: pytest.MonkeyPatch, memory: Memory, argv: list[str], answer: str = "") -> int:
-    monkeypatch.setattr(cli, "_open_memory_store", lambda: (memory.cfg, memory))
+    monkeypatch.setattr(memory_cmd, "_open_memory_store", lambda: (memory.cfg, memory))
     monkeypatch.setattr("builtins.input", lambda prompt="": answer)
     return cli.main(["memory", *argv])
 
@@ -67,11 +68,11 @@ def test_forget_with_memory_off_says_so(monkeypatch, capsys) -> None:
 def test_the_store_must_be_set_up_by_the_daemon_first(tmp_path: Path, monkeypatch, capsys) -> None:
     monkeypatch.setenv("EVE_MEMORY", "1")
     monkeypatch.setenv("EVE_MEMORY_DIR", str(tmp_path / "memory"))
-    assert cli._open_memory_store() is None
+    assert memory_cmd._open_memory_store() is None
     assert "not set up yet" in capsys.readouterr().err
     (tmp_path / "memory").mkdir()
     (tmp_path / "memory" / memory_mod.MIGRATED_FILE).write_text("{}")
-    opened = cli._open_memory_store()                               # the control: set up, it opens
+    opened = memory_cmd._open_memory_store()                               # the control: set up, it opens
     assert opened is not None and opened[0].store == tmp_path / "memory"
 
 

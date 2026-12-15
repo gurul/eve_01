@@ -45,6 +45,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
+from ..core import files
 from ..models import openrouter
 from . import app_registry
 
@@ -230,21 +231,13 @@ class Repos:
         return INSTRUCTIONS
 
     def _load(self) -> dict[str, dict[str, Any]]:
-        try:
-            data = json.loads(self.state.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-        return {k: v for k, v in data.items() if isinstance(v, dict) and isinstance(v.get("sid"), str)} \
-            if isinstance(data, dict) else {}
+        return {k: v for k, v in files.read_dict(self.state).items()
+                if isinstance(v, dict) and isinstance(v.get("sid"), str)}
 
     def _save(self) -> None:
         with contextlib.suppress(OSError):
             self.state.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.state.with_suffix(".tmp")
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(self._threads, f)
-            os.replace(tmp, self.state)
+            files.write_text(self.state, json.dumps(self._threads))
 
     async def repos(self) -> dict[str, Path]:
         if self.clock() - self._scanned > SCAN_TTL_SECS:

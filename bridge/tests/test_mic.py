@@ -10,7 +10,7 @@ from types import MethodType, SimpleNamespace
 
 import numpy as np
 
-from eve_bridge.cli import describe_mic
+from eve_bridge.commands.voice import describe_mic
 from eve_bridge.daemon import Daemon
 from eve_bridge.robot.sound import SoundSetting
 from eve_bridge.voice.ears import Ears, EarsConfig, configured

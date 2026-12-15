@@ -1,4 +1,4 @@
-"""W4 (docs/work-sessions-gates.md): a Work session, live on this Mac, through the same HTTP door Eve Link uses.
+"""W4 (docs/history/work-sessions-gates.md): a Work session, live on this Mac, through the same HTTP door Eve Link uses.
 
 Run by the orchestrator only: it opens one Terminal window running Claude Code in ~/Documents/personal/work.
 

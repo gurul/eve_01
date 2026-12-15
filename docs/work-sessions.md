@@ -22,7 +22,7 @@ music, TV, camera, watches, location, research search, sharing...) through an
 MCP server, and every acting tool asks the owner on the phone exactly as it
 does in chat.
 
-Gates and their checks: [work-sessions-gates.md](work-sessions-gates.md).
+Gates and their checks: [work-sessions-gates.md](history/work-sessions-gates.md).
 
 ## The folder, and what it is not
 

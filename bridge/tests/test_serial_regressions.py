@@ -4,13 +4,13 @@ Each test drives the real class or method with fakes (no port, no board, no daem
 
   A  EveSerial.send: a sender cancelled by wait_for while its write is still on an
      executor thread must keep the lock until that write returns, or the next
-     sender's bytes go out alongside it (Serial.lean `aTrace`).
+     sender's bytes go out alongside it.
   B  Daemon._status_poller + the status-ack branch of _handle_ble: a link that
      answers the resync status and one poll after each reconnect, then goes deaf,
-     must reach pulse_reset (Serial.lean `fieldCycle`).
+     must reach pulse_reset.
   C  folder_push._send_expect + Daemon.wait_for_ack: an ack that arrives before the
      sender resumes must not be dropped, and a late chunk ack from an earlier
-     request must not satisfy the next chunk's waiter (Serial.lean `C_current_*`).
+     request must not satisfy the next chunk's waiter.
 
 Async tests use an explicit asyncio.run, the repo convention.
 """
@@ -25,8 +25,9 @@ from typing import Any
 
 import pytest
 
-from eve_bridge import daemon as daemon_mod
 from eve_bridge.daemon import Daemon
+from eve_bridge.host import board_link
+from eve_bridge.host.link_health import AckWaiters, LinkHealth
 from eve_bridge.robot import folder_push
 from eve_bridge.robot.serial_transport import EveSerial
 
@@ -126,7 +127,7 @@ class _FlappyBle:
 
 
 class _TickingAsyncio:
-    """Stands in for the asyncio module inside daemon.py so each POLL_INTERVAL passes at once."""
+    """Stands in for the asyncio module inside host/board_link.py so each POLL_INTERVAL passes at once."""
 
     def __init__(self, ticks: int) -> None:
         self._ticks = ticks
@@ -149,20 +150,17 @@ class _TickingAsyncio:
 def _watchdog_stub() -> SimpleNamespace:
     d = SimpleNamespace(
         _shutdown=asyncio.Event(),
-        _status_sent_at=None,
-        _status_missed=0,
-        _clean_polls=0,
-        _ack_escalation=0,
+        _link_health=LinkHealth(),
         _last_stick_sec=None,
         _last_stick_battery_pct=None,
-        _ack_waiters=[],
+        _acks=AckWaiters(),
     )
     d.ble = _FlappyBle(d)
     return d
 
 
 def test_b_flapping_link_reaches_the_rts_pulse(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(daemon_mod, "asyncio", _TickingAsyncio(ticks=40))
+    monkeypatch.setattr(board_link, "asyncio", _TickingAsyncio(ticks=40))
 
     async def go() -> SimpleNamespace:
         d = _watchdog_stub()
@@ -179,7 +177,7 @@ def test_b_flapping_link_reaches_the_rts_pulse(monkeypatch: pytest.MonkeyPatch) 
 
 def test_b_healthy_link_after_one_reconnect_de_escalates(monkeypatch: pytest.MonkeyPatch) -> None:
     """The fix must not pulse a link that recovers: two answered polls in a row reset it."""
-    monkeypatch.setattr(daemon_mod, "asyncio", _TickingAsyncio(ticks=12))
+    monkeypatch.setattr(board_link, "asyncio", _TickingAsyncio(ticks=12))
 
     async def go() -> SimpleNamespace:
         d = _watchdog_stub()
@@ -196,7 +194,7 @@ def test_b_healthy_link_after_one_reconnect_de_escalates(monkeypatch: pytest.Mon
     d = asyncio.run(go())
     assert d.ble.reconnects == 1
     assert d.ble.pulses == 0
-    assert d._ack_escalation == 0
+    assert d._link_health.escalation == 0
 
 
 # ---- C: acks are matched to their own request, and never lost ------------------------------
@@ -243,8 +241,7 @@ class _Board:
 
 def _ack_stub(sync: bool) -> SimpleNamespace:
     d = SimpleNamespace(
-        _status_sent_at=None, _status_missed=0, _clean_polls=0, _ack_escalation=0,
-        _ack_waiters=[], matched=[],
+        _link_health=LinkHealth(), _acks=AckWaiters(), matched=[],
     )
     for name in ("wait_for_ack", "expect_ack"):
         if hasattr(Daemon, name):

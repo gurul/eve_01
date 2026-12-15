@@ -12,12 +12,15 @@ import random
 from pathlib import Path
 from typing import Any, Optional
 
-from eve_bridge.services import watch
-from eve_bridge.services.watch import RateLimiter, Reading, Watch, WatchConfig, Watcher
+from eve_bridge.services import watch_rules
+from eve_bridge.services.page_readings import Reading
+from eve_bridge.services.watch import WatchConfig, Watcher
+from eve_bridge.services.watch_limits import RateLimiter
+from eve_bridge.services.watch_rules import Watch
 
 
 def run(w: Watch, values: list[Optional[float]]) -> list[Optional[str]]:
-    return [watch.evaluate(w, Reading(value=v)) for v in values]
+    return [watch_rules.evaluate(w, Reading(value=v)) for v in values]
 
 
 def pct_watch(condition: str, pct: float) -> Watch:
@@ -117,7 +120,7 @@ def test_an_unknown_first_reading_then_one_that_holds_alerts_once() -> None:
     alerts = run(w, [None, 250.0, 240.0, None, 230.0])
     assert [a is not None for a in alerts] == [False, True, False, False, False]
     avail = Watch(id="w2", kind="search", target="tickets", label="Tour", condition="available")
-    got = [watch.evaluate(avail, Reading(available=a)) for a in (None, True, None, True, False, True)]
+    got = [watch_rules.evaluate(avail, Reading(available=a)) for a in (None, True, None, True, False, True)]
     assert [a is not None for a in got] == [False, True, False, False, False, True]
 
 
@@ -130,6 +133,6 @@ def test_a_priceless_first_reading_leaves_the_baseline_to_the_first_price() -> N
 
 def test_change_compares_against_the_last_known_value() -> None:
     w = Watch(id="w1", kind="page", target="https://shop.example/p", label="Thing", condition="change")
-    got = [watch.evaluate(w, Reading(value=v, available=a))
+    got = [watch_rules.evaluate(w, Reading(value=v, available=a))
            for v, a in ((None, None), (80.0, None), (None, True), (80.0, True), (None, False), (75.0, False))]
     assert [g is not None for g in got] == [False, False, False, False, True, True]

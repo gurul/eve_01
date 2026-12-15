@@ -44,6 +44,12 @@ def sock_dir():
     shutil.rmtree(d, ignore_errors=True)
 
 
+def _peers(folder=None):
+    """The live sessions that can take messages."""
+    return {sid: p for sid, p in claude_peer.live_sessions(folder).items()
+            if p.protocol in claude_peer.PROTOCOLS and p.socket_path}
+
+
 def peer_at(path: Any, *, pid: Optional[int] = None, sid: str = "sess-1", protocol: int = 1,
             status: str = "idle") -> Peer:
     return Peer(pid=os.getpid() if pid is None else pid, session_id=sid, cwd="/w", name="work-1", status=status,
@@ -240,7 +246,7 @@ def test_peers_reads_a_live_interactive_session(sock_dir, tmp_path):
     try:
         write_record(claude_peer.SESSIONS_DIR, pid, messagingSocketPath=str(sock_dir / f"{pid}.sock"),
                      sessionId="abc", name="eve-d9", status="busy")
-        got = claude_peer.peers()
+        got = _peers()
     finally:
         sock.close()
     assert got == {"abc": Peer(pid=pid, session_id="abc", cwd="/w", name="eve-d9", status="busy",
@@ -280,9 +286,9 @@ def test_peers_skips_what_is_not_a_live_session_that_takes_messages(sock_dir, mo
             folder.mkdir()
             write_record(folder, me, **{"messagingSocketPath": str(good), "sessionId": sid, **extra})
             folders[sid] = folder
-        assert set(claude_peer.peers()) == {"ok"}
+        assert set(_peers()) == {"ok"}
         for sid, folder in folders.items():
-            assert claude_peer.peers(folder) == {}, sid
+            assert _peers(folder) == {}, sid
         # live_sessions lists the live ones that cannot take messages, too
         assert claude_peer.live_sessions(folders["proto2"])["proto2"].protocol == 2
         assert claude_peer.live_sessions(folders["nosock"])["nosock"].socket_path == ""
@@ -298,11 +304,11 @@ def test_a_recycled_pid_is_not_the_session(sock_dir, monkeypatch):
     try:
         write_record(claude_peer.SESSIONS_DIR, os.getpid(), messagingSocketPath=str(good), sessionId="old",
                      procStart="Thu Jan  1 00:00:00 1970")
-        assert claude_peer.peers() == {}
+        assert _peers() == {}
         monkeypatch.setattr(claude_peer, "_start_times", lambda pids: {os.getpid(): "Thu Jan 1 00:00:00 1970"})
-        assert set(claude_peer.peers()) == {"old"}          # same start, spaces aside: the same process
+        assert set(_peers()) == {"old"}          # same start, spaces aside: the same process
         monkeypatch.setattr(claude_peer, "_start_times", lambda pids: None)
-        assert set(claude_peer.peers()) == {"old"}          # ps could not run: the check is skipped, not failed
+        assert set(_peers()) == {"old"}          # ps could not run: the check is skipped, not failed
     finally:
         keep.close()
 
@@ -318,9 +324,9 @@ def test_another_pid_namespace_is_skipped_on_macos(sock_dir, monkeypatch):
     keep = listening(good)
     try:
         write_record(claude_peer.SESSIONS_DIR, os.getpid(), messagingSocketPath=str(good), pidDomain="linux:4026")
-        assert claude_peer.peers() == {}
+        assert _peers() == {}
         write_record(claude_peer.SESSIONS_DIR, os.getpid(), messagingSocketPath=str(good), pidDomain="darwin")
-        assert len(claude_peer.peers()) == 1
+        assert len(_peers()) == 1
     finally:
         keep.close()
 
@@ -333,14 +339,14 @@ def test_two_processes_on_one_session_id_keep_the_latest(sock_dir):
                      updatedAt=5)
         write_record(claude_peer.SESSIONS_DIR, os.getppid(), messagingSocketPath=str(b), sessionId="same",
                      updatedAt=9)
-        assert claude_peer.peers()["same"].pid == os.getppid()
+        assert _peers()["same"].pid == os.getppid()
     finally:
         for s in keep:
             s.close()
 
 
 def test_a_missing_registry_is_no_sessions_and_an_unreadable_one_raises(tmp_path):
-    assert claude_peer.peers(tmp_path / "nope") == {}
+    assert _peers(tmp_path / "nope") == {}
     locked = tmp_path / "locked"
     locked.mkdir()
     locked.chmod(0)
@@ -348,7 +354,7 @@ def test_a_missing_registry_is_no_sessions_and_an_unreadable_one_raises(tmp_path
         if os.access(locked, os.R_OK):
             pytest.skip("running as a user who can read anything")
         with pytest.raises(OSError):
-            claude_peer.peers(locked)
+            _peers(locked)
     finally:
         locked.chmod(0o700)
 

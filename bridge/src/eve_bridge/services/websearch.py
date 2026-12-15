@@ -70,7 +70,6 @@ DEFAULT_MAX_USES = 2                       # searches per question: realtime ans
 # (HEDGE_SECS) or fails, the first good answer wins, and the whole search waits at most DEFAULT_TIMEOUT_SECS.
 DEFAULT_TIMEOUT_SECS = 25.0                # the whole search, both engines
 HEDGE_SECS = 6.0                           # past the normal p95: start the other engine too
-FALLBACK_SECS = DEFAULT_TIMEOUT_SECS       # kept for callers that read it: the other engine gets what is left
 FALLBACK_ENGINE = {"openrouter-perplexity": "openrouter-exa", "openrouter-exa": "openrouter-perplexity",
                    "openrouter-parallel": "openrouter-perplexity"}
 DEFAULT_ROUTED_SECS = 10.0                 # a routed TinyFish/Firecrawl attempt, then the engine on its own timeout

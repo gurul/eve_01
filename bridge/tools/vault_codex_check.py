@@ -1,4 +1,4 @@
-"""Live check (docs/vault-gates.md V7): a real Codex app-server thread, started exactly as a computer task starts
+"""Live check (docs/history/vault-gates.md V7): a real Codex app-server thread, started exactly as a computer task starts
 one (codex_computer.CodexComputerAgent._thread_params), lists eve's vault server with its two tools.
 
 The vault here is a throwaway index with one item and no Keychain entry: listing needs only the index, and

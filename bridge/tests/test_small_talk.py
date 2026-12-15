@@ -17,7 +17,7 @@ from test_link_chat import events, serve
 from test_link_chat import turn as app_turn
 from test_telegram import OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, run_rig, say, settle, update
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import choices
 from eve_bridge.chat.telegram import Inbound
 from eve_bridge.link import link_chat
 from eve_bridge.memory import records
@@ -426,7 +426,7 @@ def test_the_inlet_state_sees_every_wait() -> None:
         assert inlet._small_talk_state(inbound()).awaiting_answer
         inlet._pending_answer.set_result("")
         # a question with yes/no buttons in the list
-        q = telegram._Question(loop.create_future(), OWNER, True, frozenset({"yes", "no"}), "Go?")
+        q = choices._Question(loop.create_future(), OWNER, True, frozenset({"yes", "no"}), "Go?")
         inlet._questions.append(q)
         s = inlet._small_talk_state(inbound())
         assert s.awaiting_confirmation and s.awaiting_answer

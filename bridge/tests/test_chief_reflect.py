@@ -28,7 +28,7 @@ from test_chief import (
     make,
 )
 
-from eve_bridge.chief import chief, chief_reflect
+from eve_bridge.chief import chief, chief_reflect, chief_sheet
 from eve_bridge.chief.chief_card import Card, Check, Phase, PhaseResult, Spent
 from eve_bridge.chief.chief_reflect import Lesson, Memory, Reflector
 
@@ -206,7 +206,7 @@ def test_a_two_way_phase_retries_at_most_twice(tmp_path: Path) -> None:
     c = make(tmp_path, f, clock)
     read_job(c)
     run(c.drain())
-    assert len(f.research_calls) == chief_reflect.MAX_TRIALS == 3
+    assert len(f.research_calls) == chief_reflect.MAX_RETRIES + 1 == 3
     assert len(events(c, "retried")) == chief_reflect.MAX_RETRIES == 2
     assert len(events(c, "reflected")) == 3 and events(c, "reflected")[-1]["retry"] is False
     assert c.ledger.get("c1").status == "unverified"
@@ -265,7 +265,7 @@ def test_a_lesson_that_widens_the_step_is_not_carried() -> None:
     assert chief_reflect.notes(["Buy it now."], "compare desks") == ""
     # the act's composed goal names acts in its guard ("do not buy, send, ..."): the check reads the card's goal
     card_goal = "order the picked desk"
-    composed = f"{card_goal}. {chief.ACT_GUARD}"
+    composed = f"{card_goal}. {chief_sheet.ACT_GUARD}"
     assert chief_reflect.with_notes(composed, ["Send the receipt to the shop."], scope=card_goal) == composed
     assert "Send the receipt" in chief_reflect.with_notes(composed, ["Send the receipt to the shop."])
     three = chief_reflect.notes([f"try {i}" for i in range(5)], "compare desks").splitlines()

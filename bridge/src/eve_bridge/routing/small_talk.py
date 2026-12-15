@@ -14,7 +14,7 @@ owner asked for the simplest one instead: "can we just route to haiku only for s
 3. **One Haiku call** (``ask``): eve's voice and the one message, no history, no clock, plain text out, MAX_TOKENS,
    no thinking, TIMEOUT_S. An error, a timeout, an empty or cut reply: the brain answers, as it always did.
 
-PRE-REGISTERED BAR (docs/small-talk-gates.md S3b, written before the v2 blind set existed): on a fresh blind set,
+PRE-REGISTERED BAR (docs/history/small-talk-gates.md S3b, written before the v2 blind set existed): on a fresh blind set,
 needs_brain answered by the lane = 0; judge yes = 0; small_talk coverage >= 70%; p50 <= 1.8 s, p95 <= 3.0 s;
 provider errors 0. SHIPPED is True only after tools/small_talk_eval.py prints SMALL_TALK_BAR_OK on it.
 

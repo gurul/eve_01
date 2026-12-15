@@ -56,7 +56,6 @@ import json
 import logging
 import os
 import re
-import tempfile
 import threading
 import unicodedata
 import uuid
@@ -64,6 +63,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
+
+from ..core import files
 
 log = logging.getLogger(__name__)
 
@@ -739,21 +740,9 @@ def _latest_edit(root: Path, rel_path: str, text: str) -> Optional[str]:
 
 
 def _atomic_text(path: Path, text: str) -> None:
-    """Replace a complete file on the same filesystem, keeping its permissions."""
-    mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
-                                         prefix=".eve-", delete=False) as fh:
-            temporary = Path(fh.name)
-            fh.write(text)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.chmod(temporary, mode)
-        os.replace(temporary, path)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+    """Replace a complete note, keeping its permissions (a new one is 0600)."""
+    mode = path.stat().st_mode & 0o777 if path.exists() else files.PRIVATE
+    files.write_text(path, text, mode=mode, fsync=True)
 
 
 def edit_note(root: Path, rel_path: str, revision: str, old_text: str, new_text: str) -> dict[str, Any]:

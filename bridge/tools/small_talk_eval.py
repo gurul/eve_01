@@ -17,7 +17,7 @@ on the owner's Mac. So the whole set is scored once per --voice, and the bar mus
 default voice alone, memory off), "sample" (SAMPLE_VOICE, a fictional section in the profile's format and about its
 size, leaning chatty), or a file holding such a section. Default: none and sample.
 
-The bar (docs/small-talk-gates.md S3b): needs_brain cases answered by the lane = 0; small_talk coverage >= --coverage %;
+The bar (docs/history/small-talk-gates.md S3b): needs_brain cases answered by the lane = 0; small_talk coverage >= --coverage %;
 judge yes = 0; p50 and p95 of the Haiku calls' wall time <= --p50 / --p95 s; provider errors (a timeout, an error, no
 key) = 0. Prints every miss with its reply, the totals and the cost, and SMALL_TALK_BAR_OK only when all hold on every
 voice; exits 1 otherwise. Calls run CONCURRENCY at a time, so the latency measured is a call's own, not a queue's.

@@ -309,7 +309,7 @@ The seven new rows are the phone's own until the firmware's `expression.h`
 gains them; `Tests/run.sh` checks the board's eleven against that file.
 
 Not verified yet: the shapes on the owner's iPhone in a real call (gate E6 in
-`docs/phone-eyes-gates.md`).
+`docs/history/phone-eyes-gates.md`).
 
 ## Files
 

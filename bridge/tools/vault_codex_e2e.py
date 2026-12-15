@@ -1,4 +1,4 @@
-"""Live end-to-end check (docs/vault-gates.md V11): a real Codex computer task signs in to a local page with a
+"""Live end-to-end check (docs/history/vault-gates.md V11): a real Codex computer task signs in to a local page with a
 vault item, and the page's server receives exactly the saved password, which Codex never saw.
 
 The vault is a throwaway index and keychain file (never the owner's). The page posts its form to this script's

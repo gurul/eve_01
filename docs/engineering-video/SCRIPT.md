@@ -1,5 +1,8 @@
 # eve, engineered: script
 
+> A record of the film as made on 2026-09-28. The paths, models and the Lean proofs it cites are
+> from that day; many have moved or gone since ([where the code lives](../code-layout.md)).
+
 A technical breakdown of eve for engineers, rendered by the `EveEngineering` Remotion
 composition. Length 9:27 (17,019 frames at 30 fps), 1920×1080.
 

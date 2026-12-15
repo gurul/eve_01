@@ -1,4 +1,4 @@
-"""Who may use eve lite's web app: the Mac's own browser and each paired phone or laptop (docs/plans/eve-lite.md M4).
+"""Who may use eve lite's web app: the Mac's own browser and each paired phone or laptop (docs/lite.md).
 
 * **Cookies.** ``eve_mac`` on the Mac's own page and ``eve_dev`` on the LAN door. A cookie is scoped by host, not
   by port, so the two listeners need two names. Both are HttpOnly and SameSite=Strict and last 400 days (MAX_AGE,
@@ -21,12 +21,10 @@ Secrets are compared in constant time, never logged, and never kept: tokens are 
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import hmac
 import json
 import logging
-import os
 import re
 import secrets
 import threading
@@ -35,6 +33,8 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Optional
+
+from ..core import files
 
 log = logging.getLogger(__name__)
 
@@ -143,26 +143,6 @@ def _row(raw: Any) -> Optional[dict[str, Any]]:
         return None
     return {"id": dev_id, "label": _text(raw.get("label")), "host": _text(raw.get("host")),
             "door": _door(raw.get("door")), "sha256": digest, "created": created, "last_seen": seen}
-
-
-def _write_private(path: Path, data: bytes) -> None:
-    """Write ``data`` to ``path`` atomically and owner-only (0600), whatever the umask."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.tmp")
-    with contextlib.suppress(FileNotFoundError):
-        tmp.unlink()
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    try:
-        with os.fdopen(fd, "wb") as f:
-            os.fchmod(f.fileno(), 0o600)
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            tmp.unlink()
-        raise
 
 
 class Devices:
@@ -293,7 +273,8 @@ class Devices:
 
     def _write(self, rows: list[dict[str, Any]]) -> None:
         body = json.dumps({"version": 1, "devices": rows}, indent=2) + "\n"
-        _write_private(self.path, body.encode())
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        files.write_bytes(self.path, body.encode(), fsync=True)
         self._file = self._stat()
         self._read_once = True
 

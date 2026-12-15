@@ -14,7 +14,9 @@ from typing import Any
 
 import pytest
 
-from eve_bridge.services.watch import FetchError, RateLimiter, WatchConfig, Watcher
+from eve_bridge.services.page_fetch import FetchError
+from eve_bridge.services.watch import WatchConfig, Watcher
+from eve_bridge.services.watch_limits import RateLimiter
 
 YAHOO = "finance.yahoo.com"
 

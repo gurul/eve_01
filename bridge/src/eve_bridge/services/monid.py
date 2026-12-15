@@ -23,7 +23,6 @@ result count, ms, cost), never the query and never the key.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
@@ -34,6 +33,8 @@ import threading
 import time
 from datetime import datetime
 from typing import Any, Callable, Mapping, Optional
+
+from ..core import files
 
 log = logging.getLogger(__name__)
 
@@ -204,12 +205,12 @@ def _load(day: str) -> None:
         return
     _LOADED.add(day)
     try:
-        saved = json.loads(_count_path().read_text())
-        if isinstance(saved, dict) and saved.get("day") == day:
+        saved = files.read_dict(_count_path())
+        if saved.get("day") == day:
             used = _USED.setdefault(day, {"runs": 0, "usd": 0.0})
             used["runs"] = max(used["runs"], int(saved.get("runs") or 0))
             used["usd"] = max(used["usd"], float(saved.get("usd") or 0.0))
-    except (OSError, ValueError, TypeError):
+    except (ValueError, TypeError):
         pass
 
 
@@ -218,10 +219,8 @@ def _save(day: str) -> None:
     try:
         path = _count_path()
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
         used = _USED.get(day, {"runs": 0, "usd": 0.0})
-        tmp.write_text(json.dumps({"day": day, "runs": int(used["runs"]), "usd": round(used["usd"], 6)}))
-        tmp.replace(path)
+        files.write_text(path, json.dumps({"day": day, "runs": int(used["runs"]), "usd": round(used["usd"], 6)}))
     except OSError as e:
         log.warning("monid: could not save today's run count (%s)", type(e).__name__)
 
@@ -368,16 +367,6 @@ def balance(environ: Optional[Mapping[str, str]] = None, runner: Optional[Runner
     if usd is None:
         return {"ok": False, "reason": "monid sent no balance"}
     return {"ok": True, "usd": usd, "held_usd": held or 0.0}
-
-
-async def arun(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    """``run`` off the event loop."""
-    return await asyncio.to_thread(run, *args, **kwargs)
-
-
-async def abalance(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    """``balance`` off the event loop."""
-    return await asyncio.to_thread(balance, *args, **kwargs)
 
 
 # ---- the web search fallback ---------------------------------------------------------------------------------

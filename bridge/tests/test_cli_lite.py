@@ -1,4 +1,4 @@
-"""eve lite's command line (cli.py, docs/plans/eve-lite.md WP-10), and full eve's beside it.
+"""eve lite's command line (cli.py, docs/lite.md), and full eve's beside it.
 
 * The profile: cli.main applies EVE_PROFILE right after the env file; a value that is neither full nor lite exits 78
   before any command runs. Under lite the command line is eve lite's alone (a positive set), and full eve's is as it
@@ -45,8 +45,13 @@ import pytest
 
 from eve_bridge import cli
 from eve_bridge import daemon as daemon_mod
+from eve_bridge.commands import lite as lite_cmd
+from eve_bridge.commands import lite_common as common_cmd
+from eve_bridge.commands import lite_doctor as doctor_cmd
+from eve_bridge.commands import lite_uninstall as uninstall_cmd
+from eve_bridge.commands import lite_web as web_cmd
+from eve_bridge.commands import memory as memory_cmd
 from eve_bridge.core import _service_launchd, installer, ipc, profile, service
-from eve_bridge.core import update as update_mod
 from eve_bridge.lite import lite, lite_web, web_auth
 
 CANARY = "CANARY-NOT-A-KEY-7f3c"          # a one-time code and a key that are not token-shaped (AGENTS rule 2)
@@ -106,12 +111,12 @@ def sock() -> Iterator[Path]:
 
 @pytest.fixture
 def fast(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(cli, "IPC_POLL_SECS", 0.01)
+    monkeypatch.setattr(web_cmd, "IPC_POLL_SECS", 0.01)
 
 
 @pytest.fixture
 def keep_logging() -> Iterator[None]:
-    """cli._run_daemon and lite.setup_logging configure the root logger: put it back afterwards."""
+    """commands/daemon.py's _run_daemon and lite.setup_logging configure the root logger: put it back afterwards."""
     root = logging.getLogger()
     level, handlers = root.level, list(root.handlers)
     try:
@@ -264,7 +269,7 @@ def test_full_eves_command_line_has_none_of_eve_lites_commands(full_env: Path,
 
 
 @pytest.mark.parametrize("command", ["celebrate", "species", "diag", "hud", "unpair", "key-check", "ears-check",
-                                     "move", "head-cal", "link", "notify", "apps", "telegram-check", "check-update",
+                                     "move", "head-cal", "link", "notify", "apps", "telegram-check",
                                      "audit", "learning", "lights", "codex-home", "chrome-profile", "vault", "app"])
 def test_eve_lites_command_line_has_none_of_full_eves_others(lite_env: Path, command: str,
                                                              capsys: pytest.CaptureFixture[str]) -> None:
@@ -276,7 +281,7 @@ def test_eve_lites_command_line_has_none_of_full_eves_others(lite_env: Path, com
 
 def test_eve_lites_commands_are_its_own(lite_env: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """The positive set, and that full eve's status (its hooks and its agent) is not what lite's runs."""
-    parser, _ = cli._lite_parser()
+    parser, _ = lite_cmd._lite_parser()
     choices = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices
     assert list(choices) == ["daemon", "install", "uninstall", "status", "update", "web", "doctor", "lite", "memory"]
     assert cli.main([]) == 1
@@ -284,9 +289,9 @@ def test_eve_lites_commands_are_its_own(lite_env: Path, capsys: pytest.CaptureFi
 
 
 def test_web_open_takes_the_seconds_the_installer_gives_it() -> None:
-    parser, _ = cli._lite_parser()
+    parser, _ = lite_cmd._lite_parser()
     assert parser.parse_args(["web", "open", "--wait", "90"]).wait == 90.0
-    assert parser.parse_args(["web", "open"]).wait == cli.WEB_OPEN_WAIT_SECS
+    assert parser.parse_args(["web", "open"]).wait == web_cmd.WEB_OPEN_WAIT_SECS
     for bad in ("-1", "nan", "inf", "soon"):
         with pytest.raises(SystemExit):
             parser.parse_args(["web", "open", "--wait", bad])
@@ -372,7 +377,7 @@ def test_web_open_signs_the_browser_in_and_never_shows_the_code(
     os.environ["EVE_BRIDGE_SOCK"] = str(sock)
     daemon = Daemon()
     browser = Browser(_signs_in(daemon))
-    monkeypatch.setattr(cli, "_open_in_browser", browser)
+    monkeypatch.setattr(web_cmd, "_open_in_browser", browser)
     caplog.set_level(logging.DEBUG)
     with serving(daemon, sock):
         assert cli.main(["web", "open", "--wait", "5"]) == 0
@@ -400,7 +405,7 @@ def test_web_open_through_lite_daemons_own_ipc(lite_env: Path, sock: Path, fast:
     daemon = lite.LiteDaemon(socket_path=str(sock))
     daemon.local = SimpleNamespace(running=True, port=PORT)       # the Mac's page, up on its port
     browser = Browser(daemon.mac_login.consume)
-    monkeypatch.setattr(cli, "_open_in_browser", browser)
+    monkeypatch.setattr(web_cmd, "_open_in_browser", browser)
     caplog.set_level(logging.DEBUG)
     with serving(daemon.handle_ipc, sock):
         assert cli.main(["web", "open", "--wait", "5"]) == 0
@@ -417,7 +422,7 @@ def test_web_open_waits_for_a_page_that_is_starting(lite_env: Path, sock: Path, 
                                                     monkeypatch: pytest.MonkeyPatch) -> None:
     os.environ["EVE_BRIDGE_SOCK"] = str(sock)
     daemon = Daemon(page_down=3)
-    monkeypatch.setattr(cli, "_open_in_browser", Browser(_signs_in(daemon)))
+    monkeypatch.setattr(web_cmd, "_open_in_browser", Browser(_signs_in(daemon)))
     with serving(daemon, sock):
         assert cli.main(["web", "open", "--wait", "5"]) == 0
     assert daemon.events()[:4] == ["web_login"] * 4
@@ -428,7 +433,7 @@ def test_web_open_says_why_when_the_page_stays_down(lite_env: Path, sock: Path, 
                                                     capsys: pytest.CaptureFixture[str]) -> None:
     os.environ["EVE_BRIDGE_SOCK"] = str(sock)
     daemon = Daemon(page_down=10_000)
-    monkeypatch.setattr(cli, "_open_in_browser", lambda path: pytest.fail("a page was opened"))
+    monkeypatch.setattr(web_cmd, "_open_in_browser", lambda path: pytest.fail("a page was opened"))
     with serving(daemon, sock):
         assert cli.main(["web", "open", "--wait", "0.3"]) == 1
     assert lite.PAGE_DOWN in capsys.readouterr().err
@@ -441,12 +446,12 @@ def test_web_open_waits_for_a_loaded_service_then_says_eve_is_not_answering(
     """launchd has eve lite (just installed, or restarting into a sign-in) but nothing answers yet: it waits."""
     os.environ["EVE_BRIDGE_SOCK"] = str(sock)
     monkeypatch.setattr(_service_launchd, "lite_loaded", lambda: True)
-    monkeypatch.setattr(cli, "_open_in_browser", lambda path: pytest.fail("a page was opened"))
+    monkeypatch.setattr(web_cmd, "_open_in_browser", lambda path: pytest.fail("a page was opened"))
     started = time.monotonic()
     assert cli.main(["web", "open", "--wait", "0.4"]) == 1
     assert time.monotonic() - started >= 0.4
     captured = capsys.readouterr()
-    assert captured.out == "" and cli.LITE_NOT_ANSWERING in captured.err
+    assert captured.out == "" and common_cmd.LITE_NOT_ANSWERING in captured.err
     assert _pages(lite_env) == []
 
 
@@ -464,7 +469,7 @@ def test_web_open_does_not_wait_for_an_eve_that_is_not_coming(lite_env: Path, so
     started = time.monotonic()
     assert cli.main(["web", "open", "--wait", "30"]) == 1
     assert time.monotonic() - started < 5 and loaded == [False]
-    assert cli.LITE_NOT_LOADED in capsys.readouterr().err
+    assert web_cmd.LITE_NOT_LOADED in capsys.readouterr().err
     assert _pages(lite_env) == []
 
 
@@ -474,7 +479,7 @@ def test_web_open_asks_launchd_only_when_nothing_answers(lite_env: Path, sock: P
     os.environ["EVE_BRIDGE_SOCK"] = str(sock)
     monkeypatch.setattr(_service_launchd, "lite_loaded", lambda: pytest.fail("launchd was asked"))
     daemon = Daemon(page_down=2)
-    monkeypatch.setattr(cli, "_open_in_browser", Browser(_signs_in(daemon)))
+    monkeypatch.setattr(web_cmd, "_open_in_browser", Browser(_signs_in(daemon)))
     with serving(daemon, sock):
         assert cli.main(["web", "open", "--wait", "5"]) == 0
 
@@ -486,10 +491,10 @@ def test_web_open_refuses_an_answer_that_is_not_a_code_and_a_port(lite_env: Path
                                                                   monkeypatch: pytest.MonkeyPatch,
                                                                   capsys: pytest.CaptureFixture[str]) -> None:
     os.environ["EVE_BRIDGE_SOCK"] = str(sock)
-    monkeypatch.setattr(cli, "_open_in_browser", lambda path: pytest.fail("a page was opened"))
+    monkeypatch.setattr(web_cmd, "_open_in_browser", lambda path: pytest.fail("a page was opened"))
     with serving(Daemon(code=code, port=port), sock):
         assert cli.main(["web", "open", "--wait", "1"]) == 1
-    assert cli.LITE_NO_CODE in capsys.readouterr().err
+    assert web_cmd.LITE_NO_CODE in capsys.readouterr().err
     assert _pages(lite_env) == []
 
 
@@ -499,11 +504,11 @@ def test_web_open_deletes_the_page_when_the_code_runs_out(lite_env: Path, sock: 
     os.environ["EVE_BRIDGE_SOCK"] = str(sock)
     monkeypatch.setattr(web_auth, "LOGIN_SECS", 0.3)
     browser = Browser()                                            # opens the page, never signs in
-    monkeypatch.setattr(cli, "_open_in_browser", browser)
+    monkeypatch.setattr(web_cmd, "_open_in_browser", browser)
     with serving(Daemon(), sock):
         assert cli.main(["web", "open", "--wait", "1"]) == 0
     out, err = capsys.readouterr()
-    assert out.startswith("eve is open in your browser:") and cli.LITE_LOGIN_UNUSED in err
+    assert out.startswith("eve is open in your browser:") and web_cmd.LITE_LOGIN_UNUSED in err
     assert browser.paths and not Path(browser.paths[0]).exists()
 
 
@@ -512,11 +517,11 @@ def test_web_open_deletes_the_page_when_no_browser_opens(lite_env: Path, sock: P
                                                          capsys: pytest.CaptureFixture[str]) -> None:
     os.environ["EVE_BRIDGE_SOCK"] = str(sock)
     browser = Browser(opens=False)
-    monkeypatch.setattr(cli, "_open_in_browser", browser)
+    monkeypatch.setattr(web_cmd, "_open_in_browser", browser)
     with serving(Daemon(), sock):
         assert cli.main(["web", "open", "--wait", "1"]) == 1
     out, err = capsys.readouterr()
-    assert out == "" and cli.LITE_NO_BROWSER in err
+    assert out == "" and web_cmd.LITE_NO_BROWSER in err
     assert browser.paths and not Path(browser.paths[0]).exists()
 
 
@@ -524,12 +529,12 @@ def test_web_open_deletes_the_page_on_ctrl_c(lite_env: Path, sock: Path, fast: N
                                              monkeypatch: pytest.MonkeyPatch) -> None:
     os.environ["EVE_BRIDGE_SOCK"] = str(sock)
     browser = Browser()
-    monkeypatch.setattr(cli, "_open_in_browser", browser)
+    monkeypatch.setattr(web_cmd, "_open_in_browser", browser)
 
     def interrupted(*args: Any) -> bool:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(cli, "_login_used", interrupted)
+    monkeypatch.setattr(web_cmd, "_login_used", interrupted)
     with serving(Daemon(), sock), pytest.raises(KeyboardInterrupt):
         cli.main(["web", "open", "--wait", "1"])
     assert browser.paths and not Path(browser.paths[0]).exists()
@@ -543,7 +548,7 @@ def test_sigterm_and_sighup_end_web_open_through_its_cleanup() -> None:
         cleaned = []
         with pytest.raises(SystemExit) as stop:
             try:
-                with cli._stop_on_signals():
+                with web_cmd._stop_on_signals():
                     os.kill(os.getpid(), sig)
                     time.sleep(5)                                 # the handler raises at the next instruction
             finally:
@@ -554,7 +559,7 @@ def test_sigterm_and_sighup_end_web_open_through_its_cleanup() -> None:
 
 def test_the_login_page_goes_on_at_once_and_keeps_no_history() -> None:
     url = f"http://localhost:{PORT}/#login={CANARY}"
-    page = cli._login_page(url).decode()
+    page = web_cmd._login_page(url).decode()
     assert f'<meta http-equiv="refresh" content="0; url={url}">' in page
     assert f'location.replace("{url}")' in page
     assert '<meta name="referrer" content="no-referrer">' in page
@@ -562,7 +567,7 @@ def test_the_login_page_goes_on_at_once_and_keeps_no_history() -> None:
 
 def test_the_page_goes_in_this_users_own_temporary_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TMPDIR", str(tmp_path))
-    assert cli._user_tmp() == str(tmp_path)
+    assert web_cmd._user_tmp() == str(tmp_path)
     if sys.platform != "darwin":
         return
     for unset in (None, str(tmp_path / "gone")):                  # no TMPDIR (launchd, AppleScript), or a stale one
@@ -570,14 +575,14 @@ def test_the_page_goes_in_this_users_own_temporary_folder(tmp_path: Path, monkey
             monkeypatch.delenv("TMPDIR")
         else:
             monkeypatch.setenv("TMPDIR", unset)
-        mine = cli._user_tmp()
+        mine = web_cmd._user_tmp()
         assert mine and mine != "/tmp" and Path(mine).is_dir()
         st = os.stat(mine)
         assert st.st_uid == os.getuid() and stat.S_IMODE(st.st_mode) & 0o077 == 0
 
 
 def _launch_services(home: Path, handlers: list[dict[str, Any]]) -> None:
-    path = home / cli.LAUNCH_SERVICES
+    path = home / web_cmd.LAUNCH_SERVICES
     path.parent.mkdir(parents=True, exist_ok=True)
     import plistlib
 
@@ -590,20 +595,20 @@ def test_the_page_opens_in_the_default_browser_by_its_bundle_id(tmp_path: Path,
     fake = Programs()
     monkeypatch.setattr(subprocess, "run", fake)
     page = str(tmp_path / "eve-open-x.html")
-    assert cli._default_browser() is None and cli._open_in_browser(page)
-    assert fake.calls == [[cli.OPEN, page]]                         # no record: Safari, the default
+    assert web_cmd._default_browser() is None and web_cmd._open_in_browser(page)
+    assert fake.calls == [[web_cmd.OPEN, page]]                         # no record: Safari, the default
     _launch_services(tmp_path, [{"LSHandlerURLScheme": "mailto", "LSHandlerRoleAll": "com.apple.mail"},
                                 {"LSHandlerURLScheme": "http", "LSHandlerRoleAll": "com.google.chrome"}])
     fake.calls.clear()
-    assert cli._default_browser() == "com.google.chrome" and cli._open_in_browser(page)
-    assert fake.calls == [[cli.OPEN, "-b", "com.google.chrome", page]]
+    assert web_cmd._default_browser() == "com.google.chrome" and web_cmd._open_in_browser(page)
+    assert fake.calls == [[web_cmd.OPEN, "-b", "com.google.chrome", page]]
     fake.calls.clear()
     fake.fail = ("/usr/bin/open -b",)                              # that browser is gone: plain open
-    assert cli._open_in_browser(page)
-    assert fake.calls == [[cli.OPEN, "-b", "com.google.chrome", page], [cli.OPEN, page]]
+    assert web_cmd._open_in_browser(page)
+    assert fake.calls == [[web_cmd.OPEN, "-b", "com.google.chrome", page], [web_cmd.OPEN, page]]
     fake.calls.clear()
     fake.fail = ("/usr/bin/open",)
-    assert not cli._open_in_browser(page)
+    assert not web_cmd._open_in_browser(page)
 
 
 @pytest.mark.parametrize("bundle", ["-a", "--args", "not a bundle", "nodots", "", 42])
@@ -611,9 +616,9 @@ def test_a_browser_record_that_is_no_bundle_id_is_not_passed_to_open(tmp_path: P
                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     _launch_services(tmp_path, [{"LSHandlerURLScheme": "http", "LSHandlerRoleAll": bundle}])
-    assert cli._default_browser() is None
-    (tmp_path / cli.LAUNCH_SERVICES).write_bytes(b"not a plist")
-    assert cli._default_browser() is None
+    assert web_cmd._default_browser() is None
+    (tmp_path / web_cmd.LAUNCH_SERVICES).write_bytes(b"not a plist")
+    assert web_cmd._default_browser() is None
 
 
 # ---- install, uninstall, update -------------------------------------------------------------------------------------
@@ -625,7 +630,7 @@ def test_lite_install_says_the_hooks_step_is_not_used(lite_env: Path, monkeypatc
     assert cli.main(["install"]) == 0
     assert cli.main(["uninstall"]) == 0
     out = capsys.readouterr().out
-    assert cli.LITE_NO_HOOKS in out and cli.LITE_NO_HOOKS_GONE in out
+    assert lite_cmd.LITE_NO_HOOKS in out and lite_cmd.LITE_NO_HOOKS_GONE in out
 
 
 def test_lite_install_service_installs_eve_lites_unit_only(lite_env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -649,17 +654,16 @@ def test_lite_install_service_is_for_a_mac(lite_env: Path, monkeypatch: pytest.M
 
 
 @pytest.mark.parametrize("words", [["update"], ["update", "-y"]])
-def test_lite_update_refuses_with_the_install_line(lite_env: Path, words: list[str], monkeypatch: pytest.MonkeyPatch,
+def test_lite_update_refuses_with_the_install_line(lite_env: Path, words: list[str],
                                                    capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setattr(update_mod, "run_update", lambda **k: pytest.fail("a git self-update ran in eve lite"))
     assert cli.main(words) == 2
     err = capsys.readouterr().err
-    assert cli.LITE_INSTALL_LINE in err and "does not update itself" in err
+    assert lite_cmd.LITE_INSTALL_LINE in err and "does not update itself" in err
 
 
 def test_lite_memory_forget_is_the_memory_stores_own(lite_env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[Any] = []
-    monkeypatch.setattr(cli, "_run_memory_store", lambda args: seen.append(args) or 0)
+    monkeypatch.setattr(memory_cmd, "_run_memory_store", lambda args: seen.append(args) or 0)
     assert cli.main(["memory", "forget", "blue pot"]) == 0
     assert seen[0].memory_cmd == "forget" and seen[0].query == "blue pot"
     with pytest.raises(SystemExit):
@@ -796,7 +800,7 @@ def test_a_refusal_that_reads_as_a_key_is_never_echoed(lite_env: Path, sock: Pat
     with serving(Daemon(answers={"lan": {"ok": False, "error": leak}}), sock):
         assert cli.main(["web", "lan", "on"]) == 1
     err = capsys.readouterr().err
-    assert leak not in err and cli.LITE_REFUSED in err
+    assert leak not in err and common_cmd.LITE_REFUSED in err
 
 
 def test_web_commands_say_so_when_eve_is_not_running(lite_env: Path, sock: Path,
@@ -804,7 +808,7 @@ def test_web_commands_say_so_when_eve_is_not_running(lite_env: Path, sock: Path,
     os.environ["EVE_BRIDGE_SOCK"] = str(sock)
     for words in (["web", "devices"], ["web", "revoke", "all"], ["web", "lan", "on"]):
         assert cli.main(words) == 1
-        assert cli.LITE_NOT_ANSWERING in capsys.readouterr().err
+        assert common_cmd.LITE_NOT_ANSWERING in capsys.readouterr().err
 
 
 # ---- doctor ---------------------------------------------------------------------------------------------------------
@@ -858,12 +862,12 @@ def test_doctor_on_a_healthy_install_finds_nothing_to_fix(lite_env: Path, sock: 
     _healthy(lite_env, monkeypatch)
     rc, out = _doctor(sock, HEALTHY, capsys)
     assert rc == 0, out
-    assert out.splitlines()[-1] == "Nothing to fix." and cli.FIX not in out
+    assert out.splitlines()[-1] == "Nothing to fix." and doctor_cmd.FIX not in out
     marks = _marks(out)
-    assert {label for label, mark in marks.items() if mark == cli.OK} == {
+    assert {label for label, mark in marks.items() if mark == doctor_cmd.OK} == {
         "profile", "login service", "eve", "OpenRouter", "Composio", "the Mac's page", "phone access",
         "Local Network", "voice", "firewall", "web page", "private files"}
-    assert {label for label, mark in marks.items() if mark == cli.INFO} == {
+    assert {label for label, mark in marks.items() if mark == doctor_cmd.INFO} == {
         f"Python {sys.version.split()[0]}", "Xcode's command line tools"}
     assert f"http://localhost:{PORT}" in out and CANARY not in out
 
@@ -876,7 +880,7 @@ def test_doctor_reports_a_turned_down_openrouter_key(lite_env: Path, sock: Path,
     _healthy(lite_env, monkeypatch)
     rc, out = _doctor(sock, {**HEALTHY, "openrouter_rejected": True}, capsys)
     assert rc == 1
-    assert _marks(out)["OpenRouter"] == cli.FIX
+    assert _marks(out)["OpenRouter"] == doctor_cmd.FIX
     assert "turned down" in out and "Sign in with OpenRouter again" in out
     assert out.splitlines()[-1] == "1 to fix, marked !!."
 
@@ -888,7 +892,7 @@ def test_doctor_reports_a_blocked_local_network(lite_env: Path, sock: Path, monk
     _healthy(lite_env, monkeypatch)
     rc, out = _doctor(sock, {**HEALTHY, "local_network": "blocked"}, capsys)
     assert rc == 1
-    assert _marks(out)["Local Network"] == cli.FIX
+    assert _marks(out)["Local Network"] == doctor_cmd.FIX
     assert "Local Network: blocked" in out and "Privacy & Security, Local Network" in out
     assert out.splitlines()[-1] == "1 to fix, marked !!."
 
@@ -899,7 +903,7 @@ def test_doctor_names_what_the_firewall_refused(lite_env: Path, sock: Path, monk
     _healthy(lite_env, monkeypatch)
     rc, out = _doctor(sock, {**HEALTHY, "firewall": {"exec:git": 2, "path:~/Documents": 1}}, capsys)
     assert rc == 0
-    assert "firewall: refused git (2), ~/Documents (1)." in out and _marks(out)["firewall"] == cli.INFO
+    assert "firewall: refused git (2), ~/Documents (1)." in out and _marks(out)["firewall"] == doctor_cmd.INFO
 
 
 def test_doctor_with_eve_down_says_where_to_look(lite_env: Path, sock: Path, monkeypatch: pytest.MonkeyPatch,
@@ -908,7 +912,7 @@ def test_doctor_with_eve_down_says_where_to_look(lite_env: Path, sock: Path, mon
     _healthy(lite_env, monkeypatch)
     rc, out = _doctor(sock, None, capsys)
     assert rc == 1
-    assert "eve: not answering on this Mac" in out and _marks(out)["OpenRouter"] == cli.OK   # read from the env file
+    assert "eve: not answering on this Mac" in out and _marks(out)["OpenRouter"] == doctor_cmd.OK   # read from the env file
     assert "Local Network" not in out                                  # only eve itself knows
 
 
@@ -925,7 +929,7 @@ def test_doctor_finds_what_is_wrong_on_this_mac(lite_env: Path, sock: Path, monk
     rc, out = _doctor(sock, HEALTHY, capsys)
     assert rc == 1
     marks = _marks(out)
-    assert marks["profile"] == marks["private files"] == marks["web page"] == cli.FIX
+    assert marks["profile"] == marks["private files"] == marks["web page"] == doctor_cmd.FIX
     assert "~/.config/eve-bridge/env, ~/.config/eve-bridge/web-tls/ca.key" in out
     assert f"full eve's login service is installed for this user ({FULL_LABEL})" in out
     assert out.splitlines()[-1] == "4 to fix, marked !!." and CANARY not in out
@@ -957,7 +961,7 @@ def _installed(home: Path, *, env: Optional[str] = f"EVE_PROFILE=lite\nOPENROUTE
     """eve lite installed in ``home``, as install-lite.sh leaves it, with a memory to keep or delete."""
     p = {"plist": _service_launchd.lite_plist_path(), "lite_home": home / ".eve-lite",
          "log": home / "Library" / "Logs" / "eve-lite.log", "app": home / "Applications" / "Eve.app",
-         "env": home / ".config" / "eve-bridge" / "env", "kept": home / ".config" / "eve-bridge" / cli.LITE_KEPT,
+         "env": home / ".config" / "eve-bridge" / "env", "kept": home / ".config" / "eve-bridge" / uninstall_cmd.LITE_KEPT,
          "memory": home / ".config" / "eve-bridge" / "memory" / "notes.md",
          "full": _service_launchd.agent_path(FULL_LABEL)}
     p["plist"].parent.mkdir(parents=True, exist_ok=True)
@@ -1004,7 +1008,7 @@ def test_lite_uninstall_keeps_the_memory_on_no_and_the_installer_takes_the_folde
     p = _installed(lite_env)
     programs.script = _eve_app_script(lite_env)
     asked: list[str] = []
-    assert cli._lite_uninstall(dry_run=False, ask=lambda q: asked.append(q) or "n") == 0
+    assert uninstall_cmd._lite_uninstall(dry_run=False, ask=lambda q: asked.append(q) or "n") == 0
     assert len(asked) == 1 and "~/.config/eve-bridge" in asked[0]
     for gone in ("plist", "lite_home", "log", "app"):
         assert not os.path.lexists(p[gone]), gone
@@ -1029,7 +1033,7 @@ def test_lite_uninstall_keeps_the_memory_on_no_and_the_installer_takes_the_folde
 @needs_installer
 def test_lite_uninstall_of_an_env_file_holding_only_the_profile(lite_env: Path, programs: Programs) -> None:
     p = _installed(lite_env, env="EVE_PROFILE=lite\n", app=False)
-    assert cli._lite_uninstall(dry_run=False, ask=lambda q: "") == 0
+    assert uninstall_cmd._lite_uninstall(dry_run=False, ask=lambda q: "") == 0
     assert not p["env"].exists()
     assert "env_sha256=none" in p["kept"].read_text().splitlines()
     assert "is not from a release" in _installer(lite_env, "--dry-run").stderr
@@ -1039,7 +1043,7 @@ def test_lite_uninstall_deletes_the_memory_on_yes(lite_env: Path, programs: Prog
                                                   capsys: pytest.CaptureFixture[str]) -> None:
     p = _installed(lite_env)
     programs.script = _eve_app_script(lite_env)
-    assert cli._lite_uninstall(dry_run=False, ask=lambda q: "yes") == 0
+    assert uninstall_cmd._lite_uninstall(dry_run=False, ask=lambda q: "yes") == 0
     assert not (lite_env / ".config" / "eve-bridge").exists()
     for gone in ("plist", "lite_home", "log", "app"):
         assert not os.path.lexists(p[gone]), gone
@@ -1050,7 +1054,7 @@ def test_lite_uninstall_with_no_terminal_keeps_the_memory(lite_env: Path, progra
                                                           monkeypatch: pytest.MonkeyPatch) -> None:
     p = _installed(lite_env)
     monkeypatch.setattr(sys, "stdin", io.StringIO("yes\n"))         # not a terminal: never read
-    assert cli._lite_uninstall(dry_run=False) == 0
+    assert uninstall_cmd._lite_uninstall(dry_run=False) == 0
     assert p["memory"].exists() and p["kept"].exists()
 
 
@@ -1058,7 +1062,7 @@ def test_lite_uninstall_beside_full_eve_never_offers_the_folder(lite_env: Path, 
                                                                 capsys: pytest.CaptureFixture[str]) -> None:
     p = _installed(lite_env, env=f"EVE_PROFILE=lite\nEVE_MEMORY=1\nOPENROUTER_API_KEY={CANARY}\n", full=True)
     p["kept"].write_text("env_sha256=none\n")
-    assert cli._lite_uninstall(dry_run=False, ask=lambda q: pytest.fail("offered full eve's folder")) == 0
+    assert uninstall_cmd._lite_uninstall(dry_run=False, ask=lambda q: pytest.fail("offered full eve's folder")) == 0
     assert p["full"].read_bytes() == b"full eve's"
     assert p["env"].read_text() == f"EVE_MEMORY=1\nOPENROUTER_API_KEY={CANARY}\n"
     assert not p["kept"].exists() and p["memory"].exists()
@@ -1069,9 +1073,9 @@ def test_lite_uninstall_beside_full_eve_never_offers_the_folder(lite_env: Path, 
 def test_lite_uninstall_leaves_an_eve_app_it_did_not_make(lite_env: Path, programs: Programs) -> None:
     p = _installed(lite_env)
     programs.script = 'do shell script "open -a Notes"'
-    assert cli._lite_uninstall(dry_run=False, ask=lambda q: "n") == 0
+    assert uninstall_cmd._lite_uninstall(dry_run=False, ask=lambda q: "n") == 0
     assert p["app"].is_dir()
-    assert [cli.OSADECOMPILE, str(p["app"])] in programs.calls
+    assert [uninstall_cmd.OSADECOMPILE, str(p["app"])] in programs.calls
 
 
 def test_lite_uninstall_removes_links_not_what_they_point_to(lite_env: Path, tmp_path: Path,
@@ -1086,7 +1090,7 @@ def test_lite_uninstall_removes_links_not_what_they_point_to(lite_env: Path, tmp
     p["log"].unlink()
     p["log"].symlink_to(real_log)
     programs.script = _eve_app_script(lite_env)
-    assert cli._lite_uninstall(dry_run=False, ask=lambda q: "n") == 0
+    assert uninstall_cmd._lite_uninstall(dry_run=False, ask=lambda q: "n") == 0
     assert not os.path.lexists(p["app"]) and not os.path.lexists(p["log"])
     assert (real_app / "Contents").is_dir() and real_log.read_text() == "someone's log\n"
 
@@ -1100,7 +1104,7 @@ def test_lite_uninstall_says_what_it_could_not_remove(lite_env: Path, programs: 
         raise PermissionError(1, "Operation not permitted")
 
     monkeypatch.setattr(shutil, "rmtree", refuse)                    # ~/.eve-lite stays
-    assert cli._lite_uninstall(dry_run=False, ask=lambda q: "n") == 1
+    assert uninstall_cmd._lite_uninstall(dry_run=False, ask=lambda q: "n") == 1
     captured = capsys.readouterr()
     assert "~/.eve-lite was not removed (PermissionError)" in captured.err
     assert not p["plist"].exists() and p["kept"].exists()          # the rest still went, and the folder was marked
@@ -1119,7 +1123,7 @@ def test_lite_uninstall_dry_run_writes_nothing_and_decides_as_the_installer(
     if state == "kept":
         p["kept"].write_text(f"env_sha256={hashlib.sha256(env.encode()).hexdigest()}\n")
     before = _tree(lite_env)
-    assert cli._lite_uninstall(dry_run=True) == 0
+    assert uninstall_cmd._lite_uninstall(dry_run=True) == 0
     assert _tree(lite_env) == before
     out = capsys.readouterr().out
     assert out.splitlines()[-1] == "Nothing was written."

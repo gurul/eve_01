@@ -9,7 +9,7 @@ from typing import Any, Optional
 
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, call, run_rig, settle, update
 
-from eve_bridge.chat.telegram import ON_IT_LINE, PROGRESS_DONE_LINE, STOPPED_LINE
+from eve_bridge.chat.lines import ON_IT_LINE, PROGRESS_DONE_LINE, STOPPED_LINE
 
 
 def test_a_typed_answer_reaches_the_outer_question_after_two_inner_ones_close() -> None:

@@ -32,7 +32,8 @@ from test_telegram import (
     update,
 )
 
-from eve_bridge.chat import share, telegram
+from eve_bridge.chat import lines as chat_lines
+from eve_bridge.chat import prompts, share, telegram
 from eve_bridge.routing import toolset_router
 from eve_bridge.services import apps_mcp
 
@@ -140,7 +141,7 @@ def test_off_never_asks_the_router_and_offers_every_toolset_as_before(tmp_path: 
     first = rig.create.requests[0]
     have = names(first)
     assert set(share.TOOL_NAMES) <= set(have)
-    assert "COMPOSIO_SEARCH_TOOLS" in have and telegram.APPS_BLOCK in first["instructions"]
+    assert "COMPOSIO_SEARCH_TOOLS" in have and prompts.APPS_BLOCK in first["instructions"]
     assert apps_mcp.OPEN_TOOL not in have                               # no direct app, so nothing to open
     assert share.INSTRUCTIONS in first["instructions"]
     # and the body is exactly what the pre-router builder writes (no lent block, the watch slot as it was)
@@ -171,7 +172,7 @@ def test_a_share_tool_called_while_closed_opens_share_and_runs(tmp_path: Path) -
     assert json.loads(second["input"][-1]["output"]).get("ok", True) is not False
     assert set(share.TOOL_NAMES) <= set(names(second)) and share.INSTRUCTIONS in second["instructions"]
     assert toolset_router.SHARE not in open_enum(second) if apps_mcp.OPEN_TOOL in names(second) else True
-    assert telegram.FAILED_LINE not in [t for _, t in rig.api.sent]
+    assert chat_lines.FAILED_LINE not in [t for _, t in rig.api.sent]
     assert rig.api.sent == [(OWNER, "Ana Lee, +1 (555) 010-0199.")]
 
 
@@ -185,10 +186,10 @@ def test_a_composio_tool_called_while_the_workspace_is_closed_runs_and_brings_it
     run_until(rig, requests=2)
     first, second = rig.create.requests
     assert not any(n.startswith("COMPOSIO") for n in names(first))
-    assert telegram.APPS_BLOCK not in first["instructions"]           # its block rides only with its tools
+    assert prompts.APPS_BLOCK not in first["instructions"]           # its block rides only with its tools
     assert open_enum(first) == [toolset_router.WORKSPACE]
     assert [n for n, _ in apps.executed] == ["COMPOSIO_MULTI_EXECUTE_TOOL"]
-    assert "COMPOSIO_SEARCH_TOOLS" in names(second) and telegram.APPS_BLOCK in second["instructions"]
+    assert "COMPOSIO_SEARCH_TOOLS" in names(second) and prompts.APPS_BLOCK in second["instructions"]
     assert rig.api.sent == [(OWNER, "Nothing new.")]
 
 

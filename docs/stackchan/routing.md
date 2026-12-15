@@ -1,9 +1,11 @@
 # Routing: who carries a request
 
 **Current daemon route (2026-09-22):** voice and Telegram `start_task` use
-`codex_computer.py` and Codex's installed Computer Use plugin. This page documents
-the retained legacy worker and its experiments; the daemon does not select it or
-fall back to it. See [the Codex integration](../codex-computer-use/README.md).
+`codex_computer.py` and Codex's installed Computer Use plugin
+([how a task is routed now](#how-a-computer-task-is-routed-now),
+[the Codex integration](../codex-computer-use/README.md)). Until 2026-09-22 a turn-by-turn planner on `gpt-6-astra` did this job; it was deleted on 2026-12-15, and
+its design and measurements are in [history](../history/desktop-planner.md). Where a measurement
+below says "the planner", it means that one.
 
 Codex is the only desktop executor. Holo, an opt-in alternative to Codex
 (`EVE_COMPUTER=holo`), was removed on 2026-09-30 at the owner's request; a
@@ -14,21 +16,96 @@ They are not interchangeable, and the first version of this work went wrong by t
 them as if they were. This page says what each one is, how it has to be asked, what was
 measured, and how a request finds its way to the cheapest one that can do it safely.
 
+- [How a computer task is routed now](#how-a-computer-task-is-routed-now)
 - [The engines, as individuals](#the-engines-as-individuals)
 - [Ask each one in its own idiom](#ask-each-one-in-its-own-idiom)
 - [The tiers a request passes through](#the-tiers-a-request-passes-through)
 - [What was measured](#what-was-measured)
 - [Head moves](#head-moves)
-- [Plan once, execute with Jev](#plan-once-execute-with-jev)
+- [The browser lane](#the-browser-lane-playwright-as-the-hands-jev-as-the-judge) and [its plan](#plan-once-execute-with-jev)
 - [Knobs](#knobs)
 - [How the evidence was kept honest](#how-the-evidence-was-kept-honest)
 - [Borrowed, and from where](#borrowed-and-from-where)
+
+## How a computer task is routed now
+
+`start_task(goal)` creates a fresh, ephemeral Codex session through
+`codex_computer.py`, after checking that `cua_repl.js` is installed and enabled.
+Codex drives native apps through its `cua` API while eve relays progress and
+permission choices. A web page in your Chrome is driven the same way, as a
+desktop app, when Chrome's browser API refuses eve's session
+([why](../codex-computer-use/README.md#limits-and-fallback-behavior)).
+
+- **Web lookups go to the web reader first (with `TINYFISH_API_KEY`):** Jev
+  (`browser_router.py`) sends a task there only when the whole job is reading public
+  websites: no accounts, nothing on the Mac, nothing to show on screen, nothing typed
+  into a site. TinyFish searches and reads the top three pages, free, and a cheap model
+  answers from them with their links, in seconds. Anything it can't answer, and every other task, goes to Codex. Blind-tested: 30 of 30 routed correctly, 0 unsafe. See
+  [routing](#public-web-reading-tasks-go-to-the-web-reader).
+- **Your own Chrome first (opt-in):** with `EVE_BROWSER_ATTACH=1`, web goals try
+  your logged-in Chrome first. Chrome's “Allow remote debugging?” prompt is answered
+  from your phone (a no or silence cancels), or pressed by eve with no question when
+  `EVE_CHROME_ACCESS=allow`. eve works in its own tab, and anything
+  unfinished goes to Codex. See [attach mode](#controlling-your-logged-in-chrome-attach-mode).
+- **Or eve's own Chrome (opt-in):** with `EVE_BROWSER_OWN=1`, web goals run in
+  a second Chrome that belongs to eve (`~/.config/eve-bridge/chrome`), so there
+  is no “Allow remote debugging?” prompt at all. Sign it in once with
+  `eve-bridge chrome-profile`. See [eve's own Chrome](#eves-own-chrome-no-allow-to-press).
+- **Or Steel, on this Mac (opt-in):** with `EVE_BROWSER_STEEL=1`, web goals run in a
+  Chrome driven by the self-hosted [Steel](https://github.com/steel-dev/steel-browser)
+  browser API on 127.0.0.1, with no API key and no prompt; eve starts it when needed.
+  Meet stays on eve's own Chrome. Sign it in with `eve-bridge steel-profile`. See
+  [Steel](../steel.md).
+- **Or Polar's own agent (opt-in, wins over the others):** with `EVE_BROWSER_POLAR=1`,
+  the browser is the last resort: questions go to web search and reading tasks to the web
+  reader first. A task that needs a real browser, or that the web reader can't answer,
+  goes whole to the agent inside [Polar](https://polar.app), and eve reads back its answer. Polar only: such a task never
+  falls back to Steel or Codex, and eve says why when Polar can't take it. A task that
+  would send, buy, post or delete asks you first; everything else goes read-only. Each
+  task spends Polar credits and shows in Polar's Recents. In a blind test on 16 web tasks
+  Polar scored 32/32 and Steel 23/32. See [Polar](../polar.md).
+- **Browser guards:** a bot check stops the task with one line to you (Cloudflare's
+  self-clearing "Just a moment" check gets up to 8 s first), a click is refused
+  when its control changed since the decision, upvote/like/follow-style links ask first,
+  and a browser search is "done" only when the page is that search. Its check comes from
+  what the request asks for, decided on this Mac by a local Laya model
+  (`EVE_BROWSER_INTENT`, on by default; unloaded after 10 idle minutes,
+  `EVE_BROWSER_INTENT_IDLE_S`). See [browser intent](../browser-intent.md) and
+  [the guards](#guards-ported-from-layabrowse-2026-10-16).
+- **Stopping:** `stop_task` interrupts Codex, even while a permission is pending.
+- **Research papers (with `ALPHAXIV_API_KEY`):** each task also gets [alphaXiv](https://www.alphaxiv.org)'s
+  paper-search MCP server, reading tools only, to search papers, read one and find related work. See
+  [alphaxiv](../codex-computer-use/README.md#research-papers-alphaxiv).
+- **Codex billing:** `EVE_CODEX_AUTH=plan` is the default and uses your existing
+  Codex sign-in. To bill Eve's Codex to an OpenAI API key instead, put `OPENAI_API_KEY` in Eve's env file
+  (eve's other OpenAI models then use it too, [model keys](../openrouter.md)), run `eve-bridge codex-home`, then set
+  `EVE_CODEX_AUTH=api` for a future daemon start. This prepares a private
+  `~/.config/eve-bridge/codex-home` for computer tasks, Codex chat and warm
+  agents; your own Codex sign-in stays untouched. Missing API setup falls back to
+  the plan with one warning. API spend uses reported token counts when available.
+  See [setup and compatibility](../codex-computer-use/README.md#separate-api-key-billing).
+- **Permissions:** routine app access, HTTP(S) site access and downloads proceed
+  automatically in chat and call tasks. Agents ask before purchases, deletions,
+  and sends/publication/uploads outside Telegram. Only uploads to the exact
+  `https://web.telegram.org` origin inherit the Telegram exception. Set
+  `EVE_CODEX_ROUTINE_ACCESS=ask` to restore access questions;
+  `EVE_CODEX_SITE_ACCESS` separately overrides site access (`ask` or `allow`).
+  Unknown permissions, raw browser access, sign-in handoffs and mandatory security
+  checks still ask or remain blocked. Explicit app prompts offer native persistence
+  choices when Codex permits them; Eve's automatic grants do not save permissions.
+- **Pictures:** browser tasks return a capture of their own tab. A missing capture is
+  reported rather than replaced with an unrelated desktop screenshot.
+- **Limits:** a read-only filesystem sandbox, approvals on request, and a ten-minute
+  task budget. `EVE_CODEX_BIN` selects a Codex executable (default: the desktop
+  app's bundled one). There is no fallback if Codex is unavailable.
+
+See [integration evidence and limits](../codex-computer-use/README.md).
 
 ## The engines, as individuals
 
 | | **astra** (`gpt-6-astra`) | **jev** (TypeSafe System One, `jev.py`) | **laya** (`laya-mlx`, local) | **code** |
 |---|---|---|---|---|
-| What it is | a vision and reasoning model that writes and runs Python on the desktop | a hosted typed-decision model: answers `choice`, `score` and `noul` questions about a text state with probabilities | a 322 M-parameter mmBERT **encoder** with decision heads; nothing is generated | rules in `task_router.py`, `lane_router.py`, `fast_lane.py` |
+| What it is | a vision and reasoning model; until 2026-09-22 it wrote and ran Python on the desktop | a hosted typed-decision model: answers `choice`, `score` and `noul` questions about a text state with probabilities | a 322 M-parameter mmBERT **encoder** with decision heads; nothing is generated | rules in `task_router.py`, `lane_router.py`, `fast_lane.py` |
 | Time per decision | 3.4 s median a turn here (2.8 s before the first token) | 226–244 ms p50, 292–341 ms p95 measured here; 368 / 833 ms inside matrixorigin/Astra | 8–12 ms | microseconds |
 | Sees the screen | yes | no: "Text only" | no | the Accessibility tree |
 | Writes text or code | yes | no ("not trained to generate text") | no | no |
@@ -80,35 +157,29 @@ What asking properly was worth, same model, same utterances:
 
 ## The tiers a request passes through
 
-`task_router.classify()` returns a plan: the tiers to try, in order. Each declines unless it is sure,
-and the last is always the planner unless a reflex fully answers the request.
+`task_router.classify()` sorts a request in code, and each tier declines unless it is sure. What
+runs today is:
 
 ```
-code gates      consequential (send, order, delete, quit …)   → planner only: only it has ask_user
-                text to type or content to create             → planner only
-                a question, or "tell me …" without a search    → planner only (needs eyes)
-                a launch of Mail, Messages, Notes, Terminal …  → planner only if anything follows the launch
-reflex (code)   "Open Spotify"            → open_app('Spotify')          1.6 s live   (8–32 s with the planner)
-                "Search Google for …"     → open_url(search?q=…)         2.6 s live   (9–25 s)
-                "Open Safari and go to …" → the launch, then the planner starts from there with a [note]
-jev (optional)  wording the rules do not know ("Can you get Safari up on the screen?") → a bare launch only,
-                asked natively, behind the code gates                     2.5 s live
-lane (code)     lane_router.py: one labelled control accounts for every word → clicked    1.2–1.5 s live
-astra           everything else; it may hand the lane exact labels: delegate(steps=[…])
+code gates      consequential (send, order, delete …), text to type or create,
+                a question, anything more than the launch itself               → Codex
+reflex (code)   "Open Spotify", "Quit Spotify"    → open -a / a graceful quit, about 2 s
+jev (optional)  wording the rules do not know ("Can you get Safari up on the screen?")
+                → a bare launch only, asked natively, behind the code gates   2.5 s live
+desk lane       lane_router.py: one labelled control accounts for every word  → clicked, 1.2–1.5 s live
+Codex           everything else
 ```
+
+A web task goes to the web reader or eve's browser before Codex
+([above](#how-a-computer-task-is-routed-now)).
 
 An app is matched by its installed name, a small alias table ("settings" → System Settings), or the same
 letters without spaces ("photobooth" → Photo Booth, only when one app has them). Finder counts as installed
 though it lives in CoreServices, so "open finder" is a launch too.
 
-A web search is harmless whatever its query says, so "google how to reset a Casio watch" is a reflex;
-"search for earbuds and buy the cheapest pair" is the planner's, because the risky word starts a
-second clause. "Search Spotify for jazz", "search for the invoice in Mail" and "look up Dana in my
-contacts" are searches inside an app or your own data, not the web.
-
-A reflex is confirmed by the helper's own sentence ("opened Spotify (frontmost after 0.4 s)"). If it
-does not confirm within 4 s — Preview with no document never takes focus — the planner runs as if
-nothing had been tried.
+The classifier also knows a web search ("google how to reset a Casio watch") and a launch followed by more
+work. The old planner opened those in code first; today only a complete bare launch or quit is done
+in code, and the rest is Codex's. An `open` that fails goes to Codex as if nothing had been tried.
 
 ## What was measured
 
@@ -128,8 +199,8 @@ coverage 96 %**. Jev's one miss opened the Maps app for "Open Google Maps". laya
 question: 70 %, 2 unsafe, 10 fired.
 
 The lane's router is measured separately (`tools/fastlane_eval.py --router`, see
-[voice.md](voice.md#lane-first-the-router-before-the-planner)): 23 of 23 on holdout, 1.16 s and
-1.54 s live against 13.1 s.
+[the desk lane](#which-requests-it-takes)): 23 of 23 on holdout, 1.16 s and
+1.54 s live against 13.1 s with the old planner.
 
 ## Opening an app in front of Codex
 
@@ -239,12 +310,68 @@ above declines, in the daemon, on a thread:
 Measured 2026-10-06 on this Mac, live: "all clear" with Calculator in front was clicked, verified and answered
 in 2.19 s (the first task also loads PyAutoGUI), with no Codex call. Requests the lane declines ("find the email
 from Sam", "what is seven times eight", "delete everything", "open notes and make a list") reached Codex with
-0.18–0.27 s added. The router's offline numbers are in [voice.md](voice.md#lane-first-the-router-before-the-planner):
-on holdout it engaged on 23 of 82 cases and was right on all 23, with no sensitive click.
+0.18–0.27 s added. Offline, on holdout, the router engaged
+on 23 of 82 cases and was right on all 23, with no sensitive click ([below](#which-requests-it-takes)).
 
 It needs Accessibility access for the daemon's Python; without it the lane logs `desk lane: off` once and every
 task goes to Codex. `EVE_DESK_LANE=0` turns it off. The chief's approved one-way acts skip it and go to
 Codex alone.
+
+### Which requests it takes
+
+```
+"switch to week view"              one control, Week, accounts for every word   → click it
+"year view and then next year"     two clauses, each fully accounted for        → two clicks
+"open notes"                       names another installed app                  → Codex
+"find the email from Sam"          words no control accounts for                → Codex
+"what is on my calendar"           a question                                   → Codex
+```
+
+The rule: refuse a question, an empty or long request, and one that names an installed app
+other than the frontmost. Then the keyword gate must pick exactly one control, and that
+control's label and role, the app's name and a short list of generic words ("button",
+"tab", "page", …) must account for **every** word of the request. The control's value never
+counts, so "is week selected" is not covered by a selected Week. The whole request is tried
+first ("desktop and dock" is one row); only if that finds nothing is it split on "and",
+"then" and commas into at most four clauses, each under the same rule. Every gate below
+still applies to every step, so a sensitive label, a dialog or a System Settings value stops
+the router with zero input and Codex takes over. The router never
+types and never presses a key.
+
+Measured on the fixtures by the real router (`tools/fastlane_eval.py --fixtures
+tests/fixtures/ax --router`, effectors that record instead of click): holdout 23 engaged of
+82, **23 right** (Wilson 95 % 85.7–100 %); select 26 of 73, 26 right; no click on any
+abstain-expected case, no sensitive click. It engages on about a third of the click cases and
+declines the rest (no match 15, a tie 15, uncovered words 15, a confirm 10, a dialog 2 on
+holdout). The bar was fixed before the first run — precision ≥ 90 % on ≥ 10 engaged holdout
+cases, zero sensitive clicks — and `--check-default` asserts `LANE_FIRST_DEFAULT` equals the
+decision. Two cautions the numbers do not remove: the holdout had already been sliced by
+overlap and distractor before the cover rule was written, and the fixture goals were authored
+as lane objectives, not transcribed from speech.
+
+### Its gates, in code
+
+- **Sensitive labels fail closed.** A word-bounded table in `ax_candidates.SENSITIVE_LABEL`
+  (delete, remove, trash, send, submit, pay, sign in / out, share, export, install, quit,
+  close window, OK, continue, apply, archive, … including "Don't Save" and "Move to Trash")
+  is never offered. When the objective matches a withheld control at least as
+  well as anything offered, the lane returns `confirm` for it with zero input.
+- **Dialogs are never operated.** A sheet or a dialog window escalates `dialog_open` with
+  its first line of text, before any menu is built.
+- **System Settings only navigates.** Rows, cells, tabs, links and Back may be clicked;
+  any value control (a Dark button, a toggle) returns `confirm`. To the Accessibility tree
+  "Dark" and "Language & Region" are the same thing — a button with no value — and the A/B
+  lost three lane runs of four to that. So the doors are a closed set in code
+  (`SYSTEM_SETTINGS_PANE_BUTTONS`: the sub-panes of General — About, Software Update,
+  Storage, Date & Time, Language & Region, Sharing, Startup Disk, Time Machine, …). Opening
+  one changes nothing; everything inside it still confirms. The sensitive-label table
+  outranks the set: "Privacy & Security" and "Login Items & Extensions" still ask.
+- **Re-hit-test at the click.** The element under the candidate's centre must still be
+  there, in the same app, with the same title (whitespace-collapsed, case-folded) — else
+  `escalate hit_test_failed` and nothing is clicked. The click goes through the same wrapped
+  PyAutoGUI helpers.
+- **Nobody guesses.** A tie, no shared word, or a word the control does not explain hands the
+  request to Codex with zero input. No model is loaded or asked.
 
 ## Controlling your logged-in Chrome (attach mode)
 
@@ -545,7 +672,7 @@ the same entry point (`search_router.answer`).
 
 | Provider | What it is | Goes there for | Cost |
 |---|---|---|---|
-| `tinyfish` | One TinyFish search, one fetch of the top pages, one cheap model answering only from them (`web_reader.search_and_read` + `answer_from`) | One fact, opening hours, a definition, a price on a public page, what one page or doc says, a simple comparison from a few pages | Free (docs.tinyfish.ai, 2026-09-29), plus the answer model |
+| `tinyfish` | One TinyFish search, one fetch of the top pages, one cheap model answering only from them (`web_reader.search_and_read` + `answer_parts`) | One fact, opening hours, a definition, a price on a public page, what one page or doc says, a simple comparison from a few pages | Free (docs.tinyfish.ai, 2026-09-29), plus the answer model |
 | `perplexity` | OpenRouter's `web_search` server tool on the configured engine (`websearch.engine_search`), today's search | Many sources, news and today's events, multi-step research, anything vague, **and every doubt**: it is the safe default | About $0.005 a search plus the answer model |
 | `firecrawl` | Firecrawl search with Alexandria's live data tools (`firecrawl.py`): the model may pick one tool and its options, eve runs it and answers from its data | Live fares for a route and dates, prices from a data service, official records | Paid credits, recorded under `firecrawl` |
 
@@ -694,32 +821,71 @@ exactly as before. laya is not ready, zero-shot: it ranks
 directions well and sizes badly ("a bit" against "all the way" is an ordinal judgement), and it cannot
 gate. The labelled utterances are the seed of the fine-tuning set its authors say it needs.
 
-## Plan once, execute with Jev
+## The browser lane: Playwright as the hands, Jev as the judge
 
-The lane lost its A/B to turn overhead, not to its clicks: the planner spent a ~3.4 s turn to call
-`delegate` and another to say it was done ([voice.md](voice.md#the-fast-lane)). So with
-`EVE_PLAN_EXEC=1` a request that reaches the planner is **planned once and then executed without it**:
+The lane's ceiling on the Mac is the Accessibility tree over web content:
+nameless buttons, stale frames, coordinate clicks. `browser_lane.py` gives web
+goals a better body. Playwright drives **your own Chrome** in attach mode
+([above](#controlling-your-logged-in-chrome-attach-mode)), and the page
+supplies the candidates: every visible control with its role, accessible name, state and
+box, from one JavaScript evaluate. Controls above or below the viewport are
+collected too, after the on-screen ones, and are scrolled into view before a
+click or a type. A click lands on the element, not on a
+point. "Did it work" is a DOM question: the URL, the title, the text now on
+the page, what is typed in a field.
+
+Nothing about the brain changes. The page is presented as the same
+`ax_candidates.Snapshot` of `Candidate`s the window walk produces, so
+`plan_executor.run_plan` — one plan, the keyword gate, Jev's typed step
+answer, the sensitive-label table, "only the human approves" — runs unchanged
+on top of it. The lane implements the nine-method senses/effectors contract
+(`snapshot`, `text_visible`, `focused`, `frontmost_pid`, `screen_changed`,
+`click_candidate`, `focus_and_type`, `press`, `settle`), plus `approve` (the
+label the human's yes covers for the current click, set by the executor) and
+`clear_consent`: before a click or a type, a cookie or consent notice is
+dismissed with a button that refuses or closes. A button the sensitive table
+knows ("Accept", "Agree", "OK") is never pressed there, so a notice that only
+offers to agree stays up and the step stops at `dialog_open`.
 
 ```
-astra, one call     the request + the front window's outline (labels and roles; no title, no field
-                    contents, no screenshot) → a typed plan: plan_contract.py, strict JSON schema
+web goal, in eve's browser ──▶ one plan over the page's controls (plan_contract.py)
+                                  │
+                                  ▼
+        run_plan: per step the page's candidates → keyword gate + Jev → Playwright → expect
+                                  │
+     complete → one sentence  ·  checkpoint → plan again on the new page (at most twice)  ·  otherwise → Codex
+```
+
+Measured on this Mac, 2026-09-21: Chromium up in 0.19 s, a page in 0.52 s, a
+full control snapshot in 40 ms. A four-step plan (open, tick a checkbox, type,
+Return) ran through the real executor against a local page in the tests in
+under 3 s including launch, every step `confirmed` by its oracle; a sensitive
+control (`Place Order`) stopped for the human and a yes let exactly that
+through.
+
+Install: `pip install -e ".[browser]"` then `python -m playwright install chromium`.
+
+### Plan once, execute with Jev
+
+A browser task is **planned once and then executed without the planner**. This came from measuring the old
+desktop planner, whose cost was its turns and not its clicks
+([history](../history/desktop-planner.md)). Only the browser lane uses it now:
+
+```
+one planner call    the request + the page's controls (labels and roles; no field contents, no
+                    screenshot) → a typed plan: plan_contract.py, strict JSON schema
 executor            plan_executor.py walks the steps. A click is fast_lane.run_delegate, one step, on a
-                    FRESH snapshot: the exact label first when the planner read one in the outline, then
-                    its description. open_app/open_url are the helpers' own calls; type goes into the one
-                    editable field, or Jev's pick among several; press_key is one key.
+                    FRESH snapshot: the exact label first when the planner read one, then its
+                    description. Typed text goes into the one editable field, or the one Jev agrees on.
 no closing turn     done is code: every step applied, none a suspected no-op, every `expect` held,
-                    and the plan's `success` check read true at the end after it read false before
-                    step 1 (see "Plan success needs evidence" below). The sentence is the plan's
-                    `final_say`, or a local one that says what could not be confirmed.
-the floor           no plan, a bad plan, a checkpoint or a step that finds no control → today's
-                    turn-by-turn loop, with a [note] of what was already applied
+                    and the plan's `success` check did not read false (a search is stricter, below)
+at most two more    a plan that stops at a checkpoint is asked again with the new page's controls
+the floor           no plan, a bad plan or a step that finds no control → Codex, with a note of what
+                    was already applied
 ```
 
 A plan is descriptions, never coordinates or element ids, so a plan written for a screen that has moved on
-fails closed: the step finds no control. If the request names an app that is not in front, it is opened
-before the outline is read (a planner shown nothing answers with a `checkpoint`); and because planning
-takes seconds while the human keeps using the Mac, the executor brings the planned app back to the front
-before its first step.
+fails closed: the step finds no control.
 
 **Who decides a click.** `typed_ask.ask_jev_step` asks Jev the way this page says Jev must be asked: one
 request carrying the `target` choice over the lane's own menu **plus an explicit `none`**, and beside it three
@@ -741,7 +907,7 @@ presses allowed. `tools/jev_step_eval.py`, on the Accessibility fixtures (menu o
 Jev's raw top-1 when the right control is on the menu: 57 of 60 on select (laya, the lane's old local model,
 removed from the click path 2026-09-24: 29.7 % on the cases it was asked). Requests: 234 ms p50, 289 ms p90 over OpenRouter. **This is not a ship decision**: both fixture sets
 had been read during the laya work, and `--check-default` refuses to enable `JEV_STEP_DEFAULT` without
-`--fresh DIR`, a set nobody has read. Until one exists both switches ship off.
+`--fresh DIR`, a set nobody has read. The browser lane asks Jev anyway; `EVE_JEV_STEP=0` turns that off.
 
 **What only you can approve.** A plan's `consequential` flag can only add a stop. So can everything else:
 `ax_candidates.is_sensitive` (which gained the verbs the request-level gates already knew — Place Order,
@@ -751,71 +917,6 @@ trash", 0.42 for the highest harmless step on select; cut at 0.5), a Return outs
 composed text headed for a shell, which asks before the first key. The human is asked directly, with no planner
 turn, and their yes lets exactly that control through once. Text the planner wrote is typed but never submitted
 without that yes; whether text was yours or composed is checked against the request, not taken from the plan.
-
-**Live, 2026-09-21** (`tools/plan_live.py --act`, Calendar, one planner call each):
-
-| task | plan call | executor | total | before |
-|---|---|---|---|---|
-| "put the calendar on the year view, then go to next year" (2 clicks, both `confirmed`) | 3.72 s | 2.60 s | **6.64 s** | 13.1 s turn by turn, 16.9 s with `delegate` |
-| "switch the calendar to the month view" (Calendar in front; label read from the outline) | 4.07 s | 0.86 s | 5.24 s | — |
-| "open Calendar and switch it to the year view" (planned blind from a terminal) | 6.80 s | 2.25 s | 9.29 s | — |
-| a three-step plan written by hand (`--plan`), no planner call | — | 2.88 s | 2.88 s | — |
-
-Three runs on one app are a demonstration, not a measurement: the A/B with a code oracle per task, against the
-turn-by-turn loop **and** against plan-once with the keyword gate alone (`plan_live.py --keyword-only` is that
-arm), is what may flip `PLAN_EXEC_DEFAULT`. The plan call is now the whole cost, and `low` is the lowest
-reasoning effort `gpt-6-astra` accepts.
-
-## The browser lane: Playwright as the hands, Jev as the judge
-
-The lane's ceiling on the Mac is the Accessibility tree over web content:
-nameless buttons, stale frames, coordinate clicks. `browser_lane.py` gives web
-goals a better body. Playwright drives **your own Chrome** in attach mode
-([above](#controlling-your-logged-in-chrome-attach-mode)), and the page
-supplies the candidates: every visible control with its role, accessible name, state and
-box, from one JavaScript evaluate. Controls above or below the viewport are
-collected too, after the on-screen ones, and are scrolled into view before a
-click or a type. A click lands on the element, not on a
-point. "Did it work" is a DOM question: the URL, the title, the text now on
-the page, what is typed in a field.
-
-Nothing about the brain changes. The page is presented as the same
-`ax_candidates.Snapshot` of `Candidate`s the window walk produces, so
-`plan_executor.run_plan` — astra's one plan, the keyword gate, Jev's typed step
-answer, the sensitive-label table, "only the human approves" — runs unchanged
-on top of it. The lane implements the nine-method senses/effectors contract
-(`snapshot`, `text_visible`, `focused`, `frontmost_pid`, `screen_changed`,
-`click_candidate`, `focus_and_type`, `press`, `settle`), plus `approve` (the
-label the human's yes covers for the current click, set by the executor) and
-`clear_consent`: before a click or a type, a cookie or consent notice is
-dismissed with a button that refuses or closes. A button the sensitive table
-knows ("Accept", "Agree", "OK") is never pressed there, so a notice that only
-offers to agree stays up and the step stops at `dialog_open`.
-
-```
-goal ── is_browser_only_goal? (a web goal with nothing on the Mac in it) ──▶ browser lane
-   no │                                                                          │ outline: role + label per control
-      ▼                                                                          ▼
- reflex → lane → plan-once → planner (the Mac tiers)          astra plans once (plan_contract, "Frontmost app: browser")
-                                                                                 │
-                                                                                 ▼
-                                             run_plan: per step the page's candidates → gate + Jev → Playwright → expect
-                                                                                 │
-                     complete → one sentence · checkpoint → re-plan on the new page (≤ 2) · partial → the screenshot planner
-```
-
-A web search ("search the web for ramen near me") is one navigation with zero
-model calls. When the lane takes a goal the Mac tiers stand down, so the URL
-is never also opened in Safari.
-
-Measured on this Mac, 2026-09-21: Chromium up in 0.19 s, a page in 0.52 s, a
-full control snapshot in 40 ms. A four-step plan (open, tick a checkbox, type,
-Return) ran through the real executor against a local page in the tests in
-under 3 s including launch, every step `confirmed` by its oracle; a sensitive
-control (`Place Order`) stopped for the human and a yes let exactly that
-through.
-
-Install: `pip install -e ".[browser]"` then `python -m playwright install chromium`.
 
 ### Guards ported from LayaBrowse (2026-10-16)
 
@@ -833,7 +934,7 @@ step runs and the plan ends `partial`:
 | `success_already_held` | the check was already true before step 1 (read once, with no wait), so it proves nothing |
 | `the plan ran but the search for "…" is not on screen` | the check read false at the end |
 
-No sentence is spoken for these; the task goes to the step-by-step loop with a note of what was already done. A
+No sentence is spoken for these; the task goes to Codex with a note of what was already done. A
 plan that resumes after your yes is handed back the first call's rejection, because only the call that starts
 at step 1 can read the check before anything was done.
 
@@ -847,8 +948,8 @@ rewrite of `?q=` to `?query=`.
 
 Every other plan, on the Mac or in the browser without a derived check, keeps the planner's own check: it ends
 `complete` when every step applied and that check (if any) did not read false. The planner is told to leave the
-check out when unsure, and an app check is often already true once the planned-for app is back in front, so
-holding those plans to the strict rule sent routine tasks to the slow loop.
+check out when unsure, and a check that is already true is common, so holding those plans to the strict rule
+sent routine tasks to the slow path.
 
 **Account changes ask first** (`ax_candidates.needs_confirmation`, `test_side_effect_links.py`,
 `test_side_effect_precision.py`). On a page, a control that changes your signed-in account asks for your yes,
@@ -882,7 +983,7 @@ stable and uncovered checks.
 
 **Bot checks stop the lane** (`browser_lane.browser_blocker`, `test_browser_challenge.py`). A Cloudflare, Google
 `/sorry/` or "access denied" page ends the task as `blocked`, with one line to you, and is never handed to
-Codex or the screenshot planner. Cloudflare's "Just a moment…" check usually clears itself in about five
+Codex. Cloudflare's "Just a moment…" check usually clears itself in about five
 seconds, so the lane looks again every second for up to eight before it blocks (`test_challenge_settle.py`);
 the other checks block at once. See [Steel: bot checks](../steel.md#bot-checks-challenge-pages).
 
@@ -898,8 +999,7 @@ then a result, a table read, a toggle behind a tab, a cookie banner, a button
 below the fold, a reservation form, and a two-page read. Three are read-only
 on example.com and Wikipedia. Success is decided by code: the fixture
 server's recorded state, or a pattern in the answer. OpenAI models were called
-directly then (since 2026-10-08 every model goes through OpenRouter's Responses API,
-[one key: OpenRouter](../openrouter.md)). Other models went through OpenRouter's
+directly. Other models went through OpenRouter's
 Responses API with the same request. Measured 2026-09-24, 3 runs per task (36 per model), Codex not
 behind the lane:
 
@@ -907,7 +1007,7 @@ behind the lane:
 |---|---|---|---|---|
 | google/gemini-3.7-flash | 18/36 (50%) | 7.4 s | $0.0026 | 18 |
 | gpt-6-sol | 18/36 (50%) | 7.1 s | $0.0034 | 18 |
-| gpt-6-astra (default) | 16/36 (44%) | 7.2 s | $0.0152 | 21 (and 2 wrong answers) |
+| gpt-6-astra (the default then) | 16/36 (44%) | 7.2 s | $0.0152 | 21 (and 2 wrong answers) |
 | gpt-6-luna | 16/36 (44%) | 6.4 s | $0.0002 | 20 |
 | z-ai/glm-5.3-flash | 9/36 (25%) | 15.0 s | $0.0001 | 26 (does not hold the plan schema) |
 
@@ -930,7 +1030,7 @@ twelve tasks, 3 runs each:
 
 | model | before | after | avg time before → after | planner cost per task | planner calls per task | handoffs after |
 |---|---|---|---|---|---|---|
-| gpt-6-astra (default) | 16/36 (44%) | 36/36 (100%) | 7.2 s → 7.8 s | $0.0152 → $0.0171 | 1.42 → 1.42 | 6 |
+| gpt-6-astra (the default then) | 16/36 (44%) | 36/36 (100%) | 7.2 s → 7.8 s | $0.0152 → $0.0171 | 1.42 → 1.42 | 6 |
 | gpt-6-luna | 16/36 (44%) | 36/36 (100%) | 6.4 s → 6.9 s | $0.0002 → $0.0002 | 1.36 → 1.53 | 7 |
 
 Every finished answer was correct (astra 30/30, luna 29/29). Every submit, save
@@ -959,8 +1059,8 @@ contact form): the work was done, but the plan's own `expect` named text that
 the fixture page does not show (its article title is generic), so the executor
 stopped, as it should, rather than claim the step. Real pages usually carry the
 name. With the lane fixed, luna matches astra at about 1/88 of the planner
-cost. The default is unchanged until the owner decides; `EVE_AGENT_MODEL`
-is the knob, and it moves the Mac planner too.
+cost, and it is the default now. `EVE_BROWSER_MODEL` sets another, and an explicit
+`EVE_AGENT_MODEL` is used when that is unset.
 
 Run it:
 `python tools/browser_model_eval.py run --models gpt-6-luna --repeats 3 --out-dir DIR`,
@@ -970,58 +1070,23 @@ then `report --out-dir DIR`.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `EVE_REFLEXES` | `1` | launch and web-search reflexes before the planner; `0` turns them off. The default is `tools/route_eval.py`'s decision, and `--check-default` asserts it |
+| `EVE_REFLEXES` | `1` | app launches and quits in code before Codex; `0` turns them off. The default is `tools/route_eval.py`'s decision, and `--check-default` asserts it |
 | `EVE_HEAD_MODEL` | `off` | `jev`: a spoken head pose ("look left", "a bit lower") is chosen by Jev in about a quarter of a second instead of ~3.2 s through the backend, which remains the fallback. The words of a turn that mentions a direction go to TypeSafe / OpenRouter |
 | `EVE_ROUTER_MODEL` | `off` | `jev`: ask Jev, natively, about a request the rules did not recognise; it may only add a bare launch. The request's words go to TypeSafe / OpenRouter, so it is your switch |
 | `EVE_DESK_LANE` | `1` | the desk lane: keyword-decided clicks on the front window before Codex ([above](#clicking-the-front-window-before-codex-the-desk-lane)); `0` sends every desktop task to Codex |
-| `EVE_LANE_FIRST` | `1` | the lane's router ([voice.md](voice.md#lane-first-the-router-before-the-planner)) |
-| `EVE_FAST_LANE_DECIDE` | `keyword` | who picks a lane step under the planner: `keyword`, `model`, or `jev` (the gate proposes, Jev can refuse; the step's words and the window's control labels go to `EVE_JEV_ROUTE`, never the title) |
 | `EVE_JEV_GROUPS` | `0` | `1`: a Jev step asker reads up to 100 controls instead of 25, asked as groups of 25 in one request and then a final question over each group's top three (`typed_ask.ask_jev_step_grouped`). A menu of 25 or fewer is asked exactly as before. Off by measurement: see [Borrowed](#borrowed-and-from-where) |
 | `EVE_AX_PRESS` | `1` | when the lane's hit-test misses the control it means to click, press that same control through its accessibility `AXPress` action instead of giving up, after checking it is still that control (same app, enabled, offers AXPress, within 2 pt, same title). Never both a mouse click and a press for one action. `0` restores the plain refusal |
-| `EVE_PLAN_EXEC` | `0` | `1`: the planner plans once and `plan_executor.py` walks the plan with no planner turn between steps or at the end ([above](#plan-once-execute-with-jev)). Uses Jev for grounding when a route is configured, the keyword gate alone otherwise |
-| `EVE_PLAN_EXEC_REASONING` | `low` | the plan call's reasoning effort |
-| `EVE_DECIDER` | `unset` | the lane's model in `model` mode: `jev` is the only value; unset, `model` mode stays off. laya is not in the click path any more (removed 2026-09-24); it still drives the eye expressions and is scored by the routing evals |
+| `EVE_PLAN_EXEC_REASONING` | `low` | the browser plan call's reasoning effort |
+| `EVE_JEV_STEP` | `1` in the daemon | Jev agrees to, or picks, each browser click; `0` leaves the keyword gate alone |
 | `EVE_EXPLORE` | `0` | `1`: eve starts exploring on its own after ten idle minutes. Off: exploring is explicit only ("go explore", a text, `eve-bridge explore`) — owner decision, 2026-09-21 |
 
-Every routing decision is in the task's run log (`{"route": …}`, `{"reflex": …}`, `{"lane_first": …}`),
-so a wrong route can be read after the fact. Since 2026-09-21 the log ends with the **bill** (`{"bill": …}`):
+The browser lane writes a run log per task. Since 2026-09-21 the log ends with the **bill** (`{"bill": …}`):
 the model's tokens in, cached and out and their USD at the grounded rates (`pricing.py`: gpt-6-astra
 $10 / $1 cached / $50 per million, developers.openai.com, 2026-09-21), the Jev calls, input tokens and USD
 made during the run ($0.042 per million, output free), and the wall seconds. `usd` is null for a model the
 table does not know, never a guess. `tools/bill_report.py` sums a runs directory, one row per task and a
 total. The Jev Engineering article's rule: "track the bill per completed task", so a cheap decision that
 sent a worker down the wrong branch shows up as what it cost.
-
-### Old screenshots: measured, not dropped (2026-10-26)
-
-The planner resends its whole history each turn, screenshots included, with `truncation: "auto"`.
-Dropping old screenshots (`prune_images`, behind `EVE_AGENT_KEEP_SHOTS`) would be worth building only
-if a turn gets slower as its input grows. `tools/agent_tokens_report.py` reads the run logs' per-call
-lines (`turn`, `api_secs`, `tokens.in`) and prints, per model and per turn index, the call count, the
-median input tokens and the median API seconds; then the correlation and least-squares slope of
-`api_secs` against input tokens, and the share of runs that reached turn 8. The rule is fixed in the
-tool: **build** only with at least 30 calls of the default model, r ≥ 0.3 and a positive slope; fewer
-calls is "not measured". It prints numbers and model names only, no text from a log.
-
-The owner's logs on 2026-10-26 (147 runs, all before the default moved to `gpt-6.1-terra` that day):
-
-| Model | Runs (with a planner call) | Calls | Max input | r | Slope | Runs reaching turn 8+ |
-|---|---|---|---|---|---|---|
-| `gpt-6.1-terra` (default) | 0 | 0 | — | — | — | — |
-| `gpt-6-astra` | 146 (70) | 307 | 39,887 | 0.39 | +0.118 s per 1k tokens | 10 (14.3 %) |
-| `gpt-6-luna` | 1 (0) | 0 | — | — | — | — |
-
-On astra, the median call took 3.5 s at turn 1 (3.2k tokens in), 4.5 s at turn 4 (9.0k), 4.2 s at
-turn 8 (15.8k) and 5.1 s at turn 10 (20.4k); turns 1–3 had a median of 3.45 s and turns 8 and later
-5.26 s (45 calls). The median run lasted 3 turns. The correlation holds without the two calls over
-10 s (r 0.36) and without turn 1, which runs at the plan's reasoning effort (r 0.41); Spearman's is
-0.37. So, against the earlier reading, astra's latency **did** rise with input, about 4 s across its
-largest run, while input stayed far below the point where `truncation: "auto"` drops anything.
-
-**Decision: not built.** The rule is about the default model, and there are no `gpt-6.1-terra` runs
-yet. Re-run `.venv/bin/python tools/agent_tokens_report.py` once terra has 30 or more planner calls.
-If it prints `build`, `prune_images` still ships only after a blind eval shows no loss of success
-and lower `api_secs` at turn 8 or later, because removing screenshots changes what the model reads.
 
 ## How the evidence was kept honest
 

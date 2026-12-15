@@ -6,8 +6,9 @@ import asyncio
 import inspect
 from types import MethodType, SimpleNamespace
 
-from eve_bridge import daemon
-from eve_bridge.daemon import IPC_HANDLERS, Daemon
+from eve_bridge.daemon import Daemon
+from eve_bridge.host import ipc
+from eve_bridge.host.ipc import IPC_HANDLERS
 
 
 def _stub() -> SimpleNamespace:
@@ -37,7 +38,7 @@ def test_dispatch_goes_through_the_class_so_a_stub_needs_only_what_the_handler_u
         seen.append((self, req["evt"]))
         return {"ok": True}
 
-    monkeypatch.setitem(daemon.IPC_HANDLERS, "trace", fake)
+    monkeypatch.setitem(ipc.IPC_HANDLERS, "trace", fake)
     d = _stub()
     assert asyncio.run(d._handle_ipc({"evt": "trace"})) == {"ok": True}
     assert seen == [(d, "trace")]

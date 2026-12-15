@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from eve_bridge.cli import _render_diag
+from eve_bridge.commands.robot import _render_diag
 
 
 def test_abnormal_reset_is_flagged(capsys: pytest.CaptureFixture[str]) -> None:

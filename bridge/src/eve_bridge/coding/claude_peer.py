@@ -319,13 +319,6 @@ def live_sessions(sessions_dir: Optional[Path] = None) -> dict[str, Peer]:
     return out
 
 
-def peers(sessions_dir: Optional[Path] = None) -> dict[str, Peer]:
-    """Live interactive sessions that can take messages, by session id. A registry file whose pid is gone is
-    skipped."""
-    return {sid: p for sid, p in live_sessions(sessions_dir).items()
-            if p.protocol in PROTOCOLS and p.socket_path}
-
-
 # ---- the message ----------------------------------------------------------------------------------------------------
 
 def wrap(text: str) -> str:

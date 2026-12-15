@@ -60,7 +60,7 @@ Telegram bot cannot take a Telegram call, so the call is in the Mini App: **Call
 - **Only this call's work is read.** A reply to something you typed (in Telegram or the Mac chat window) stays
   in the chat even while a call is open, and so does work begun on an earlier call that finishes on a later
   one (owner, 2026-10-04: "dont read aloud things from telegram unless its something explicit from like the
-  action call"; verification/Eve/CallScope.lean). Words are answered on the call that heard them: a desk
+  action call"). Words are answered on the call that heard them: a desk
   press during a phone call is answered on the desk, which takes the chat back.
 - **Spoken, not texted.** On a call eve's replies are read out and do not appear in the chat. What you
   need in writing is still texted: any link, and anything the brain puts after a line of just 📎 (an
@@ -78,17 +78,16 @@ Historical measurements from 2026-09-25 (owner: "how can we improve latency"). B
 | Stage | How | Measured |
 |---|---|---|
 | Your words to text | OpenAI realtime transcription (`gpt-4o-mini-transcribe`), one session per call, fed while you talk; the server transcribes at pauses | 0.39 to 0.50 s after release, whatever the press's length (uploading after release: 0.51 to 0.92 s, growing with length) |
-| The answer | The chat's model (`gpt-6-luna`) streamed: each sentence is spoken as soon as it is written; the prompt cache is warmed when the call opens | first sentence 1.9 s for a plain answer; tool turns take longer (each tool is real work) |
-| Text to voice | Kokoro-82M on the Mac since 2026-11-06 ([voice](voice.md#eves-voice-kokoro)); if it is missing or fails, Deepgram Aura-2 through OpenRouter (`deepgram/aura-2`, voice `aura-2-thalia-en`), streamed; until 2026-10-08 OpenAI `gpt-4o-mini-tts` if it failed (now a failed sentence is not spoken, and the chat has it) | first sound 0.31 to 0.50 s (OpenAI streamed: 1.15 s; Kokoro on OpenRouter: 7 to 10 s) |
+| The answer | The chat's model (then `gpt-6-luna`; `claude-sonnet-5-5` since 2026-12-10) streamed: each sentence is spoken as soon as it is written; the prompt cache is warmed when the call opens | first sentence 1.9 s for a plain answer; tool turns take longer (each tool is real work) |
+| Text to voice | Deepgram Aura-2 through OpenRouter (`deepgram/aura-2`, voice `aura-2-thalia-en`), streamed; until 2026-10-08 OpenAI `gpt-4o-mini-tts` if it failed (now a failed sentence is not spoken, and the chat has it) | first sound 0.31 to 0.50 s (OpenAI streamed: 1.15 s; Kokoro on OpenRouter: 7 to 10 s) |
 
 Every press is timed in the daemon's log (`call: press … → heard in … → first reply … → first sound …`).
 None of OpenRouter's transcription models beat the live session (Deepgram Nova-3 0.69 s, Whisper Large V3
 Turbo 1.32 s, both uploaded) in that comparison.
 
-**Since 2026-10-08 the ears are uploaded, on OpenRouter.** Every model call moved to `OPENROUTER_API_KEY`
-([one key: OpenRouter](../openrouter.md)), and OpenRouter has no realtime transcription. Each press is now
-uploaded after release to OpenRouter's `/audio/transcriptions` (`openai/gpt-4o-transcribe`, `language=en`), the
-path that was the fallback below; expect the upload figures above (0.51 to 0.92 s) rather than the live ones.
+**Since 2026-10-08 the ears are uploaded.** Each press is uploaded after release for transcription
+(`gpt-4o-transcribe`, `language=en`): to OpenAI with `OPENAI_API_KEY`, else through OpenRouter
+([model keys](../openrouter.md)). That path was the fallback below; expect the upload figures above (0.51 to 0.92 s) rather than the live ones.
 The live ears are kept as an opt-in: `EVE_CALL_LIVE_STT=1` with an `OPENAI_API_KEY`.
 
 The current default is `gpt-4o-transcribe`. Since 2026-10-03, the realtime session waits for its configuration acknowledgment and uses manual commits: one complete button press is one item, including pauses. A new press waits until the preceding item finishes or is discarded, and delayed completions are matched by item ID. This removes the cross-press transcript race. Transcription finishes after release; release-to-text latency needs a new live measurement. If realtime setup, feeding or completion fails, the daemon uploads the whole recorded press. See the [optimization review](../optimization-review.md) for regression evidence and limits.
@@ -592,7 +591,7 @@ Then add these to `~/.config/eve-bridge/env` and restart the daemon:
 | Setting | Default | What it does |
 |---|---|---|
 | `EVE_MINIAPP` | `0` | `1` turns it on. It also needs the Telegram door and `OPENROUTER_API_KEY`. |
-| `OPENROUTER_API_KEY` | none | Your OpenRouter key: Claude builds the apps through OpenRouter (`anthropic/claude-opus-5.5`; [one key: OpenRouter](../openrouter.md)). It stays on the Mac and never reaches the phone. `ANTHROPIC_API_KEY` is no longer read. |
+| `OPENROUTER_API_KEY` | none | Your OpenRouter key: the Mini App does not start without it. Claude builds the apps on `ANTHROPIC_API_KEY` when it is set, else through OpenRouter ([model keys](../openrouter.md)). The keys stay on the Mac and never reach the phone. |
 | `EVE_MINIAPP_MODEL` | `claude-opus-5-5` | The Claude model for building. |
 | `EVE_MINIAPP_MAKE_EFFORT` | `high` | Effort when building or changing an app. |
 | `EVE_MINIAPP_DAILY_USD` | none | Unset or `0`: no cap, spend is only tracked. A number above 0 is a daily cap on building. |

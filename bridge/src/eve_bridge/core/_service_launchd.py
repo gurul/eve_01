@@ -4,7 +4,7 @@ Writes a user-level LaunchAgent at ``~/Library/LaunchAgents/<LABEL>.plist``
 that runs ``eve-bridge daemon`` at login and keeps it alive across
 crashes. Logs stdout/stderr to ``~/Library/Logs/eve-bridge.log``.
 
-eve lite (EVE_PROFILE=lite, docs/plans/eve-lite.md M8) has a unit of its own,
+eve lite (EVE_PROFILE=lite, docs/lite.md) has a unit of its own,
 ``com.github.eve-bridge.lite``, written by ``install_lite`` and logging to
 ``~/Library/Logs/eve-lite.log``. Full eve's plists are built exactly as before.
 """
@@ -36,7 +36,7 @@ WIDGET_LABEL = "com.github.eve-bridge.notes-widget"
 WIDGET_PLIST_PATH = Path.home() / "Library" / "LaunchAgents" / f"{WIDGET_LABEL}.plist"
 WIDGET_LOG_PATH = Path.home() / "Library" / "Logs" / "eve-bridge-notes-widget.log"
 
-# eve lite's unit (docs/plans/eve-lite.md M8). A label of its own, so installing it never replaces full eve's. Its
+# eve lite's unit (docs/lite.md). A label of its own, so installing it never replaces full eve's. Its
 # environment pins the profile: the env file only fills gaps (envfile.py), so this login item runs eve lite whatever
 # the env file says. launchd starts it again only after a failure exit, LITE_THROTTLE_SECS later: a sign-in that saved
 # a credential exits 75 and comes back into it, while a stop, or full eve installed for this user, exits 0 and stays

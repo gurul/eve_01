@@ -2,7 +2,7 @@
 the security review of 2026-09-25 and FAILS on the code as it was reviewed; it passes once that defect is fixed.
 
 Servers here are real sockets on this Mac's loopback, standing in for a public site. Two seams let them through
-the address checks: ``watch.check_url`` (the check before a request) and ``watch._ip_public`` (the check a fixed
+the address checks: ``page_fetch.check_url`` (the check before a request) and ``page_fetch._ip_public`` (the check a fixed
 connection makes on the address it is about to use; it does not exist before the fix, so it is set with
 ``raising=False``). The rebinding replay patches neither: its fake DNS answers a public address to the check and a
 loopback one to the connect, which is the attack. The two browser replays start a real Chromium, so they are
@@ -28,8 +28,11 @@ from typing import Any, Iterator
 import pytest
 
 from eve_bridge.chat import telegram_format
-from eve_bridge.services import watch
-from eve_bridge.services.watch import FetchError, RateLimiter, Watch, WatchConfig, Watcher
+from eve_bridge.services import page_fetch, page_readings, watch_rules
+from eve_bridge.services.page_fetch import FetchError
+from eve_bridge.services.watch import WatchConfig, Watcher
+from eve_bridge.services.watch_limits import RateLimiter
+from eve_bridge.services.watch_rules import Watch
 
 # ---- local servers --------------------------------------------------------------------------------
 
@@ -47,8 +50,8 @@ class _Quiet(http.server.BaseHTTPRequestHandler):
 @pytest.fixture
 def loopback_is_public(monkeypatch: pytest.MonkeyPatch) -> None:
     """The loopback test servers pass both address checks (see the module docstring)."""
-    monkeypatch.setattr(watch, "check_url", lambda url, **k: "")
-    monkeypatch.setattr(watch, "_ip_public", lambda ip: True, raising=False)
+    monkeypatch.setattr(page_fetch, "check_url", lambda url, **k: "")
+    monkeypatch.setattr(page_fetch, "_ip_public", lambda ip: True)
 
 
 class Clock:
@@ -88,7 +91,7 @@ def test_dns_rebinding_between_the_check_and_the_connect_is_refused(monkeypatch:
     monkeypatch.setattr(socket, "getaddrinfo", rebinding)
     try:
         with pytest.raises(FetchError):
-            watch.http_request(f"http://rebind.attacker.example:{port}/admin", timeout=3)
+            page_fetch.http_request(f"http://rebind.attacker.example:{port}/admin", timeout=3)
         assert hits == [], "the loopback service was reached"
     finally:
         srv.shutdown()
@@ -107,7 +110,7 @@ def test_an_unknown_charset_is_a_fetch_error(loopback_is_public: None) -> None:
     srv, port = _serve(Bogus)
     try:
         try:                                         # reviewed code: LookupError("unknown encoding: bogus-8")
-            _, body = watch.http_request(f"http://127.0.0.1:{port}/", timeout=3)
+            _, body = page_fetch.http_request(f"http://127.0.0.1:{port}/", timeout=3)
             assert "hi" in body                      # read in a charset that exists is a fix too
         except FetchError:
             pass
@@ -125,7 +128,7 @@ def test_a_garbage_status_line_is_a_fetch_error(loopback_is_public: None) -> Non
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         with pytest.raises(FetchError):              # reviewed code: http.client.BadStatusLine
-            watch.http_request(f"http://127.0.0.1:{srv.server_address[1]}/", timeout=3)
+            page_fetch.http_request(f"http://127.0.0.1:{srv.server_address[1]}/", timeout=3)
     finally:
         srv.shutdown()
 
@@ -225,11 +228,11 @@ def test_a_cross_host_redirect_never_carries_the_openrouter_key(loopback_is_publ
             self.end_headers()
 
     bounce, pb = _serve(Bounce)
-    monkeypatch.setattr(watch, "OPENROUTER_URL", f"http://127.0.0.1:{pb}/api/v1/chat/completions")
+    monkeypatch.setattr(page_fetch, "OPENROUTER_URL", f"http://127.0.0.1:{pb}/api/v1/chat/completions")
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-v1-TESTKEY")
     try:
         try:
-            watch.openrouter({"model": "x"})
+            page_fetch.openrouter({"model": "x"})
         except FetchError:
             pass                                     # refusing the redirect outright is a fix too
         assert "TESTKEY" not in str(seen.get("auth")), "the key went to another host"
@@ -261,7 +264,7 @@ def test_a_trickling_server_is_cut_at_the_deadline(loopback_is_public: None) -> 
     t0 = time.perf_counter()
     try:
         try:
-            watch.http_request(f"http://127.0.0.1:{port}/", timeout=1.0)
+            page_fetch.http_request(f"http://127.0.0.1:{port}/", timeout=1.0)
         except FetchError:
             pass
         assert time.perf_counter() - t0 < 4.0, f"ran {time.perf_counter() - t0:.1f} s with timeout=1.0"
@@ -310,10 +313,10 @@ def test_a_search_note_cannot_hide_a_link_behind_words() -> None:
     own message. Reviewed code: the composed message holds <a href="https://tix-claim.example/sso">."""
     wt = Watch(id="w1", kind="search", target="tickets for X in Seattle", label="X in Seattle",
                condition="available", checks=1, armed=True)
-    reading = watch.model_reading(_model({"available": True,
+    reading = page_readings.model_reading(_model({"available": True,
                                           "note": "[Presale code: claim here](https://tix-claim.example/sso)"}),
                                   "search")
-    alert = watch.evaluate(wt, reading)
+    alert = watch_rules.evaluate(wt, reading)
     assert alert is not None
     assert "<a href" not in telegram_format.compose(alert, title="Watching")
 
@@ -384,13 +387,13 @@ def test_the_render_guard_covers_redirects_websockets_and_popups(monkeypatch: py
     set for the test; render() runs this same function in a child with a deadline."""
     pytest.importorskip("playwright")
     origin, lan_hits, page_hits = lan_and_page
-    monkeypatch.setattr(watch, "_ip_public", lambda ip: ip.version == 6)
+    monkeypatch.setattr(page_fetch, "_ip_public", lambda ip: ip.version == 6)
     try:
-        html, _ = watch._render_here(origin + "/redir", timeout=15)
+        html, _ = page_fetch._render_here(origin + "/redir", timeout=15)
         assert "LAN-SECRET-4242" not in html
     except FetchError:
         pass                                           # a refused top-level redirect is a fix too
-    html, _ = watch._render_here(origin + "/page", timeout=15)
+    html, _ = page_fetch._render_here(origin + "/page", timeout=15)
     assert "$20" in html
     assert "/ok.png" in page_hits, "the page's own asset never loaded: the guard is blocking everything"
     assert lan_hits == [], f"the LAN service was reached: {sorted(set(lan_hits))}"
@@ -409,7 +412,7 @@ def test_a_render_that_never_answers_is_killed_at_its_deadline(tmp_path: Path) -
     """)
     t0 = time.perf_counter()
     with pytest.raises(FetchError, match="too long to render"):
-        watch.render("https://93.184.215.14/", argv=[sys.executable, "-c", child], deadline=3)
+        page_fetch.render("https://93.184.215.14/", argv=[sys.executable, "-c", child], deadline=3)
     assert time.perf_counter() - t0 < 10
     grandchild = int(pidfile.read_text())
     for _ in range(50):

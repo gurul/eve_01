@@ -16,6 +16,7 @@ from test_tool_gate import _answer
 from test_voice_agent import FakeAgent, FakeConnection, _session, _tool_call
 from test_voice_taint_gate import _until
 
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.chat import telegram
 from eve_bridge.chief import chief_card
 from eve_bridge.core import tool_gate
@@ -75,7 +76,7 @@ def test_native_deletion_dispatch_needs_real_approval_even_in_clean_chat(tmp_pat
     asyncio.run(go())
     calls = [(name, args) for name, args, _ in memory.calls]
     assert calls == ([("forget_apply", {"token": "preview-1"})] if executes else [])
-    asks = [item for item in rig.api.titled if item[0] == telegram.GATE_TITLE]
+    asks = [item for item in rig.api.titled if item[0] == chat_lines.GATE_TITLE]
     assert len(asks) == 1 and "preview-1" in asks[0][2]
 
 

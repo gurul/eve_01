@@ -34,6 +34,9 @@ Fields:
 
 Append failures are logged once and don't propagate; the daemon must never
 crash because of audit IO.
+
+The file is bounded (log_files.py): past ``log_files.MAX_BYTES`` it becomes ``<name>.1``, replacing the one
+before it, and a new one starts. The viewer reads both, so a turn-over never empties its tail.
 """
 
 from __future__ import annotations
@@ -47,6 +50,8 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator, Optional
+
+from ..core import log_files
 
 log = logging.getLogger(__name__)
 
@@ -105,6 +110,7 @@ class AuditLog:
         line = json.dumps(entry, ensure_ascii=False) + "\n"
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
+            log_files.turn_over(self.path)
             with self.path.open("a", encoding="utf-8") as f:
                 f.write(line)
         except OSError as e:
@@ -136,26 +142,36 @@ def iter_entries(
     on a partially-written record at the tail.
     """
     target = path or default_path()
-    if not target.exists():
-        return
-    with target.open(encoding="utf-8", errors="replace") as f:
-        for raw in f:
-            raw = raw.strip()
-            if not raw:
-                continue
-            try:
-                entry = json.loads(raw)
-            except ValueError:
-                continue
-            if not isinstance(entry, dict):
-                continue
-            if decision is not None and entry.get("decision") != decision:
-                continue
-            if source is not None and entry.get("source") != source:
-                continue
-            if tool is not None and entry.get("tool") != tool:
-                continue
-            yield entry
+    for part in (log_files.older(target), target):
+        try:
+            f = part.open(encoding="utf-8", errors="replace")
+        except FileNotFoundError:
+            continue
+        with f:
+            for raw in f:
+                entry = _parse(raw, decision=decision, source=source, tool=tool)
+                if entry is not None:
+                    yield entry
+
+
+def _parse(raw: str, *, decision: Optional[str], source: Optional[str], tool: Optional[str]) -> Optional[dict[str, Any]]:
+    """One line as an entry that passes the filters, else None."""
+    raw = raw.strip()
+    if not raw:
+        return None
+    try:
+        entry = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(entry, dict):
+        return None
+    if decision is not None and entry.get("decision") != decision:
+        return None
+    if source is not None and entry.get("source") != source:
+        return None
+    if tool is not None and entry.get("tool") != tool:
+        return None
+    return entry
 
 
 def _fmt_decision(dec: Optional[str], *, ascii_only: bool) -> str:
@@ -229,7 +245,7 @@ def render(
     else:
         out.write(f"# audit log: {target}\n")
 
-    if not target.exists():
+    if not target.exists() and not log_files.older(target).exists():
         out.write("# (empty — no PreToolUse decisions recorded yet)\n")
         return 0
 
@@ -245,39 +261,46 @@ def render(
         return 0
 
     # Follow mode: poll the file for new bytes. Cross-platform (no inotify dep).
-    # Resilient to file rotation: if size shrinks, reset to start.
     out.flush()
+    f = None
     try:
-        with target.open(encoding="utf-8", errors="replace") as f:
-            f.seek(0, os.SEEK_END)
-            while True:
-                line = f.readline()
-                if not line:
-                    time.sleep(0.5)
-                    # Detect truncation (rotation, manual reset).
-                    try:
-                        size = target.stat().st_size
-                    except OSError:
-                        continue
-                    if size < f.tell():
-                        f.seek(0)
-                    continue
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    entry = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(entry, dict):
-                    continue
-                if decision is not None and entry.get("decision") != decision:
-                    continue
-                if source is not None and entry.get("source") != source:
-                    continue
-                if tool is not None and entry.get("tool") != tool:
-                    continue
+        while f is None:                                 # just turned over: the next decision makes the file
+            try:
+                f = target.open(encoding="utf-8", errors="replace")
+            except FileNotFoundError:
+                time.sleep(0.5)
+        f.seek(0, os.SEEK_END)
+        while True:
+            line = f.readline()
+            if not line:
+                time.sleep(0.5)
+                f = _reopened(f, target)
+                continue
+            entry = _parse(line, decision=decision, source=source, tool=tool)
+            if entry is not None:
                 out.write(format_entry(entry, ascii_only=not use_color, width=width) + "\n")
                 out.flush()
     except KeyboardInterrupt:
         return 0
+    finally:
+        if f is not None:
+            f.close()
+
+
+def _reopened(f: Any, target: Path) -> Any:
+    """At the end of ``f``: the file to read on from. The new one at ``target`` once the file was turned over, ``f``
+    from its start when it was truncated, else ``f`` as it is."""
+    try:
+        now = target.stat()
+    except OSError:
+        return f
+    if not os.path.samestat(os.fstat(f.fileno()), now):
+        at = f.tell()
+        if f.readline():                                 # written between the last read and the turn-over: read it first
+            f.seek(at)
+            return f
+        with f:
+            return target.open(encoding="utf-8", errors="replace")
+    if now.st_size < f.tell():
+        f.seek(0)
+    return f

@@ -1,268 +1,85 @@
-# eve-bridge
+# eve-bridge: the daemon
 
-**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
+`bridge/` is eve's Python daemon and the `eve-bridge` command. The daemon runs on the
+Mac at login. It holds the chat brain, voice, computer tasks, memory, the owner's apps
+and the links to the phone and the boards. This page is the reference for what has no
+guide of its own: the Claude Code hooks and permissions, the audit log, the desk robot's
+camera, face prints and diary, and the command line. For everything else:
 
-[![test](https://github.com/SnowWarri0r/eve-bridge/actions/workflows/test.yml/badge.svg)](https://github.com/SnowWarri0r/eve-bridge/actions/workflows/test.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
-[![Python: 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
-[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#requirements)
-[![Status: daily-driven](https://img.shields.io/badge/status-daily--driven-brightgreen.svg)](#status)
-[![PRs: Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/SnowWarri0r/eve-bridge/issues)
+- [What eve does, and the switch for each feature](../docs/features.md)
+- [Set it up](../README.md#get-started)
+- [Where the code lives](../docs/code-layout.md), package by package
+- [All the guides](../docs/README.md)
 
-Bridge [Claude Code](https://claude.com/claude-code) CLI sessions to the
-[claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy) BLE
-hardware — without going through the Claude desktop app.
-
-The eve firmware officially pairs with Claude for macOS/Windows. This project
-lets you drive the same hardware from a plain terminal running the `claude` CLI,
-so your desk pet reacts to CLI sessions: sleeps when idle, gets busy when a
-tool call runs, and blinks when a session needs your attention. Permission
-decisions happen in Claude Code's own dialog, or on your phone through the
-Telegram relay; the robot itself no longer approves or denies.
-
-## What you get
-
-- **Smart matcher** — auto-allow trivial Bash (`ls`/`cat`/`grep`/...) with no prompt at all, mark risky commands (`rm`/`curl`/`git push`/...) always-ask, and leave the rest to Claude Code's own permission flow. TOML-overridable.
-- **Permissions from your phone** — with the Telegram relay on (`claude on`), an always-ask command or a Claude Code permission dialog is asked in the chat as a yes/no; silence falls back to the dialog on the Mac, never a deny. Jev can also flag a risky Bash command there (`EVE_COMMAND_RISK`).
-- **Live stick HUD** — assistant replies mirror to the stick within ~500 ms via a JSONL tailer (no Stop-hook flush race).
-- **Statusline** — `eve-bridge hud` renders battery / encryption / **tokens today** / **estimated USD spend today** in your prompt bar; composes with [claude-hud](https://github.com/jarrodwatts/claude-hud).
-- **One-command install + autostart** — `eve-bridge install --service` picks the right backend per OS: launchd (macOS), systemd user unit (Linux), Task Scheduler (Windows).
-- **Custom GIF characters** — `eve-bridge push-character ./pack/` uploads a folder of frames over BLE with chunked flow control.
-- **Release notifications + self-update** — daemon pings GitHub releases once a day; hud renders `↑ vX.Y.Z` when a newer tag exists. `eve-bridge check-update` for a one-off check, `eve-bridge update` to actually pull + reinstall + restart the daemon. Opt out of polling with `EVE_BRIDGE_NO_UPDATE_CHECK=1`.
-- **Optional CJK display on the stick** — fork-only firmware variants render Simplified Chinese and Japanese (Traditional Chinese still planned) at 12×12 px using [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) (OFL). Bridge auto-switches its wire codec when you set `EVE_CJK_TARGET=zh-CN` (or `ja`). See [CJK display on the stick](#cjk-display-on-the-stick-optional).
+The package began as a bridge from Claude Code to a small Bluetooth device, the
+[claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy) stick, by way of
+[SnowWarri0r/eve-bridge](https://github.com/SnowWarri0r/eve-bridge). The Bluetooth link is
+still in the code and is used only when the daemon starts without `--serial-port`. eve's
+robot and its Voice PE controller are on USB serial. How the stick was set up, its
+Chinese and Japanese fonts, its firmware's quirks, and the Linux and Windows notes are in
+[the archive](../past-experiments/docs/ble-stick-bridge.md).
 
 ## How it works
 
 ```
-claude CLI ──PreToolUse/Stop/etc hooks──▶ Unix socket ──▶ daemon ──BLE NUS──▶ stick
-                                                           ▲
-                                                           └── tails ~/.claude/projects/*.jsonl
-                                                               for tokens & recent messages
+Claude Code ──hooks──▶ Unix socket ──▶ daemon ◀──HTTPS, WebSocket, WebRTC──▶ iPhone
+                                        │  ▲
+  ~/.claude/projects/*.jsonl ───tail────┘  └──USB serial (newline-delimited JSON)──▶ boards
 ```
 
-* **Hooks** (configured in `~/.claude/settings.json`) fire on session lifecycle
-  events, tool calls, permission requests, and turn boundaries.
-* Each hook is a small Python script that posts the event payload to a local
-  **daemon** over a Unix socket.
-* The daemon aggregates per-session state (`total` / `running` / `waiting` /
-  `tokens` / `entries`) and pushes heartbeat snapshots to the stick over BLE
-  Nordic UART Service, speaking the same JSON wire format as the desktop app.
-* For permission prompts, the daemon allows what the matcher auto-allows,
-  asks your phone when the Telegram relay is on, and otherwise returns no
-  decision so Claude Code's own dialog runs. The robot has no approve/deny
-  surface any more.
-
-See [REFERENCE.md in the eve firmware repo](https://github.com/anthropics/claude-desktop-buddy/blob/main/REFERENCE.md)
-for the full wire protocol.
+- The **hooks** fire on session start and end, prompts, tool calls, permission requests and
+  turn ends. Each one posts its event to the daemon over a local socket. They are
+  [Rust binaries](../docs/rust.md) when built, Python scripts (`eve_bridge/hooks/`) otherwise.
+- The **transcript tailer** reads the sessions' JSONL files for replies and token counts.
+- The daemon keeps one state (sessions running, sessions waiting, tokens, recent lines) and
+  sends it to the boards as heartbeats. It answers a permission request only when the matcher
+  allows it or you answer on the phone; otherwise Claude Code's own dialog runs. The robot
+  cannot approve or deny.
 
 ## Install
 
-```bash
-git clone https://github.com/SnowWarri0r/eve-bridge
-cd eve-bridge
-python3.12 -m venv .venv
-.venv/bin/pip install -e .
-
-# Register hooks into ~/.claude/settings.json (makes a .backup copy first):
-.venv/bin/eve-bridge install
-
-# In another terminal, start the daemon:
-.venv/bin/eve-bridge daemon
-```
-
-**Windows users:** Replace `.venv/bin/` with `.venv\Scripts\` in the commands above.
-
-**Optional — the computer-use fast lane.** Start the daemon with `EVE_FAST_LANE=1` (it ships off)
-and the planner gets `delegate`, keyword-decided clicks on labelled controls; nothing to install. Its
-`model` mode asks hosted Jev (`EVE_DECIDER=jev`); the local Laya decider it once used was removed.
-The lane's **router** ships on (`EVE_LANE_FIRST`, `lane_router.py`): a request
-one labelled control fully accounts for ("switch to week view") is clicked before the planner's first turn,
-in about a second instead of thirteen. Details and the
-measured numbers: [docs/stackchan/voice.md](../docs/stackchan/voice.md#the-fast-lane-clicks-under-the-planner).
-
-**Optional, Apple silicon only — the robot's live eye expressions.** `.venv/bin/pip install -e ".[laya]"`
-adds `laya-mlx` for the local Laya checkpoint at `~/.config/eve-bridge/models/laya-multilingual-mlx`
-([laya-expressions](../docs/stackchan/laya-expressions/README.md)). `eve-bridge update` installs the
-`[laya]` extra automatically on Apple silicon.
-
-Then start any `claude` session. The daemon scans for a BLE device advertising
-a name starting with `Claude`, connects, and begins pushing state.
-
-To remove the hooks:
+Follow [Get started](../README.md#get-started). By hand, from the repository root:
 
 ```bash
-.venv/bin/eve-bridge uninstall
+python3.12 -m venv bridge/.venv
+bridge/.venv/bin/python -m pip install -e './bridge[dev,miniapp]'
+bridge/.venv/bin/eve-bridge install                     # the hooks, into Claude Code's settings.json (a .backup copy is made first)
+bridge/.venv/bin/eve-bridge install --service --serial-port '/dev/cu.usbmodem*'   # start at login
+bridge/.venv/bin/eve-bridge status                      # hooks and service
 ```
 
-### Auto-start on login
+`--service` writes `~/Library/LaunchAgents/com.github.eve-bridge.daemon.plist`, starts it, and
+logs to `~/Library/Logs/eve-bridge.log`. Undo with `eve-bridge uninstall` and
+`eve-bridge uninstall --service`. To run the daemon in a terminal instead, use
+`eve-bridge daemon --serial-port '/dev/cu.usbmodem*'`.
 
-Instead of running `eve-bridge daemon` manually, install it as a
-system service so it starts at login and restarts on crashes.
+**Extras** (`pip install -e '.[name]'`): `miniapp` (the phone's door), `tls` (the watcher's
+Chrome-like reads), `composio`, `dev` (tests and lint), and `laya` on Apple silicon
+(`pip install -e ".[laya]"`), which runs the local Laya checkpoint for
+[what a browser request asks for](../docs/browser-intent.md) and, when chosen,
+[the eye expressions](../docs/stackchan/laya-expressions/README.md). `install.sh`
+installs `laya` by itself on Apple silicon.
 
-#### macOS (launchd)
+**The desk lane.** `EVE_DESK_LANE` (on) lets code click one labelled control that accounts for
+the whole request, before Codex starts
+([routing](../docs/stackchan/routing.md#clicking-the-front-window-before-codex-the-desk-lane)).
 
-Install as a user-level launchd agent:
+## Commands
 
-```bash
-.venv/bin/eve-bridge install --service
-```
+`eve-bridge --help` lists every command, and `eve-bridge <command> --help` its options.
 
-This writes `~/Library/LaunchAgents/com.github.eve-bridge.daemon.plist`
-pointed at the venv Python you just installed from, runs it immediately via
-`launchctl load`, and redirects stdout/stderr to
-`~/Library/Logs/eve-bridge.log`.
-
-To remove it:
-
-```bash
-.venv/bin/eve-bridge uninstall --service
-```
-
-#### Windows (Task Scheduler)
-
-Install as a Task Scheduler task:
-
-```bash
-.venv/Scripts/eve-bridge install --service
-```
-
-This creates a task named `eve-bridge-daemon` that runs at logon.
-Logs are written to `%LOCALAPPDATA%\eve-bridge\daemon.log`.
-
-To remove it:
-
-```bash
-.venv/Scripts/eve-bridge uninstall --service
-```
-
-#### Linux (systemd)
-
-The same `--service` flag installs a user-level systemd unit on Linux:
-
-```bash
-.venv/bin/eve-bridge install --service
-```
-
-This writes `~/.config/systemd/user/eve-bridge.service` pointed at the
-venv Python you just installed from, then runs `systemctl --user
-daemon-reload` and `systemctl --user enable --now eve-bridge.service`
-so the daemon starts immediately and on every login. View logs with:
-
-```bash
-journalctl --user -u eve-bridge.service -f
-```
-
-To remove it:
-
-```bash
-.venv/bin/eve-bridge uninstall --service
-```
-
-A few Linux-specific gotchas:
-
-* **BLE needs BlueZ.** Make sure the `bluetooth` service is running
-  (`systemctl status bluetooth`) and your user is in the `bluetooth`
-  group (`sudo usermod -aG bluetooth $USER`, then log out and back in).
-  Without that, you'll see
-  `org.freedesktop.DBus.Error.ServiceUnknown ... org.bluez` in the
-  journal.
-* **Survive logout / start at boot.** The user manager exits with your
-  last session by default, which stops the daemon. Run
-  `loginctl enable-linger $USER` once if you want the unit to start at
-  boot and persist after logout.
-
-Tested on Ubuntu 22.04 LTS. Should work on any distro with a systemd user
-manager (Fedora 39+, Debian 12+, Arch, etc.) — please open an issue if
-your distro needs a tweak.
-
----
-
-`eve-bridge status` reports both hook and service status.
-
-### Customizing the IPC transport
-
-The daemon and hook scripts talk over a local IPC channel. The default
-fits 99% of setups, but two knobs are exposed for the rest:
-
-| OS      | Default transport                  | Override via `--socket` or `EVE_BRIDGE_SOCK` |
-| ------- | ---------------------------------- | ------------------------------------------------- |
-| macOS / Linux | Unix socket `/tmp/eve-bridge.sock` | another path, e.g. `~/eve.sock`        |
-| Windows | TCP loopback `127.0.0.1:48765`     | another port, e.g. `:49000` or `127.0.0.1:49000`  |
-
-If port 48765 is already in use on Windows, run
-`eve-bridge daemon --socket :49000` and pass the same `--socket` to
-`hud` invocations (or `export EVE_BRIDGE_SOCK=:49000` to set it once
-for all hook scripts).
-
-### Show the stick's state in Claude Code's status line
-
-`eve-bridge hud` prints a compact one-line summary (battery,
-encryption, tokens and cost today). Plug it into your `~/.claude/settings.json`:
-
-```json
-{
-  "statusLine": {
-    "type": "command",
-    "command": "/path/to/.venv/bin/eve-bridge hud"
-  }
-}
-```
-
-For an ASCII-only terminal: `eve-bridge hud --ascii`.
-
-Already using [claude-hud](https://github.com/jarrodwatts/claude-hud) or
-another statusline plugin? You can compose both — wrap them in a small
-shell script and concatenate outputs; statusLine accepts multi-line
-responses.
-
-Live in iTerm2 — paw, battery bar, encryption lock, today's tokens, today's cost, running session count:
-
-<p align="center"><img src="docs/img/statusline.png" alt="eve-bridge hud — paw, full green battery bar at 98%, lock, 101K tokens, $106.02 cost, 1 running session" width="580"></p>
-
-Other states the same line goes through:
-
-```
-🐾 🔋 96% 🔒                          # healthy, encrypted link
-🐾 🔋 96% 🔒 12.3K $0.42              # tokens (≥ 1K) and cost (≥ $0.01) today
-🐾 🔋 12% 🔒 1.2M $8.50 2run          # low battery, busy day, sessions running
-🐾 ∅                                  # stick disconnected (but daemon is alive)
-🐾 off                                # daemon not running
-```
-
-The tokens segment sums today's `usage.output_tokens` across
-`~/.claude/projects/*.jsonl`. The cost segment estimates USD from the
-same records using `input + output + cache writes/reads × per-model
-rates`. Rates table lives in [`pricing.py`](src/eve_bridge/core/pricing.py) —
-edit to override or add models. Not a billing source of truth; treat
-as a heads-up.
-
-### Notes widget (macOS)
-
-When Claude has been idle for 10 minutes the robot explores the room and
-writes one-line observations to `~/.config/eve-bridge/notes/YYYY-MM-DD.md`
-(`- HH:MM yaw=+20 pitch=40 — <sentence>`). `eve-bridge notes-widget`
-shows the newest 40 of those lines — today's and yesterday's, newest first,
-one header per day — in a borderless dark panel that sits just above the
-desktop icons on every Space. It has no Dock icon and no menu-bar entry.
-Drag it by its background to move it (the position is saved in
-`~/.config/eve-bridge/widget.json`); right-click for **Open notes
-folder** and **Quit**. It re-renders when a note file changes (via
-`watchfiles`) and polls every 30 s as a backstop.
-
-```bash
-.venv/bin/eve-bridge notes-widget            # run in the foreground
-.venv/bin/eve-bridge notes-widget --once     # build, print, exit (smoke test)
-.venv/bin/eve-bridge install --notes-widget  # start it at login (second launchd agent)
-.venv/bin/eve-bridge uninstall --notes-widget
-```
-
-`install --notes-widget` writes
-`~/Library/LaunchAgents/com.github.eve-bridge.notes-widget.plist`
-pointed at the same Python as the daemon agent (`RunAtLoad`, no
-`KeepAlive` — a widget you quit stays quit until next login), logging to
-`~/Library/Logs/eve-bridge-notes-widget.log`. It is independent of
-`--service`; pass both to install daemon and widget in one go. Set
-`EVE_NOTES_DIR` to point the widget at another notes folder.
+| For | Commands |
+|---|---|
+| Running | `daemon`, `install`, `uninstall`, `status`, `refresh` |
+| Claude Code | `audit`, `hud`, `celebrate` |
+| The phone | `link`, `notify`, `telegram-check`, `places` |
+| Accounts and apps | `apps`, `app`, `lights`, `spotify`, `firetv`, `obsbot`, `codex-home`, `chrome-profile`, `steel-profile` |
+| Voice and sound | `ears-check`, `mic`, `sound`, `kokoro-setup`, `take-notes`, `intent-test` |
+| The robot | `move`, `head-cal`, `identity`, `explore`, `photos`, `notes`, `notes-test`, `notes-widget`, `vision-test`, `scene-test`, `diag` |
+| Memory and lessons | `memory`, `learning`, `lesson` |
+| What it cost and how long it took | `turns`, `trace` |
+| Permission checks | `key-check` |
+| The old stick and pet boards | `species`, `unpair`, `push-character` |
 
 ## Working with Claude Code's `permissions` config
 
@@ -325,6 +142,10 @@ Default location:
 
 Override with the `EVE_BRIDGE_AUDIT` env var.
 
+At 20 MB the file becomes `eve-bridge-audit.jsonl.1`, replacing the one before it, and a new file
+starts, so the two hold at most 40 MB. `eve-bridge audit` reads both. With your own `tail`, use
+`tail -F`, which follows the new file; `tail -f` stays on the old one.
+
 One line per decision; fields:
 
 ```json
@@ -361,7 +182,7 @@ eve-bridge audit --ascii               # no colour (pipes / dumb terminals)
 Sample output:
 
 ```
-# audit log: /Users/snow/Library/Logs/eve-bridge-audit.jsonl
+# audit log: ~/Library/Logs/eve-bridge-audit.jsonl
 00:21:09.029 Bash     —     defer       sleep 8 && gh run list --repo ...
 00:30:10.212 Bash     allow auto_allow  cat >> tests/test_audit.py <<'EOF' ...
 00:34:55.871 Bash     deny  telegram    git push origin main --force
@@ -383,155 +204,67 @@ jq -r 'select(.source=="auto_allow") | .hint' ~/Library/Logs/eve-bridge-audit.js
   | awk '{print $1}' | sort | uniq -c | sort -rn | head
 ```
 
-## Update notifications
+## Claude Code's status line
 
-The daemon polls `https://api.github.com/repos/SnowWarri0r/eve-bridge/releases/latest`
-once a day in the background, caches the result, and surfaces a release nudge in
-two places:
+`eve-bridge hud` prints a compact one-line summary: battery and
+encryption (from a battery board), tokens and cost today. Plug it into your `~/.claude/settings.json`:
 
-* Daemon log at startup if a newer tag exists.
-* `eve-bridge hud` appends `↑ vX.Y.Z` (or `up vX.Y.Z` in `--ascii`) to the
-  statusline. Yellow, end of the line, so it doesn't push the battery/cost
-  segments off-screen.
-
-One-shot from the CLI:
-
-```bash
-eve-bridge check-update
-# Installed:   0.1.0
-# Latest:      v0.1.2
-#
-# Update available: 0.1.0 → v0.1.2
-# Pull with:        git pull && pip install -e .
-# Then restart:     eve-bridge install --service  (or kickstart the daemon)
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "/path/to/.venv/bin/eve-bridge hud"
+  }
+}
 ```
 
-Exit code is `1` when an update is available, `0` otherwise — handy in scripts.
+For an ASCII-only terminal: `eve-bridge hud --ascii`.
 
-### Applying the update
+Already using [claude-hud](https://github.com/jarrodwatts/claude-hud) or
+another statusline plugin? You can compose both — wrap them in a small
+shell script and concatenate outputs; statusLine accepts multi-line
+responses.
 
-```bash
-eve-bridge update            # prompts y/N, then does the thing
-eve-bridge update -y         # skip the prompt (CI / scripts)
+Live in iTerm2 — paw, battery bar, encryption lock, today's tokens, today's cost, running session count:
+
+<p align="center"><img src="docs/img/statusline.png" alt="eve-bridge hud — paw, full green battery bar at 98%, lock, 101K tokens, $106.02 cost, 1 running session" width="580"></p>
+
+Other states the same line goes through:
+
+```
+🐾 🔋 96% 🔒                          # healthy, encrypted link
+🐾 🔋 96% 🔒 12.3K $0.42              # tokens (≥ 1K) and cost (≥ $0.01) today
+🐾 🔋 12% 🔒 1.2M $8.50 2run          # low battery, busy day, sessions running
+🐾 ∅                                  # no board connected (but daemon is alive)
+🐾 off                                # daemon not running
 ```
 
-Equivalent to `git pull && pip install -e .` from the repo root, followed by
-a service restart through whatever backend you installed (launchd / systemd
-user unit / Task Scheduler). Bails early and loudly on:
+The tokens segment sums today's `usage.output_tokens` across
+`~/.claude/projects/*.jsonl`. The cost segment estimates USD from the
+same records using `input + output + cache writes/reads × per-model
+rates`. Rates table lives in [`pricing.py`](src/eve_bridge/core/pricing.py) —
+edit to override or add models. Not a billing source of truth; treat
+as a heads-up.
 
-- not running from a git checkout (e.g. you installed from a wheel) — fall
-  back to your package manager
-- uncommitted local changes — stash or commit first; we will not lose your work
-- non-tty without `-y` — refuse to prompt blindly into the void
+## Customizing the IPC transport
 
-If the service backend isn't installed (you're running `eve-bridge
-daemon` manually), the install step still runs and you'll get a "restart
-the daemon yourself" reminder.
+The daemon and hook scripts talk over a local IPC channel. The default
+fits 99% of setups, but two knobs are exposed for the rest:
 
-### Privacy
+| OS      | Default transport                  | Override via `--socket` or `EVE_BRIDGE_SOCK` |
+| ------- | ---------------------------------- | ------------------------------------------------- |
+| macOS / Linux | Unix socket `/tmp/eve-bridge.sock` | another path, e.g. `~/eve.sock`        |
+| Windows | TCP loopback `127.0.0.1:48765`     | another port, e.g. `:49000` or `127.0.0.1:49000`  |
 
-One HTTPS request per day to api.github.com. Disable entirely:
+If port 48765 is already in use on Windows, run
+`eve-bridge daemon --socket :49000` and pass the same `--socket` to
+`hud` invocations (or `export EVE_BRIDGE_SOCK=:49000` to set it once
+for all hook scripts).
 
-```bash
-export EVE_BRIDGE_NO_UPDATE_CHECK=1
-```
+## Updating
 
-Cache lives at `~/Library/Caches/eve-bridge/update_check.json` on macOS,
-`$XDG_CACHE_HOME/eve-bridge/...` on Linux, and
-`%LOCALAPPDATA%\eve-bridge\update_check.json` on Windows.
-
-Firmware update detection is out of scope for now — the stick's status ack
-doesn't carry a firmware version, and upstream
-[anthropics/claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy)
-has no releases or tags to compare against.
-
-## CJK display on the stick (optional)
-
-Stock firmware ships an ASCII-only 5×7 font — Chinese/Japanese/Korean
-content in prompts and responses shows up as rows of `?` on the device
-([quirk #1](#1-multi-byte-utf-8-strands-get-truncated-mid-character-on-the-ble-link)).
-Upstream's CONTRIBUTING explicitly declines new features, so adding a CJK
-font *and* getting it merged isn't realistic. Instead, this is implemented
-as a **fork-only firmware build** that you flash yourself if you want
-on-device CJK rendering. Stock-firmware users are unaffected — the bridge
-keeps its conservative ASCII sanitizer until you tell it otherwise.
-
-### Status
-
-| Target | Firmware build | Bridge codec | Status |
-| --- | --- | --- | --- |
-| **Simplified Chinese (zh-CN)** | `m5stickc-plus-cjk-zh-cn` | `gbk` | ✅ Ready — GB2312 zones 1-55 (symbols + Level 1 hanzi), ~4300 glyphs |
-| Traditional Chinese (zh-TW) | `m5stickc-plus-cjk-zh-tw` | `big5` | 🚧 Planned — bridge codec wired; firmware build still uses Simplified glyphs |
-| **Japanese (ja)** | `m5stickc-plus-cjk-ja` | `shift_jis` | ✅ Ready — JIS X 0208 rows 1-47 (kana + Level 1 kanji), ~4400 glyphs; half-width katakana falls through to ASCII |
-
-### How to enable (Simplified Chinese / Japanese)
-
-The worked example below is for Simplified Chinese. For **Japanese**, substitute the
-`feat/cjk-display-ja` branch, the `m5stickc-plus-cjk-ja` build, and `EVE_CJK_TARGET=ja`
-(wire codec `shift_jis`) — the steps are otherwise identical.
-
-1. **Flash the fork's CJK firmware variant.** Clone
-   [SnowWarri0r/claude-desktop-buddy](https://github.com/SnowWarri0r/claude-desktop-buddy),
-   check out `feat/cjk-display-zh-cn`, and run
-   `pio run -e m5stickc-plus-cjk-zh-cn -t upload --upload-port /dev/cu.usbserial-...`
-   (substitute your stick's serial path). The CJK build adds ~120 KB to
-   the firmware binary; spiffs partition (where GIF character packs live)
-   is untouched.
-
-2. **Tell the bridge to send GBK bytes.** Add `EVE_CJK_TARGET=zh-CN`
-   to the daemon's environment. On macOS:
-
-   ```bash
-   plutil -insert EnvironmentVariables.EVE_CJK_TARGET -string zh-CN \
-       ~/Library/LaunchAgents/com.github.eve-bridge.daemon.plist
-   launchctl bootout gui/$(id -u)/com.github.eve-bridge.daemon
-   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.github.eve-bridge.daemon.plist
-   ```
-
-   On Linux: edit `~/.config/systemd/user/eve-bridge.service`, add
-   `Environment=EVE_CJK_TARGET=zh-CN` under `[Service]`, then
-   `systemctl --user daemon-reload && systemctl --user restart eve-bridge.service`.
-
-3. **Verify.** The daemon log prints `cjk firmware target=zh-CN, wire codec=gbk`
-   at startup. Your next assistant turn with Chinese content should render
-   the actual characters on the stick instead of `?`s.
-
-To go back to stock behaviour: remove the env var and re-flash the default
-`m5stickc-plus` build.
-
-### What changes behind the scenes
-
-- **Bridge wire format.** `sanitize_for_stick` switches from ASCII-only to
-  GBK-encodable; `encode()` builds the heartbeat JSON manually with string
-  values encoded as GBK bytes between quotes (keys, numbers, structural
-  punctuation stay ASCII). ArduinoJson 7 on the stick accepts this — it
-  doesn't validate UTF-8 inside string values.
-- **Firmware rendering.** A sprite-aware mixed-script renderer
-  (`cjk_render.cpp`) walks each byte: ASCII (< 0x80) draws a 6×12 glyph
-  from `Fonts/ASC12.h`; GBK pairs (both bytes 0xA1-0xFE) draw a 12×12
-  glyph from `Fonts/GB2312_L1.h`. `drawHUD` runs the line through a
-  pixel- and GBK-aware wrap so long entries break cleanly instead of
-  clipping at the right edge.
-
-### Font credit
-
-The CJK firmware variants use [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font)
-12px monospaced (zh\_hans + Latin), released under the **SIL Open Font
-License 1.1**. The OFL text plus per-source attributions for Ark Pixel,
-Cubic 11, and Galmuri (which Fusion Pixel merges from) ship in the
-firmware fork under `src/Fonts/`. Thank you @TakWolf for making this
-available.
-
-### Caveats
-
-- Emoji (supplementary-plane codepoints) are not in any of the three
-  byte-pair encodings; the sanitizer replaces them with `?` even in CJK
-  mode.
-- Level-2 hanzi (GB2312 zones 56-87, rarer characters) aren't shipped to
-  save flash; they fall back to `??` at render time. ~99% of daily
-  Mandarin use is in Level 1.
-- The firmware variant is a downstream fork — there's no auto-update
-  story. Re-build & re-flash manually when you pull new firmware changes.
+Run the [install line](../README.md#1-the-mac) again: it pulls `main`, reinstalls the package and restarts the
+service, and never overwrites a key. eve does not check for new versions by itself.
 
 ## Listen key
 
@@ -652,11 +385,10 @@ warning at startup.
 
 Say **hey eve** and the daemon opens a spoken conversation that can run your
 Mac. The wake word is spotted on-device (sherpa-onnx keyword spotting on the
-Mac microphone, ~1 % of a core, no cloud until you speak); the conversation is a
-Realtime session (`gpt-realtime-2.1-mini`, speech in and out, barge-in); a task
-on the computer is a `gpt-6.1-terra` loop that screenshots, writes PyAutoGUI and
-runs it in a worker process on the real desktop, up to 25 steps, asking out loud
-before anything consequential, stopping on "stop", taking corrections mid-task.
+Mac microphone, ~1 % of a core, no cloud until you speak). The conversation is an
+OpenAI Live session (`gpt-live-1`), so it needs `OPENAI_API_KEY`. A task on the
+computer runs through [Codex Computer Use](../docs/codex-computer-use/README.md), which asks
+before anything consequential, stops on "stop" and takes corrections mid-task.
 The robot mirrors every phase (`{"cmd":"agent","state":..}`).
 
 Full guide, setup (Microphone / Accessibility / Screen Recording grants, the
@@ -681,7 +413,8 @@ eve, go explore"* sends the robot off to look around the room right away
 | `EVE_WAKE_THRESHOLD` | `0.25` | lower = more sensitive |
 | `EVE_MIC` | default input | input device name substring |
 | `EVE_LIVE_MODEL` / `EVE_VOICE_NAME` / `EVE_VOICE_IDLE_SECS` | `gpt-live-1` / `marin` / `20` | the conversation |
-| `EVE_COMPUTER_CONTROL` / `EVE_AGENT_MODEL` / `EVE_AGENT_MAX_TURNS` | on / `gpt-6.1-terra` / `25` | computer use; action logs under `~/.config/eve-bridge/agent-runs/` |
+| `EVE_COMPUTER_CONTROL` | on | `0` takes computer tasks away |
+| `EVE_AGENT_MODEL` | unset | the browser lane's planning model, when `EVE_BROWSER_MODEL` is not set ([routing](../docs/stackchan/routing.md#choosing-the-browser-planner-model)); its run logs are under `~/.config/eve-bridge/agent-runs/` |
 
 ## Idle explorer and the diary
 
@@ -731,9 +464,9 @@ Log lines, at most one per event: `explore: start (idle 10 min)` or
 `explore: note -> <file>`, `explore: stop (<reason>)`.
 
 **The env file.** The service runs with a fixed environment, so the API key
-lives in `~/.config/eve-bridge/env` (make it `chmod 600`). Eve calls every
-model with one key, `OPENROUTER_API_KEY` ([docs/openrouter.md](../docs/openrouter.md));
-only the desk voice still needs `OPENAI_API_KEY`, until it moves to OpenRouter:
+lives in `~/.config/eve-bridge/env` (make it `chmod 600`). `OPENROUTER_API_KEY`
+is the required one; the optional keys are in
+[model keys](../docs/openrouter.md):
 
 ```
 # KEY=VALUE, one per line; # comments; quotes optional
@@ -824,12 +557,33 @@ sentence — one real call, for checking the key and model.
 service's environment). The daemon then logs `explore: idle start disabled`
 and only explores when told to (`eve-bridge explore`, "go explore").
 
-## Requirements
+## Notes widget (macOS)
 
-* macOS 12+ / Windows 10+ / Linux with BlueZ
-* Python 3.11+
-* A flashed board: the Freenove pet, the CrowPanel e-ink dock, or the M5StackChan robot (M5StickC Plus with the upstream firmware also works)
-* Claude Code CLI
+When Claude has been idle for 10 minutes the robot explores the room and
+writes one-line observations to `~/.config/eve-bridge/notes/YYYY-MM-DD.md`
+(`- HH:MM yaw=+20 pitch=40 — <sentence>`). `eve-bridge notes-widget`
+shows the newest 40 of those lines — today's and yesterday's, newest first,
+one header per day — in a borderless dark panel that sits just above the
+desktop icons on every Space. It has no Dock icon and no menu-bar entry.
+Drag it by its background to move it (the position is saved in
+`~/.config/eve-bridge/widget.json`); right-click for **Open notes
+folder** and **Quit**. It re-renders when a note file changes (via
+`watchfiles`) and polls every 30 s as a backstop.
+
+```bash
+.venv/bin/eve-bridge notes-widget            # run in the foreground
+.venv/bin/eve-bridge notes-widget --once     # build, print, exit (smoke test)
+.venv/bin/eve-bridge install --notes-widget  # start it at login (second launchd agent)
+.venv/bin/eve-bridge uninstall --notes-widget
+```
+
+`install --notes-widget` writes
+`~/Library/LaunchAgents/com.github.eve-bridge.notes-widget.plist`
+pointed at the same Python as the daemon agent (`RunAtLoad`, no
+`KeepAlive` — a widget you quit stays quit until next login), logging to
+`~/Library/Logs/eve-bridge-notes-widget.log`. It is independent of
+`--service`; pass both to install daemon and widget in one go. Set
+`EVE_NOTES_DIR` to point the widget at another notes folder.
 
 ## Signal mapping
 
@@ -843,207 +597,18 @@ and only explores when told to (`eve-bridge explore`, "go explore").
 | `entries`         | Live JSONL tailer (user prompts / tool calls / assistant text) |
 | `tokens`/`today`  | Sum of `usage.output_tokens` in JSONL         |
 
-## Firmware quirks we hit (and how we work around them)
-
-The reference firmware has several sharp edges the wire protocol doesn't
-warn you about. Documenting them here so you don't re-debug them, and so
-the workarounds baked into this codebase have a visible rationale.
-
-### 1. Multi-byte UTF-8 strands get truncated mid-character on the BLE link
-
-A heartbeat carrying CJK (or any UTF-8 multi-byte content) can easily
-exceed the default 20-byte ATT Write-Without-Response payload (`MTU − 3`
-bytes per packet). [`bleak`](https://github.com/hbldh/bleak)'s
-`write_gatt_char()` does not auto-chunk write-without-response — the
-overflow is silently dropped. The firmware then sees a JSON message
-ending mid-UTF-8 sequence (e.g. a trailing `0xE4` with the two
-continuation bytes gone). ArduinoJson rejects the malformed JSON;
-TFT_eSPI's `decodeUTF8()` state machine gets stuck waiting for the
-continuation bytes that never arrive, corrupting subsequent reads. The
-render or BLE task wedges and the link visibly resets ~1 s later.
-
-**Two earlier misdiagnoses we ate, so you don't have to:**
-
-- We first blamed the firmware's ASCII-only 5×7 GFX bitmap font
-  (`96740fd`). That would have been right *if* whole CJK byte
-  sequences ever reached the firmware — but they didn't.
-- We then noticed the `M5StickCPlus` library ships an unused 1.7 MB
-  HZK16 GB2312 font with a `loadHzk16(InternalHzk16)` API (`2099de1`).
-  True but moot — the corrupted bytes never reach the font lookup
-  either way.
-
-The real root cause was diagnosed by
-[@omengye](https://github.com/omengye) in their fork; full credit there.
-
-**Fix landed in [`182bfed`](https://github.com/SnowWarri0r/eve-bridge/commit/182bfed)** (PR [#14](https://github.com/SnowWarri0r/eve-bridge/pull/14) by [@omengye](https://github.com/omengye)):
-`EveBLE.send()` now chunks writes at `mtu_size − 3` *and* refuses to end
-a chunk mid-codepoint (`_utf8_safe_chunks`). `sanitize_for_stick()` passes
-all BMP codepoints through; only supplementary-plane (most emoji),
-surrogates, and C0/C1 control chars are still replaced. Hook stdin is
-decoded as UTF-8 regardless of the OS console codepage, so Windows
-`cp936` users no longer see CJK mojibake.
-
-### 2. `entries` wire order is oldest-first, not newest-first
-
-Firmware's `drawHUD` treats `lines[nLines-1]` as the newest (and only
-that one gets the highlight colour + bottom-of-window position).
-Sending newest-first makes the latest entry land at the top of the
-wrapped buffer and clip out of the visible 3-row window.
-
-**Workaround:** the daemon keeps `state.entries` newest-first
-internally (cheap prepend) but `reversed()`-iterates when serializing
-the heartbeat.
-
-### 3. `evt:"turn"` events are silently discarded
-
-REFERENCE.md defines a `turn` event format, but the firmware's
-`_applyJson` only parses heartbeat fields (`time`, `total`, `running`,
-`waiting`, `tokens`, `tokens_today`, `msg`, `entries`, `prompt`). Any
-`evt` payload is parsed and dropped — no error, no display.
-
-**Workaround:** we mirror the assistant's first text block into the
-heartbeat's `entries` list as a synthetic `@ <text>` row. The firmware
-already renders `entries`, so no protocol extension is needed.
-
-### 4. Stop hook fires before the assistant record is flushed to disk
-
-Reading the transcript JSONL from the Stop hook returns the PREVIOUS
-turn's content — Claude Code's write to disk is async. Naively this
-causes every `@`-entry to be one turn behind.
-
-**Workaround:** we ignore Stop for content extraction entirely. The
-JSONL tailer already watches transcript files via `watchfiles`; it
-fires an `on_assistant_text` callback the moment a new assistant
-record lands (typically <500 ms). The callback adds the entry
-immediately, so the stick shows the reply before the user even
-scrolls up in the terminal.
-
-### 5. Clock mode hides the transcript HUD on turn end
-
-The firmware enters clock-face mode the instant
-`running==0 && waiting==0 && on_USB_power`, bypassing `drawHUD`
-entirely. Our old `turn_end` handler flipped `running` to 0 the
-moment Claude finished — which made the freshly-emitted `@` entry
-invisible within the same frame.
-
-**Workaround:** `turn_end` schedules an `asyncio.Task` that sleeps
-15 seconds before flipping `running` to 0. A new `turn_begin` cancels
-the pending task. The stick stays on HUD long enough to read the
-reply, then goes to clock on genuine idle.
-
-### 6. LittleFS is not auto-formatted — `push-character` fails until factory reset
-
-Fresh firmware calls `LittleFS.begin(false)` (no format-on-fail), so an
-uninitialised partition mounts as 0/0 bytes. The only code path that
-calls `LittleFS.format()` is the on-device **factory reset** menu
-(hold **A** → settings → reset → factory reset → tap twice).
-
-`eve-bridge push-character` detects this via the status ack and
-logs an `ERROR` with the remediation hint. Factory reset is destructive
-(wipes settings, stats, bonds) but needed once per stick.
-
-### 7. `blueutil --unpair` is unreliable on modern macOS
-
-For a clean BLE pairing test you need to clear both sides' bonds.
-`blueutil` advertises `--unpair` as `EXPERIMENTAL`; on macOS Sonoma+
-it returns success without actually removing the cached LTK, and a
-subsequent reconnect fails with `CBErrorDomain Code=14 "Peer removed
-pairing information"`.
-
-**Workaround:** `eve-bridge unpair` clears the stick side over
-the encrypted channel, but the user has to manually open
-**System Settings → Bluetooth → Claude-5C66 → ⓘ → Forget This
-Device** on the macOS side. After that, the next reconnect triggers
-a fresh 6-digit passkey pairing.
-
-## Status
-
-Daily-driver complete — the author runs it on every Claude Code session.
-
-**Battle-tested infra**
-
-* Fresh BLE pairing — MITM + bonding + DisplayOnly passkey, end-to-end
-* Reconnection — exponential backoff + multi-daemon guard (refuse to start if another instance owns the socket)
-* Folder push — chunked flow control, 1.8 MB pack cap, per-chunk acks
-* Stick status polling — battery / encryption / fs free every 60 s
-* Logging — rotating file, per-component levels, structured permission round-trip traces
-
-**Tests + CI**
-
-* 212 unit tests covering state, protocol, installer, hud, matchers, JSONL tailer, folder push, service backends, BLE radio recovery
-* GitHub Actions matrix across Python 3.11 / 3.12 / 3.13
-
-**Backlog**
-
-* Open an issue — any rough edge, a quirk you hit, a feature you want, a platform that misbehaves
-
-## Contributing
-
-PRs, bug reports, and "I tried it on $WEIRD_LINUX_DISTRO and it broke" stories
-all welcome. For anything larger than a small bug fix, open an issue first so
-we can talk through the design.
-
-### Dev setup
+## Tests
 
 ```bash
-git clone https://github.com/SnowWarri0r/eve-bridge
-cd eve-bridge
-python3.12 -m venv .venv
-.venv/bin/pip install -e '.[dev]'
+(cd bridge && .venv/bin/pytest -q -n 8 --dist loadgroup)
+(cd bridge && .venv/bin/ruff check src/ tests/)
 ```
 
-The `[dev]` extra pulls in `pytest` + `ruff` (the only dev deps).
-
-### Test & lint
-
-```bash
-.venv/bin/pytest -q                  # ~210 tests, finishes in <1s
-.venv/bin/ruff check src/ tests/     # lint (CI runs this on every PR)
-```
-
-CI runs the test suite across **macOS / Linux / Windows × Python 3.11 / 3.12 / 3.13**.
-A PR turns green only when every cell is happy — if you touch anything
-filesystem-y or path-y, expect Windows to surface the quirks first (NTFS
-ignores POSIX mode bits, backslash vs forward-slash, etc).
-
-### Before touching the wire protocol
-
-The stick firmware has [7 documented sharp edges](#firmware-quirks-we-hit-and-how-we-work-around-them).
-Scan that section before chasing weird BLE behaviour through `bleak`. Most
-"the link keeps flapping" issues turn out to be quirk #1 (non-ASCII bytes
-crash the BLE stack) or quirk #5 (clock mode racing the HUD).
-
-### Commit messages
-
-Short subject line, lowercase, ≤ 70 chars; then a paragraph explaining **why**.
-Browse `git log --oneline` for the register. Don't paste emoji — the
-sanitizer would strip them from the stick anyway.
-
-### Translations
-
-The README mirrors across [English](README.md), [简体中文](README.zh-CN.md),
-and [日本語](README.ja.md). If you touch user-facing prose, please mirror
-across all three when you can; otherwise note in the PR that the other two
-need a translation pass — happy to take that as a follow-up.
-
-### Firmware patches
-
-The eve firmware lives at [anthropics/claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy).
-Changes there need a flashed M5StickC Plus to verify — bridge-side mocks
-won't catch wire-protocol misalignments. Be explicit in the PR description
-about what you've tested vs. what's still theory; reviewers can't tell from
-the diff alone.
-
-## Star history
-
-<a href="https://star-history.com/#SnowWarri0r/eve-bridge&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=SnowWarri0r/eve-bridge&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=SnowWarri0r/eve-bridge&type=Date" />
-    <img alt="Star history chart for SnowWarri0r/eve-bridge" src="https://api.star-history.com/svg?repos=SnowWarri0r/eve-bridge&type=Date" />
-  </picture>
-</a>
+How to run them in a worktree, and what the live tests are, is in
+[Development](../README.md#development). The repository has no hosted CI: these runs are the check.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+eve is under the [PolyForm Noncommercial License](../LICENSE.md). The portions of this
+package that come from software by Snow are under the MIT License and stay under it
+([LICENSE](LICENSE)).

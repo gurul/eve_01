@@ -556,8 +556,8 @@ island cannot stay longer than the call.
   turn that the finger took over. A hold that failed to start (the microphone did not
   start) does not count as a finger. If you start a new turn (the Action Button, Hold to
   talk) or the call opens again while the phone looks up the address, the lost turn
-  is not started over it (`TurnGeneration`). These rules are proved in
-  `verification/Eve/LinkTurn.lean` and checked by `ios/EveLink/Tests/run.sh`.
+  is not started over it (`TurnGeneration`). These rules are in
+  `ios/EveLink/Shared/PhoneTurn.swift` and checked by `ios/EveLink/Tests/run.sh`.
 - **The diagnostics log.** The **Diagnostics** section at the bottom of the app lists every
   step of a press: the intent ran, the decision, the microphone, the Live Activity, the
   call. It is also written, line by line, to `Library/Caches/diag.log` in the app's

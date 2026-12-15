@@ -39,7 +39,7 @@ flowchart TB
     end
 
     subgraph services["External services and devices"]
-        models["OpenRouter<br/>Shared model API gateway"]
+        models["Model providers<br/>Anthropic, OpenAI, and OpenRouter for the rest"]
         live["OpenAI live voice<br/>Optional wake-word voice path"]
         apps["Lights, Spotify, Fire TV,<br/>OBSBOT, Pika and custom apps"]
         connected["Google, GitHub, Maps,<br/>Slack, Notion, Linear and other accounts"]
@@ -96,7 +96,8 @@ When a turn has read outside content, the approval question must show the comple
 act. A model's proposed action does not grant consent. Computer tasks also relay
 their own permissions, progress and cancellation through eve.
 
-OpenRouter supplies the shared model calls. The separate live voice connection and
+Claude models are called on Anthropic and OpenAI models on OpenAI when their keys are set;
+everything else goes through OpenRouter ([model keys](openrouter.md)). The separate live voice connection and
 Codex's own sign-in or optional API billing are distinct paths. Device adapters use
 their own protocols: LAN, BLE, USB, service APIs or MCP. Pika can stream video from
 the Mac directly to the phone over WebRTC, with the tunnel as fallback; that media
@@ -154,9 +155,29 @@ The lite phone path stays on the local network and does not need the full
 deployment's Cloudflare tunnel or native iPhone app. Composio sign-in is optional;
 OpenRouter sign-in enables the brain.
 
+## Components
+
+| Component | Implementation and responsibility |
+|---|---|
+| Robot firmware | Arduino C++ on ESP32-S3; M5StackChan BSP and M5Unified for hardware, RoboEyes for the face. Local state machines handle gaze, affect, conversation phases, motion and synthesised chirps. |
+| Voice PE controller | `firmware/eve_voice_pe/` handles the button, encoder, ring and serial PCM playback. `robot/controller.py` keeps a separate controller link; `desk_call.py` records the Mac mic and adapts button presses to the shared call path. |
+| Phone link | `ios/EveLink/` records the phone's microphone and plays eve's reply, as 24 kHz PCM over a WebSocket. `stick_link.py` authenticates the phone's WebSocket and adapts it to `phone_call.py`. |
+| Host bridge | Python with `asyncio`; `eve-bridge` is the CLI and daemon entry point. Hooks and CLI commands use local JSON IPC; the robot link is newline-delimited JSON over USB serial. |
+| Voice | sherpa-onnx keyword spotting with sounddevice audio input. The wake-word conversation is `gpt-live-1`, with `gpt-6-astra` behind its tools; captions are its default output. Push-to-talk calls are transcribed, answered by the chat brain, and spoken. |
+| Chat and reasoning | `claude-sonnet-5-5` answers chat and calls (`gpt-6-luna` until 2026-12-10); `gpt-6-astra` is `think_hard`. [All the models](openrouter.md#models-by-role). Prompts carry a short live summary of eve's own models and providers (`self_context.py`), so answers about its setup come from the running code. |
+| Web search | `search_router.py`: Jev sends a settled one-fact or one-page lookup to TinyFish (free), live fares and official records to Firecrawl's data tools, and the rest to Perplexity through OpenRouter, which also takes any search the others fail ([search routing](stackchan/routing.md#web-searches-go-to-the-provider-that-fits)). `EVE_WEB_SEARCH` swaps Perplexity for Exa or Parallel ([web search](stackchan/telegram.md#web-search)). Without an OpenRouter key there is no web search. |
+| Desktop control | The voice and text `start_task` tool delegates to Codex app-server and its installed `cua_repl.js` Computer Use plugin. Progress, explicit permissions, results, steering and cancellation return through eve. |
+| Room controls | `lights.py` talks directly to supported lights over LAN or BLE; `spotify.py` uses Spotify's Web API; `firetv.py` runs Google's `adb` against the TV over the LAN; `pika.py` drives the robot car over its camera board's TCP relay with timed moves (the car stops by itself within 450 ms of the last one), and `pika_rtc.py` (aiortc) sends its video to the phone over a WebRTC data channel, each JPEG as the camera made it. Exact light, music and TV commands have code paths that avoid a model turn. |
+| Purchasing | Optional `agentcard.py` uses AgentCard's conversation Purchase API and Vault. `agentcard_tools.py` binds each confirmation to an owner-approved cart; a private journal prevents blind resubmission after errors or restarts. [Setup](agentcard.md). |
+| Government and legal information | Optional `/america` asks for a question, or accepts `/america <question>` including jurisdiction. Default Alexandria government-index retrieval returns official source excerpts and bounded page text; the existing shared chat/call brain writes a cited response. One index call, up to three unique page reads, shared Firecrawl daily cap and explicit freshness uncertainty. America.gov browser/API chat is legacy opt-in. [Contract and setup](america.md). |
+| Restaurant availability | Optional `/opentable <request>` and shared chat/call `opentable_search` check live OpenTable pages through Codex Computer Use and signed-in Chrome. Returns observed times and links, with no reservation hold or submission. [Setup and limits](opentable.md). |
+| Vision and memory | macOS Vision for face detection, host-side identity/following logic, model-assisted scene observations and reflections, plus a separate conversation memory: transcripts, records rewritten by a nightly dream (`records.py`), and a mem0 index. |
+| Native UI | SwiftUI menu-bar app and diary window, with a WidgetKit extension. The helper mirrors local data into an App Group snapshot for the widget. |
+| Memory integrations | In-process publish/subscribe bus; optional rosbridge-compatible WebSocket endpoint and claude-mem sink/recall. Neither is required. |
+
 ## Implementation guides
 
-- [Repository overview and component table](../README.md#how-it-works)
+- [Where the code lives](code-layout.md), [every feature and its switch](features.md), and [what leaves the Mac](data-and-privacy.md)
 - [Eve Link pairing and Action Button](action-button.md), [chat](app-chat.md) and [voice mode](voice-mode.md)
 - [App registry and adding an app](adding-an-app.md)
 - [Connected accounts and their policies](apps.md)

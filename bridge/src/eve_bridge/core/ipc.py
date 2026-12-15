@@ -40,6 +40,9 @@ DEFAULT_UNIX_PATH = "/tmp/eve-bridge.sock"
 DEFAULT_TCP_HOST = "127.0.0.1"
 DEFAULT_TCP_PORT = 48765
 
+# The longest request line. asyncio's own 64 KiB dropped a hook event with a long prompt or command, with no reply.
+MAX_REQUEST_BYTES = 8 * 1024 * 1024
+
 
 ConnHandler = Callable[[Any, Any], Awaitable[None]]
 
@@ -91,7 +94,7 @@ class UnixTransport:
                 p.unlink()
             except OSError:
                 pass
-        server = await asyncio.start_unix_server(on_conn, path=self.path)
+        server = await asyncio.start_unix_server(on_conn, path=self.path, limit=MAX_REQUEST_BYTES)
         try:
             os.chmod(self.path, 0o600)
         except OSError:
@@ -152,7 +155,7 @@ class TcpLoopbackTransport:
         return f"{self.host}:{self.port}"
 
     async def start_server(self, on_conn: ConnHandler) -> Any:
-        return await asyncio.start_server(on_conn, host=self.host, port=self.port)
+        return await asyncio.start_server(on_conn, host=self.host, port=self.port, limit=MAX_REQUEST_BYTES)
 
     def sync_connect(self, timeout: float) -> socket.socket:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -258,7 +261,12 @@ class IPCServer:
 
     async def _on_conn(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
-            line = await reader.readline()
+            try:
+                line = await reader.readline()
+            except ValueError:                    # longer than MAX_REQUEST_BYTES
+                log.warning("ipc: a request over %d bytes was refused", MAX_REQUEST_BYTES)
+                await self._reply(writer, {"ok": False, "error": "request too long"})
+                return
             if not line:
                 return
             try:
@@ -269,7 +277,7 @@ class IPCServer:
             try:
                 resp = await self.handler(req)
             except Exception as e:  # noqa: BLE001 — handler faults shouldn't kill the server
-                log.exception("handler error for req=%r", req)
+                log.exception("handler error for evt=%r", req.get("evt") if isinstance(req, dict) else type(req).__name__)
                 resp = {"ok": False, "error": f"{type(e).__name__}: {e}"}
             await self._reply(writer, resp)
         finally:

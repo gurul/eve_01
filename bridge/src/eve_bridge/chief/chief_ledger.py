@@ -7,7 +7,7 @@ point it at a temporary folder), never in the repo, mode 600 for the files and 7
     events.jsonl   append-only: one line per created, revised, state, asked, answered, approved, dispatched,
                    result, checked, pushed, would_push, critic, reflected, retried, reopened or redacted event
 
-The store is the Watcher's (watch.py:2033-2092), for the same reasons:
+The store is the Watcher's (Watcher._load and save), for the same reasons:
 
 * **Atomic.** A temp file in the same folder, then ``os.replace``. A crash or a failed rename mid-write leaves
   the old file whole; the change is not taken in memory either, and the caller gets ``LedgerError``.
@@ -41,7 +41,6 @@ import logging
 import os
 import re
 import shutil
-import tempfile
 import threading
 import time
 from datetime import datetime
@@ -63,6 +62,7 @@ from ..chief.chief_card import (
     Refusal,
     Spent,
 )
+from ..core import files
 from . import chief_card
 
 log = logging.getLogger(__name__)
@@ -263,19 +263,8 @@ class Ledger:
         path = self.cards_path
         try:
             self.dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-            fd, tmp = tempfile.mkstemp(prefix=".cards-", suffix=".json", dir=str(self.dir))
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    json.dump({"version": 1, "last_id": last_id,
-                               "cards": [chief_card.to_json(c) for c in cards.values()]}, f, indent=1)
-                os.chmod(tmp, 0o600)
-                os.replace(tmp, path)
-            except BaseException:
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
-                raise
+            files.write_text(path, json.dumps({"version": 1, "last_id": last_id,
+                                               "cards": [chief_card.to_json(c) for c in cards.values()]}, indent=1))
         except OSError as e:
             log.warning("chief: could not save the cards (%s)", type(e).__name__)
             raise LedgerError(f"could not save the cards ({type(e).__name__})") from e
@@ -562,19 +551,9 @@ class Ledger:
                 if not (isinstance(row, dict) and row.get("id") in gone):
                     keep.append(line)
             if len(keep) != len(lines):
-                tmp = ""
                 try:
-                    fd, tmp = tempfile.mkstemp(prefix=".events-", suffix=".jsonl", dir=str(self.dir))
-                    with os.fdopen(fd, "w", encoding="utf-8") as f:
-                        f.writelines(keep)
-                    os.chmod(tmp, 0o600)
-                    os.replace(tmp, self.events_path)
+                    files.write_text(self.events_path, "".join(keep))
                 except OSError as e:
-                    if tmp:
-                        try:
-                            os.unlink(tmp)
-                        except OSError:
-                            pass
                     raise LedgerError(f"could not rewrite the events ({type(e).__name__})") from e
             self.event("redacted", "", count=len(removed))
             return len(removed)

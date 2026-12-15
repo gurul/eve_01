@@ -1,9 +1,9 @@
-"""eve lite's apps: Composio Connect's meta tools over MCP, signed in as the person (docs/plans/eve-lite.md, WP-6).
+"""eve lite's apps: Composio Connect's meta tools over MCP, signed in as the person (docs/lite.md).
 
 Owner, 2026-10-13: "use composio and openrouter as the only setup things". eve lite signs in to Composio Connect in
 the browser (onboarding.ComposioConnectLogin writes ``composio-connect.json``), and the brain then reaches the person's
-apps through Connect's MCP server, ``https://connect.composio.dev/mcp``. Spike S1 (2026-10-13,
-docs/plans/eve-lite-s1.md) measured what this module relies on; its captures are tests/fixtures/composio_connect.
+apps through Connect's MCP server, ``https://connect.composio.dev/mcp``. A trial on
+2026-10-13 measured what this module relies on; its captures are tests/fixtures/composio_connect.
 
 * ``ConnectTokenSource`` hands out the access token in the token file. It refreshes the token about a minute before
   it lapses, and once more when Composio answers 401: a form POST to the token endpoint with ``grant_type``,
@@ -101,7 +101,7 @@ CONNECTIONS_TTL_SECS = 60.0          # how long connections() trusts what it las
 LOOK_RETRY_SECS = 15.0               # no new read this soon after one that failed
 LOOK_MAX = 10                        # apps per COMPOSIO_SEARCH_TOOLS call when connections() reads them
 
-# Settings → Apps (docs/plans/eve-lite.md, flow A step 6): the apps it offers a Connect button for, by Composio
+# Settings → Apps (docs/lite.md): the apps it offers a Connect button for, by Composio
 # toolkit slug, in its order, with the name it shows. Any other toolkit with managed sign-in connects too.
 APPS: dict[str, str] = {"gmail": "Gmail", "googlecalendar": "Google Calendar", "googledrive": "Google Drive",
                         "slack": "Slack", "notion": "Notion", "linear": "Linear", "github": "GitHub"}

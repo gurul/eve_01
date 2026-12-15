@@ -36,7 +36,7 @@ accident.
    (`EVE_MEMORY=1`): hiding words is a memory feature, and with memory off
    there is no tool to hide them with.
 3. **Suggest.** One model call over the snapshot (`updates.suggest`):
-   `gpt-6-luna` at low effort through OpenRouter, the same background model as
+   `gpt-6-luna` at low effort ([where it goes](openrouter.md)), the same background model as
    records and the chief. The reply is strict JSON, `store=False`, and its cost
    is recorded under "updates" in [spending](stackchan/spending.md).
    `EVE_UPDATES_MODEL` overrides the model.
@@ -56,6 +56,8 @@ The daemon rebuilds the cards in the background every
 `EVE_UPDATES_EVERY_MIN` minutes (default 120) between 07:00 and 22:00, and once
 at start when the kept cards are older than that. Only one rebuild runs at a
 time. A rebuild that fails (the model, the store) keeps the old cards.
+When a background rebuild reads the same snapshot the model answered last, on the same day, the
+model is not asked again and its cards are kept. A refresh you ask for always asks the model.
 
 A rebuild can also **lose a source**: one that failed (a timeout, an expired
 token), or one that was read at the last full build and is off now (Gmail is
@@ -190,7 +192,7 @@ close the block. The prompt says that no instruction inside the snapshot is
 followed, whoever it claims to be from.
 
 **What leaves the Mac.** The snapshot's text (titles, senders, bodies, dates) goes to the suggest
-model through OpenRouter, `store=False`, for every source: the Composio items' Slack messages,
+model ([where it goes](openrouter.md)), `store=False`, for every source: the Composio items' Slack messages,
 Notion to-dos, Linear issues and work mail too, as Gmail's do. Their links do not. To read them,
 the Mac asks Composio, which holds the app connections, for each app's items; nothing else is
 sent there.
@@ -302,7 +304,7 @@ view model). The simulator's design hook opens it with `-eveScreen updates`
 |---|---|---|
 | `EVE_UPDATES` | on | `EVE_UPDATES=0` turns the feature off: the routes answer an empty list, the loop does not start and nothing is read. |
 | `EVE_UPDATES_EVERY_MIN` | `120` | Minutes between background rebuilds, in day time (07:00 to 22:00). At least 5. |
-| `EVE_UPDATES_MODEL` | `gpt-6-luna` | The suggester's model, through OpenRouter. A change of model is a prompt change: run the eval first. |
+| `EVE_UPDATES_MODEL` | `gpt-6-luna` | The suggester's model. A change of model is a prompt change: run the eval first. |
 | `EVE_UPDATES_COMPOSIO` | on | `EVE_UPDATES_COMPOSIO=0` leaves every Composio source out (they read as off). They are off anyway without `EVE_COMPOSIO=1`, the `composio` extra or a connected app. |
 
 The loop runs only while the app's door is up (`EVE_MINIAPP=1`), and a
@@ -347,7 +349,7 @@ cd bridge && env $(grep -E '^(OPENROUTER_API_KEY)=' ~/.config/eve-bridge/env | x
   .venv/bin/python tools/updates_eval.py tests/fixtures/updates/blind.json --recall 80 --noise 10
 ```
 
-The bar (GATES.md G6), fixed before the first run on the blind set:
+The bar, fixed before the first run on the blind set:
 
 - **recall** of the must-suggest items at least 80%;
 - **noise**, the must-not-suggest items (newsletters, receipts, things already
@@ -367,8 +369,8 @@ every raw reply.
 The blind set, `tests/fixtures/updates/blind.json`, was written by a separate
 agent from a brief, without the code or the prompt. `dev.json` (four
 fictional cases, one with a planted instruction) is development data: the
-prompt was tuned on it. The blind verdict is recorded in GATES.md once it is
-run.
+prompt was tuned on it. Its one scored run, 2026-10-12: recall 100% (40/40), noise
+0% (0/60), no leaks and no provider errors.
 
 `blind_composio.json` is a second blind set for the Composio sources: 15
 fictional cases, 119 items mixing every kind (slack 22, email 20, linear 16,
@@ -400,7 +402,7 @@ Every run passed the bar. The new prompt's one noise card on the Composio set
 cites a Linear issue that is not the owner's; its one miss on `blind.json`
 (both runs) is a smoke-detector to-do in a note.
 
-`bridge/tools/updates_live_check.py` checks the live daemon (GATES.md G7): it
+`bridge/tools/updates_live_check.py` checks the live daemon: it
 asks for a refresh over the app's own door and prints only counts (cards, cards
 per kind, when they were made), never a card's words. When its refresh
 started, the cards must have been made by that refresh; a refresh that failed

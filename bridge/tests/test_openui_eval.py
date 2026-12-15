@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 from test_telegram import CFG, call, say
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import model_call, prompts, telegram, tool_offer
 from eve_bridge.link import link_chat
 
 BRIDGE = Path(__file__).resolve().parents[1]
@@ -114,29 +114,30 @@ def test_an_app_turn_reads_the_app_style_and_a_text_keeps_the_texting_style() ->
     items = [telegram.message_item("user", "compare these")]
     text = telegram.request(CFG, items)["instructions"]
     app = telegram.request(CFG, items, app_block=link_chat.app_block())["instructions"]
-    assert telegram._TEXT_STYLE in text and telegram.APP_STYLE not in text
-    assert telegram._TEXT_STYLE not in app and telegram.APP_STYLE in app
+    assert prompts._TEXT_STYLE in text and prompts.APP_STYLE not in text
+    assert prompts._TEXT_STYLE not in app and prompts.APP_STYLE in app
     assert "no lists" in text and "no lists" not in app and "no markdown" not in app
     assert "no emoji" in app and "no dashes" in app                                   # the voice stays
     # the only differences: the style, and the block at the end of the stable part
-    assert app.replace("\n\n" + link_chat.app_block(), "").replace(telegram.APP_STYLE, telegram._TEXT_STYLE) == text
-    assert app.index(telegram.APP_STYLE) < app.index(link_chat.APP_RULE)
+    assert app.replace("\n\n" + link_chat.app_block(), "").replace(prompts.APP_STYLE, prompts._TEXT_STYLE) == text
+    assert app.index(prompts.APP_STYLE) < app.index(link_chat.APP_RULE)
 
 
 def test_the_robot_instructions_swap_the_same_style(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(telegram, "robot_enabled", lambda: True)
+    monkeypatch.setattr(model_call, "robot_enabled", lambda: True)
+    monkeypatch.setattr(tool_offer, "robot_enabled", lambda: True)
     items = [telegram.message_item("user", "hi")]
     text = telegram.request(CFG, items)["instructions"]
     app = telegram.request(CFG, items, app_block="BLOCK")["instructions"]
-    assert text.startswith(telegram.INSTRUCTIONS_ROBOT) and telegram._TEXT_STYLE in text
-    assert app.startswith(telegram.app_instructions(telegram.INSTRUCTIONS_ROBOT))
-    assert telegram.APP_STYLE in app and telegram._TEXT_STYLE not in app
+    assert text.startswith(telegram.INSTRUCTIONS_ROBOT) and prompts._TEXT_STYLE in text
+    assert app.startswith(prompts.app_instructions(telegram.INSTRUCTIONS_ROBOT))
+    assert prompts.APP_STYLE in app and prompts._TEXT_STYLE not in app
 
 
 def test_a_call_note_and_the_texting_style_are_untouched_by_the_app_style() -> None:
     assert "no Markdown, lists or emoji" in telegram.CALL_NOTE
-    assert telegram.INSTRUCTIONS.count(telegram._TEXT_STYLE) == 1
-    assert telegram.app_instructions(telegram.INSTRUCTIONS).count(telegram.APP_STYLE) == 1
+    assert telegram.INSTRUCTIONS.count(prompts._TEXT_STYLE) == 1
+    assert prompts.app_instructions(telegram.INSTRUCTIONS).count(prompts.APP_STYLE) == 1
 
 
 # ---- the harness: reading a reply --------------------------------------------------------------------------------
@@ -264,7 +265,7 @@ def test_a_case_runs_as_an_app_turn_with_the_app_block_and_refused_tools(ev: Any
     row = asyncio.run(ev.run_case({"id": "x", "label": "ui", "text": "compare two phones"}, create))
     assert row["reply"] == program and row["error"] == "" and row["tools"] == ["start_task"]
     first = requests[0]["instructions"]
-    assert link_chat.APP_RULE in first and link_chat.APP_LINE in first and telegram.APP_STYLE in first
+    assert link_chat.APP_RULE in first and link_chat.APP_LINE in first and prompts.APP_STYLE in first
     assert row["instr_chars"] == len(first)
     ev.score_rows([row], None)
     assert row["uses_ui"] is True
@@ -366,7 +367,7 @@ def test_a_text_turn_through_the_same_inlet_gets_no_app_block(ev: Any, monkeypat
     inlet._chat_id = 1
     asyncio.run(inlet._turn(telegram.Inbound(1, 1, "hi", message_id=5)))
     assert link_chat.APP_RULE not in requests[0]["instructions"]
-    assert telegram._TEXT_STYLE in requests[0]["instructions"]
+    assert prompts._TEXT_STYLE in requests[0]["instructions"]
 
 
 def test_a_text_turns_tool_round_gets_no_line_after_the_result(ev: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -399,9 +400,9 @@ def test_the_line_after_a_result_is_added_only_to_a_request_that_ends_on_one() -
     result = {"type": "function_call_output", "call_id": "c", "output": "{}"}
     user = telegram.message_item("user", "hi")
     ends_on_result = {"input": [user, result], "model": "m"}
-    out = telegram.with_after_tool(ends_on_result, "LINE")
+    out = model_call.with_after_tool(ends_on_result, "LINE")
     assert out["input"] == [user, result, telegram.message_item("developer", "LINE")] and out["model"] == "m"
     assert ends_on_result["input"] == [user, result]                       # the caller's payload is not changed
     for same in ({"input": [result, user]}, {"input": [user]}, {"input": []}, {"input": "text"}, {}):
-        assert telegram.with_after_tool(same, "LINE") is same
-    assert telegram.with_after_tool(ends_on_result, "") is ends_on_result  # a turn with no line (Telegram, a call)
+        assert model_call.with_after_tool(same, "LINE") is same
+    assert model_call.with_after_tool(ends_on_result, "") is ends_on_result  # a turn with no line (Telegram, a call)

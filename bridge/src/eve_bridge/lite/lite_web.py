@@ -1,5 +1,5 @@
 """eve lite's two web doors: the Mac's own page on loopback, and the LAN door phones and laptops use
-(docs/plans/eve-lite.md, M4).
+(docs/lite.md).
 
 The owner, 2026-10-13: "make the eve app a web app so that it can just be accessed from same wifi through web rtc".
 The web app (ios/EveLink/Web/src/web, built into ``web_lite/``) is served by two listeners:

@@ -65,4 +65,8 @@ figures were measured on 2026-09-28 and will go stale:
 - **20 Lean models:** the files in `verification/Eve/`.
 - **250 theorems:** `grep -cE '^\s*theorem '` over those files.
 
+The film is a record of that day. The Lean models were removed from the repository on
+2026-10-22 (they are in git history); the tests named `test_*_regressions.py` hold the same rules
+on the Python code. Files the script cites have moved since ([where the code lives](../code-layout.md)).
+
 Re-measure these before you re-render for a new audience.

@@ -8,15 +8,17 @@ The hook reads one JSON object on stdin, sends one message to the daemon's socke
 (`/tmp/eve-bridge.sock`), and prints Claude Code's answer. Most of its time is
 starting up, and starting up is what Rust is fast at.
 
-Measured on the owner's Mac (2026-10-20, 20 runs each, the same input, identical
-output and exit code):
+Measured on the owner's Mac (2026-12-15, the same input against a test socket,
+identical output and exit code):
 
-| Hook | Median start to exit |
+| Process | Median start to exit |
 |---|---|
-| Python (`python -I -m eve_bridge.hooks.posttooluse`) | about 29 ms |
-| Rust (`eve-hook-posttooluse`) | 3 to 4 ms |
+| Python (`python -I -m eve_bridge.hooks.posttooluse`) | 29 ms |
+| Rust (`eve-hook-posttooluse`) | 2.0 ms |
+| `/usr/bin/true`, the floor for any process | 1.4 ms |
 
-That is about 50 ms saved on every tool call. The daemon itself stays Python: it is
+That is about 50 ms saved on every tool call, and about a minute a day at the
+2,300 hook events a day of 2026-12-01 to 14. The daemon itself stays Python: it is
 long-running, so start-up time does not matter there, and the Python daemon is the one
 that is tested live every day.
 
@@ -25,7 +27,7 @@ that is tested live every day.
 | Crate | What it is |
 |---|---|
 | `crates/eve-hooks` | the eight hook binaries, `eve-hook-<name>`: `pretooluse`, `posttooluse`, `permission-request`, `session-start`, `session-end`, `user-prompt-submit`, `stop`, `notification`. Each one is the Python hook of the same name in `bridge/src/eve_bridge/hooks/`. |
-| `crates/eve-ipc` | the socket client the hooks use: the same newline-delimited JSON messages as `bridge/src/eve_bridge/core/ipc.py`, the same `EVE_BRIDGE_SOCK` override. |
+| `crates/eve-ipc` | the socket client the hooks use: the same newline-delimited JSON messages as `bridge/src/eve_bridge/core/ipc.py`, the same `EVE_BRIDGE_SOCK` override. The client side only: the server is the Python daemon. |
 
 Each crate's `PARITY.md` lists where it matches the Python code and the few
 places where it cannot, with the test that covers each one.
@@ -59,11 +61,32 @@ in the matching crate in the same commit (AGENTS.md rule 11). Check both:
 
 ```bash
 (cd rust && cargo test --release)
-(cd bridge && .venv/bin/pytest -q tests/test_installer.py)
+bridge/.venv/bin/python -m pytest -q -c bridge/pyproject.toml --rootdir bridge \
+  bridge/tests/test_installer.py bridge/tests/test_rust_hooks_parity.py
 ```
 
 `test_installer.py` runs a registered Rust hook against a test socket and checks that
-the daemon side receives the event.
+the daemon side receives the event. `test_rust_hooks_parity.py` runs every Python hook
+and its built Rust binary on the same inputs and replies and compares the socket bytes,
+stdout and exit code; it is skipped while the hooks are not built.
+
+## What else could be Rust
+
+Looked at on 2026-12-15. Only a process started for every event has a start-up cost
+worth removing. Times are medians on the owner's Mac; counts are from the log of
+2026-12-01 to 14 or from the code.
+
+| Candidate | Now | How often | Most Rust could save | Verdict |
+|---|---|---|---|---|
+| The Claude Code hooks | 2.0 ms (29 in Python) | 2,300 a day | done: 60 s a day | Rust |
+| The hooks, smaller (`lto`, one codegen unit, `panic = "abort"`) | 2.0 ms, 499 kB | 2,300 a day | nothing measurable; 403 kB | no |
+| Transcript sweep when the daemon starts (502 files, 5.9 GB) | 7.1 s of CPU on a worker thread | 2 starts a day | at most 10 s a day: 2.6 s of it is reading | no |
+| `vault_mcp`, the tool server of a Codex task | 24 ms | once per task | 22 ms of a task that takes minutes | no |
+| The debrief app's script | 49 ms | under 1 a day | under 50 ms a day | no |
+| The browser helper of a watch | 42 ms | per rendered page | nothing beside starting a browser | no |
+| `eve-bridge` commands | 24 to 37 ms | typed by a person | not felt | no |
+| `ps`, `pmset`, `osascript`, `adb` | 5 to 32 ms | on request | already native | no |
+| The daemon | 0.7% CPU over 11.9 h | always on | see [the review](optimization-review.md#daemon-footprint-and-the-zig-question-2026-10-13) | no |
 
 ## The full port
 

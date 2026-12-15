@@ -23,7 +23,8 @@ from test_link_chat import FakeInlet, events, http, messages, serve, store_at, t
 from test_telegram import OWNER, FakeApi, FakeCreate, FakeMemory, Rig, call, say
 
 from eve_bridge.chat import chat_log, telegram
-from eve_bridge.chat.telegram import BotApiError, MutedBotApi
+from eve_bridge.chat.bot_api import BotApiError
+from eve_bridge.chat.telegram import MutedBotApi
 from eve_bridge.link import link_chat, link_uploads
 from eve_bridge.link.link_uploads import UploadStore
 from eve_bridge.memory import transcripts
@@ -392,12 +393,13 @@ def media_sends_outside_send_media(source: str) -> list[str]:
     return out
 
 
-def test_every_bot_api_media_send_in_telegram_py_goes_through_send_media() -> None:
-    """A new ``self.api.send_photo`` (or ``send_document``, ``send_photo_web_apps``) anywhere else in telegram.py
+def test_every_bot_api_media_send_in_the_chat_goes_through_send_media() -> None:
+    """A new ``self.api.send_photo`` (or ``send_document``, ``send_photo_web_apps``) anywhere else in the chat package
     would reach Telegram but never the app: the owner would see nothing with Telegram app-only."""
-    source = Path(telegram.__file__).read_text(encoding="utf-8")
-    assert media_sends_outside_send_media(source) == []
+    sources = {p.name: p.read_text(encoding="utf-8") for p in sorted(Path(telegram.__file__).parent.glob("*.py"))}
+    assert {name: found for name, source in sources.items() if (found := media_sends_outside_send_media(source))} == {}
     # positive control: the scan finds a direct send outside it, and all three of _send_media's own
+    source = sources["inlet_messages.py"]
     assert media_sends_outside_send_media(source + "\n\nasync def stray(api):\n    await self.api.send_photo(1, p)\n")
     body = inspect.getsource(telegram.TelegramInlet._send_media)
     assert {m.group(1) for m in MEDIA_SENDS.finditer(body)} == {"send_photo", "send_document", "send_photo_web_apps"}

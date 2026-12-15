@@ -53,7 +53,7 @@ STATUS = ["getting Python (1/5)", f"getting eve lite {VERSION} (2/5)",
 
 # Plays uv 0.11.27 as far as install-lite.sh needs it, and writes down each call with its whole environment. Like the
 # real uv it looks up install_name_tool by name while it installs Python, and probes python3 on PATH unless told to
-# use only its own Pythons (the real uv does both; see docs/plans/eve-lite.md M8).
+# use only its own Pythons (the real uv does both; see docs/lite.md).
 FAKE_UV = r"""#!/bin/bash
 TRACE=@TRACE@
 {

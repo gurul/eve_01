@@ -492,6 +492,7 @@ def _search_call(i: int) -> dict[str, Any]:
 
 def _turns(mem: Memory, scripts: list[list[dict[str, Any]]], monkeypatch: pytest.MonkeyPatch) -> list[list[bool]]:
     """Each script as one Telegram turn through the real _think; → per turn, whether each memory call ran."""
+    from eve_bridge.chat import inlet_history
     from eve_bridge.chat import telegram as tg
 
     script: list[dict[str, Any]] = []
@@ -516,7 +517,7 @@ def _turns(mem: Memory, scripts: list[list[dict[str, Any]]], monkeypatch: pytest
         asyncio.run(inlet._think([tg.message_item("user", "how much did I squat?")], 0))
         out.append([r.get("ok") is not False for r in calls])
         if out[-1] and not out[-1][-1]:
-            assert calls[-1]["reason"] == tg.MEMORY_CALLS_SPENT
+            assert calls[-1]["reason"] == inlet_history.MEMORY_CALLS_SPENT
     return out
 
 
@@ -546,6 +547,7 @@ def test_voice_is_not_told_of_a_cap_it_does_not_have(tmp_path: Path, monkeypatch
 def test_two_telegram_turns_at_once_keep_their_own_memory_count(tmp_path: Path,
                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
     from eve_bridge.chat import telegram as tg
+    from eve_bridge.chat import turn_state
     from eve_bridge.core import spend
 
     spend.set_dir(tmp_path / "spend")
@@ -556,7 +558,7 @@ def test_two_telegram_turns_at_once_keep_their_own_memory_count(tmp_path: Path,
         results: dict[str, list[bool]] = {"a": [], "b": []}
 
         async def turn(key: str, gate: asyncio.Event, other: asyncio.Event) -> None:
-            tg._TURN_MEMORY_CALLS.set([0])                                  # what _think does as a turn starts
+            turn_state._TURN_MEMORY_CALLS.set([0])                                  # what _think does as a turn starts
             for i in range(3):
                 r = await tg.TelegramInlet._memory_tool(inlet, "memory_search", {"query": "squatted"})
                 results[key].append(r.get("ok") is not False)

@@ -430,6 +430,7 @@ class AgentCard:
 
     def _write(self, state):
         # fsync the attempt before POST; atomic rename prevents a crash yielding a truncated ledger.
+        # Not files.write_bytes: the folder is fsynced too, and a failure there must stop the payment.
         data = json.dumps(state, sort_keys=True).encode()
         if self.config.token.encode() in data:
             raise _StateError

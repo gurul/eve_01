@@ -1,5 +1,5 @@
 """toolchain.py: whether the developer tools are on this Mac, and whether "git" runs git, found without starting a
-process; and records.py's guard, which asks before every git it runs (docs/plans/eve-lite.md M1, WP-2).
+process; and records.py's guard, which asks before every git it runs (docs/lite.md).
 
 Every fake toolchain here is a folder of the test's own: the module's locations (CLT_DIR, XCODE_GLOB, SELECT_LINK,
 SHIM_DIR) are pointed at it, so no test depends on what this Mac has installed, and no test runs a real shim.

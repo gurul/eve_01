@@ -40,7 +40,7 @@ import urllib.parse
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import Any, Callable, Mapping, Optional
 
-from ..services import watch
+from ..services import page_fetch, page_readings, watch
 from . import phone_location
 
 log = logging.getLogger(__name__)
@@ -259,7 +259,7 @@ def parse(payload: Any) -> dict[str, Any]:
     """The tool's result for a Discovery answer: the trimmed events and how many there are in all."""
     if not isinstance(payload, dict):
         return {"ok": False, "reason": "Ticketmaster sent an unreadable answer"}
-    events = [trim(e) for e in watch._tm_events(payload)][:MAX_EVENTS]
+    events = [trim(e) for e in page_readings._tm_events(payload)][:MAX_EVENTS]
     total = (payload.get("page") or {}).get("totalElements")
     out: dict[str, Any] = {"ok": True, "events": events}
     if isinstance(total, int) and not isinstance(total, bool):
@@ -280,13 +280,13 @@ def _reason(e: Exception) -> str:
         return "Ticketmaster asked to slow down; try again in a minute"
     if status:
         return f"Ticketmaster answered HTTP {status}"
-    if isinstance(e, watch.FetchError) and "too long" in e.reason:
+    if isinstance(e, page_fetch.FetchError) and "too long" in e.reason:
         return "Ticketmaster did not answer in time"
     return "Ticketmaster could not be reached"
 
 
 class Events:
-    """``events_search`` for the chat brain. ``fetch`` is watch.http_request's shape (a fake in tests);
+    """``events_search`` for the chat brain. ``fetch`` is page_fetch.http_request's shape (a fake in tests);
     ``limiter`` returns the Watcher's RateLimiter when one runs, so a search is counted with the watches."""
 
     def __init__(self, *, fetch: Optional[Fetch] = None,
@@ -294,7 +294,7 @@ class Events:
                  now: Callable[[], datetime] = lambda: datetime.now().astimezone(),
                  environ: Optional[Mapping[str, str]] = None, timeout_s: float = TIMEOUT_S,
                  offload: bool = True, where: Optional[Callable[[], Optional[tuple[float, float]]]] = None) -> None:
-        self._fetch = fetch or (lambda url, **kw: watch.http_request(url, timeout=timeout_s, **kw))
+        self._fetch = fetch or (lambda url, **kw: page_fetch.http_request(url, timeout=timeout_s, **kw))
         self._limiter = limiter
         self._now = now
         self._env = environ

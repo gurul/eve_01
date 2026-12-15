@@ -2,7 +2,7 @@
 
 Every desktop task went to Codex's Computer Use: a model turn, then another, tens of seconds, for "switch to
 week view" too. The fast lane that clicks such a request in about a second (fast_lane.py, lane_router.py) had
-been wired only under the old planner, which Codex replaced. This puts lane_router.route back in the path, in
+been wired only under the old planner, which Codex replaced (removed 2026-12-15). This puts lane_router.route in
 front of Codex, through app_reflex.ReflexFirstAgent:
 
     complete  every clause was clicked and seen to change something → eve says so; Codex never starts
@@ -47,7 +47,7 @@ def enabled(environ: Any = None) -> bool:
 
 
 def _real_helpers() -> Any:
-    """Helpers over the real desktop, configured as desktop_worker.main configures them."""
+    """Helpers over the real desktop, the mouse-to-a-corner stop armed."""
     import pyautogui
 
     from ..computer.desktop_helpers import Helpers
@@ -94,8 +94,7 @@ class DeskLane:
                     return None
             helpers = self._helpers
             lines: list[str] = []
-            helpers.bind(lambda *values: lines.append(" ".join(str(v) for v in values)), lambda _image: None)
-            helpers.begin()
+            helpers.bind(lambda *values: lines.append(" ".join(str(v) for v in values)))
             result = dict(helpers.lane_first(str(goal)[:MAX_GOAL_CHARS]))
             # Keep measured keyword successes cheap. The visual loop only sees a zero-input mismatch;
             # partial actions, dialogs and confirmation requests go directly to Codex.

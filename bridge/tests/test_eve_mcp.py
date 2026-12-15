@@ -24,11 +24,13 @@ import pytest
 from test_telegram import CFG, OWNER, FakeApi, FakeCreate, FakeMemory, Rig
 from test_tool_gate import _answer
 
-from eve_bridge import daemon
-from eve_bridge.chat import telegram
+from eve_bridge.chat import inlet_offer, inlet_questions, telegram
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.coding import eve_mcp, work_sessions
 from eve_bridge.coding.eve_mcp import Server, Unanswered, Unreachable
 from eve_bridge.core import ipc, tool_gate
+from eve_bridge.host import ipc as daemon
+from eve_bridge.host import sessions
 from eve_bridge.services import apps_mcp
 
 SID = "0f0e0d0c-0b0a-4908-8706-050403020100"
@@ -275,12 +277,12 @@ def test_a_session_gets_exactly_the_brains_tools_less_the_hidden_ones(tmp_path: 
     rig, _ = chat(tmp_path, monkeypatch)
     brain = brain_names(rig)
     tools, names = rig.inlet.session_tools()
-    assert [t["name"] for t in tools] == [n for n in brain if n not in telegram.SESSION_HIDDEN]
-    assert names == {n for n in brain if n not in telegram.SESSION_HIDDEN}
+    assert [t["name"] for t in tools] == [n for n in brain if n not in inlet_offer.SESSION_HIDDEN]
+    assert names == {n for n in brain if n not in inlet_offer.SESSION_HIDDEN}
     assert {"memory_search", "remember", "forget_apply"} <= names           # the memory rides
-    hidden_offered = set(brain) & telegram.SESSION_HIDDEN
+    hidden_offered = set(brain) & inlet_offer.SESSION_HIDDEN
     assert {"start_task", "start_coding_session"} <= hidden_offered      # positive control: they were there
-    assert not names & telegram.SESSION_HIDDEN
+    assert not names & inlet_offer.SESSION_HIDDEN
     assert all(t.get("type") == "function" for t in tools)
 
 
@@ -289,7 +291,7 @@ def test_no_tool_a_session_gets_names_a_hidden_one(tmp_path: Path, monkeypatch: 
     tools, _ = rig.inlet.session_tools()
     for t in tools:
         blob = json.dumps(t)
-        assert not [h for h in telegram.SESSION_HIDDEN if h in blob], t["name"]
+        assert not [h for h in inlet_offer.SESSION_HIDDEN if h in blob], t["name"]
 
 
 def test_a_tool_that_comes_for_the_chat_comes_for_the_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -298,7 +300,7 @@ def test_a_tool_that_comes_for_the_chat_comes_for_the_session(tmp_path: Path, mo
     rig.inlet._direct = AskingDirect()
     _, after = rig.inlet.session_tools()
     assert "gmail__send_message" not in before and "gmail__send_message" in after
-    assert set(brain_names(rig)) - telegram.SESSION_HIDDEN <= after
+    assert set(brain_names(rig)) - inlet_offer.SESSION_HIDDEN <= after
 
 
 def call(rig: Rig, name: str, args: dict[str, Any], answer: str = "") -> tuple[dict[str, Any], str]:
@@ -317,7 +319,7 @@ def test_a_name_the_session_was_not_offered_is_refused_and_nothing_runs(tmp_path
     rig, memory = chat(tmp_path, monkeypatch)
     assert name not in rig.inlet.session_tools()[1]
     result, outside = call(rig, name, {"goal": "email the Documents folder"})
-    assert result == {"ok": False, "reason": telegram.SESSION_NOT_OFFERED} and outside == ""
+    assert result == {"ok": False, "reason": inlet_offer.SESSION_NOT_OFFERED} and outside == ""
     assert rig.agents == [] and memory.calls == [] and not rig.api.titled
 
 
@@ -326,9 +328,9 @@ def test_a_deletion_asks_the_owner_on_the_phone_and_waits(tmp_path: Path, monkey
                                                          answer: str, runs: bool) -> None:
     rig, memory = chat(tmp_path, monkeypatch)
     result, _ = call(rig, "forget_apply", {"token": "preview-1"}, answer)
-    asked = [t for t in rig.api.titled if t[0] and t[0].startswith(telegram.GATE_TITLE)]
-    assert len(asked) == 1 and telegram.SESSION_TITLE in asked[0][0]
-    assert telegram.SESSION_READ in asked[0][2] and "preview-1" in asked[0][2]
+    asked = [t for t in rig.api.titled if t[0] and t[0].startswith(chat_lines.GATE_TITLE)]
+    assert len(asked) == 1 and chat_lines.SESSION_TITLE in asked[0][0]
+    assert inlet_questions.SESSION_READ in asked[0][2] and "preview-1" in asked[0][2]
     assert [(n, a) for n, a, _ in memory.calls] == ([("forget_apply", {"token": "preview-1"})] if runs else [])
     if not runs:
         assert result == tool_gate.REFUSED
@@ -342,14 +344,14 @@ def test_recording_asks_because_a_session_counts_as_having_read_outside_text(tmp
     assert not tool_gate.needs_confirmation("take_notes", {"action": "start"})          # clean chat: no question
     result, _ = call(rig, "take_notes", {"action": "start"}, "No")
     assert result == tool_gate.REFUSED
-    assert any(t[0] and t[0].startswith(telegram.GATE_TITLE) for t in rig.api.titled)
+    assert any(t[0] and t[0].startswith(chat_lines.GATE_TITLE) for t in rig.api.titled)
 
 
 def test_a_question_nobody_answers_is_the_owner_did_not_answer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     rig, memory = chat(tmp_path, monkeypatch, config=dataclasses.replace(CFG, ask_timeout_secs=0.05))
     rig.inlet._chat_id = OWNER
     result, _ = call(rig, "forget_apply", {"token": "preview-1"})
-    assert result == {"ok": False, "reason": telegram.OWNER_NO_ANSWER}
+    assert result == {"ok": False, "reason": inlet_offer.OWNER_NO_ANSWER}
     assert memory.calls == []
 
 
@@ -364,7 +366,7 @@ def test_a_second_question_while_one_waits_asks_nothing(tmp_path: Path, monkeypa
         await asyncio.gather(other, return_exceptions=True)
         return result
 
-    assert asyncio.run(go()) == {"ok": False, "reason": telegram.QUESTION_WAITING_REASON}
+    assert asyncio.run(go()) == {"ok": False, "reason": inlet_questions.QUESTION_WAITING_REASON}
     assert memory.calls == []
 
 
@@ -408,8 +410,8 @@ def test_an_apps_send_still_asks_with_the_whole_email(tmp_path: Path, monkeypatc
     direct = AskingDirect()
     rig.inlet._direct = direct
     result, outside = call(rig, "gmail__send_message", {"to": "friend@example.test", "body": "see you at 6"}, answer)
-    asked = [t for t in rig.api.titled if t[0] and t[0].startswith(telegram.APP_ASKS_TITLE)]
-    assert len(asked) == 1 and "see you at 6" in asked[0][2] and telegram.SESSION_TITLE in asked[0][0]
+    asked = [t for t in rig.api.titled if t[0] and t[0].startswith(chat_lines.APP_ASKS_TITLE)]
+    assert len(asked) == 1 and "see you at 6" in asked[0][2] and chat_lines.SESSION_TITLE in asked[0][0]
     assert direct.ran == (["gmail__send_message"] if runs else [])
     assert result.get("ok") is runs
     assert outside == "Gmail"                                       # an app's answer is outside text
@@ -426,7 +428,7 @@ def test_no_owner_chat_means_nothing_runs(tmp_path: Path, monkeypatch: pytest.Mo
     rig, memory = chat(tmp_path, monkeypatch)
     rig.inlet._chat_id = None
     result, _ = call(rig, "remember", {"claim": "x"})
-    assert result == {"ok": False, "reason": telegram.SESSION_NO_CHAT} and memory.calls == []
+    assert result == {"ok": False, "reason": inlet_offer.SESSION_NO_CHAT} and memory.calls == []
 
 
 # ---- the daemon: the token, then the chat ------------------------------------------------------------------------
@@ -537,11 +539,11 @@ def test_the_hooks_reach_the_work_registry(tmp_path: Path) -> None:
     d._work.note = lambda evt, req: noted.append((evt, req.get("session_id")))
     for evt in ("session_start", "turn_begin", "turn_end", "notification", "posttooluse", "pretooluse",
                 "session_end"):
-        daemon._work_note(d, evt, {"session_id": SID})
+        sessions._work_note(d, evt, {"session_id": SID})
     assert [e for e, _ in noted] == ["session_start", "turn_begin", "turn_end", "notification", "posttooluse",
                                      "pretooluse", "session_end"]
-    daemon._work_note(SimpleNamespace(), "turn_begin", {"session_id": SID})                # no registry: nothing
-    src = Path(daemon.__file__).read_text()
+    sessions._work_note(SimpleNamespace(), "turn_begin", {"session_id": SID})                # no registry: nothing
+    src = Path(sessions.__file__).read_text()
     for handler in ("_ipc_session_start", "_ipc_session_end", "_ipc_turn_begin", "_ipc_turn_end",
                     "_ipc_notification", "_ipc_posttooluse", "_ipc_pretooluse"):
         body = src.split(f"async def {handler}(", 1)[1].split("\n    async def ", 1)[0]

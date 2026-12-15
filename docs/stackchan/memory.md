@@ -337,7 +337,7 @@ wake**, so a week away does not become one burst of model calls.
    what is left. The mem0 ingest guards each add the same way, and forget finds and
    deletes index entries in one hold of its lock. Before 2026-09-25 a dream could
    write forgotten words back into the records and the git history the forget had
-   just squashed (`verification/Eve/Forget.lean`).
+   just squashed (`bridge/tests/test_forget_regressions.py`).
 2. `records.consolidate` — **one** model call over every record merges the same
    thing filed under two ids and dates a fact a newer one replaced. Skipped, with a
    log line, when the records pass 120,000 characters.
@@ -551,7 +551,7 @@ right.
 | `EVE_MEMORY_RETRY` | `0` | `1`: an empty search is tried again wider by code, and the Telegram brain allows at most three memory reads a turn. |
 | `EVE_MEMORY_CUES` | `0` | `1`: the chat brain's turn note carries up to six memory lines the owner's message matches, found by code; see [Memory cues](#memory-cues-eve_memory_cues-off-by-default). Never in eve lite. |
 | `EVE_DEBRIEF_DIR` | `~/.config/eve-bridge/debrief` | Read only as the source of the one-time move. |
-| `OPENROUTER_API_KEY` | — | Needed by the dream, by mem0 and by the hybrid search's embeddings, all through OpenRouter ([one key: OpenRouter](../openrouter.md)). Without it the records are read but never dreamt, and there is no index. The embeddings are the same `text-embedding-3-small` at the same dimensions as before the move (512 for the search index, 1536 for mem0), so the stored vectors did not need rebuilding. |
+| `OPENROUTER_API_KEY` | — | Needed by the dream, by mem0 and by the hybrid search's embeddings, all OpenAI models: on `OPENAI_API_KEY` when it is set, else through OpenRouter ([model keys](../openrouter.md)). Without it the records are read but never dreamt, and there is no index. The embeddings are the same `text-embedding-3-small` at the same dimensions as before the move (512 for the search index, 1536 for mem0), so the stored vectors did not need rebuilding. |
 
 Everything else is a constant in code, not a knob: the 04:00 day start, the 04:30
 dream, the budgets above, the models (`gpt-6-luna` at low effort for the dream and mem0's
@@ -601,7 +601,7 @@ Both arms hit the ceiling of this set, so it shows gemma is not worse here, not
 that it is better. The cost is RAM: about 0.9 GB more for as long as the daemon
 holds the model. Loading it takes about 3 s, so the first search after the
 daemon starts can pass the 3 s search cap and answer without mem0. The hybrid
-search index (`memory_index.py`) still embeds through OpenRouter.
+search index (`memory_index.py`) still embeds with `text-embedding-3-small` (OpenAI or OpenRouter).
 
 ## Compared with ChatGPT's memory (read 2026-10-09)
 
@@ -675,7 +675,7 @@ one, and the records, not mem0, say which is true now.
 
 The memory folder is this Mac's. Here is exactly what leaves it, and when.
 
-- **The Telegram text brain** (`gpt-6-luna`, OpenAI Responses API, `store=False`)
+- **The text brain** (`claude-sonnet-5-5`, on Anthropic or through OpenRouter, [model keys](../openrouter.md))
   is sent the profile, today's lines on both channels and each memory tool's result,
   every turn. Telegram's own servers carry the chat itself, as they always did.
 - **The voice** (OpenAI's Live API and its Responses backend) is sent the voice

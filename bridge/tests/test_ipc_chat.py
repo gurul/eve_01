@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
-from eve_bridge import daemon
+from eve_bridge.host import ipc as daemon
 
 
 class Chat:
@@ -26,7 +26,7 @@ def test_typed_words_reach_the_chat_as_the_owners() -> None:
     tg = Chat()
     assert ask(tg, {"evt": "chat", "text": "  what's on my calendar?  "}) == {"ok": True}
     assert tg.heard == ["what's on my calendar?"]
-    # typed in the Mac chat window, not said: nothing it starts is read aloud on an open call (CallScope.lean)
+    # typed in the Mac chat window, not said: nothing it starts is read aloud on an open call
     assert tg.on_call == [False]
 
 

@@ -282,20 +282,3 @@ def test_a_resumed_plan_is_handed_back_the_rejection(tmp_path) -> None:
     lane.run_plan = run_plan
     asyncio.run(a.run_in_browser("buy the thing"))
     assert seen == [False, True]
-
-
-def test_the_desktop_worker_passes_the_rejection_to_the_helpers() -> None:
-    from eve_bridge.computer import desktop_worker
-
-    got: dict = {}
-
-    class Helpers:
-        def bind(self, *a): pass
-        def begin(self): pass
-        def timing_ms(self): return {}
-        def run_plan(self, plan, request, **kw):
-            got.update(kw)
-            return {"status": "partial"}
-
-    desktop_worker.run_plan({"plan": {"steps": []}, "request": "x", "start": 1, "success_rejected": True}, Helpers())
-    assert got["success_rejected"] is True

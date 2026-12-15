@@ -94,7 +94,7 @@ check(last == .tooLong && chunks == 50, "a held-over turn keeps its clock (\(chu
 // Only a phone turn takes the microphone's audio.
 check(TurnOwner.phone.takesPhoneAudio && !TurnOwner.none.takesPhoneAudio, "phone audio counts only in a phone turn")
 
-// verification/Eve/LinkTurn.lean's counterexamples, replayed on the decisions Relay.swift takes from PhoneTurn.swift.
+// The LinkTurn model's counterexamples, replayed on the decisions Relay.swift takes from PhoneTurn.swift.
 // Relay.holdBegan, with the turn live or not, and phoneBegan throwing or not.
 func holdBegan(_ h: inout TurnHold, liveTurn: Bool, fails: Bool) {
     h.pressed()

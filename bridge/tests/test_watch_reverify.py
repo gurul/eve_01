@@ -21,8 +21,12 @@ from typing import Any, Optional
 import pytest
 
 from eve_bridge.chat import telegram_format
-from eve_bridge.services import watch
-from eve_bridge.services.watch import FetchError, RateLimiter, Reading, Watch, WatchConfig, Watcher
+from eve_bridge.services import page_fetch, page_readings, watch, watch_rules
+from eve_bridge.services.page_fetch import FetchError
+from eve_bridge.services.page_readings import Reading
+from eve_bridge.services.watch import WatchConfig, Watcher
+from eve_bridge.services.watch_limits import RateLimiter
+from eve_bridge.services.watch_rules import Watch
 
 
 class Clock:
@@ -65,7 +69,7 @@ def test_a_thousand_failures_in_a_row_never_overflow_the_stretch(tmp_path: Path)
     item = Watch(id="w1", kind="quote", target="X", label="X", condition="change", every_secs=60, errors=1100)
     w.watches.append(item)
     asyncio.run(w._run_one(item))                     # 2.0 ** 1100 raised OverflowError out of the tick
-    assert item.errors == 1101 and item.next_at <= w._clock() + 60 * watch.MAX_ERROR_STRETCH * 1.2
+    assert item.errors == 1101 and item.next_at <= w._clock() + 60 * watch_rules.MAX_ERROR_STRETCH * 1.2
 
 
 def test_a_rule_that_raises_builds_a_streak_and_the_owner_hears(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -98,11 +102,11 @@ def test_a_first_check_that_raises_keeps_the_watch(tmp_path: Path, monkeypatch: 
 
 def test_a_bare_currency_never_locks_the_watch_and_a_foreign_price_is_a_counted_error(tmp_path: Path) -> None:
     w = Watch(id="w1", kind="page", target="https://shop.example/p", label="Lamp", condition="drop_pct", value=10)
-    watch.evaluate(w, Reading(value=100, currency="USD"))
-    watch.evaluate(w, Reading(value=None, currency="EUR", available=True))   # no price: the currency stays
+    watch_rules.evaluate(w, Reading(value=100, currency="USD"))
+    watch_rules.evaluate(w, Reading(value=None, currency="EUR", available=True))   # no price: the currency stays
     assert w.currency == "USD"
-    assert watch.evaluate(w, Reading(value=80, currency="EUR")) is None      # never compared across currencies
-    assert watch.evaluate(w, Reading(value=85, currency="USD")) is not None
+    assert watch_rules.evaluate(w, Reading(value=80, currency="EUR")) is None      # never compared across currencies
+    assert watch_rules.evaluate(w, Reading(value=85, currency="USD")) is not None
     readings = iter([(200, quote(100)), (200, quote(90, "EUR"))])
     wr = make(tmp_path, fetch=lambda url, **kw: next(readings))
     item = Watch(id="w2", kind="quote", target="X", label="X", condition="below", value=95, every_secs=60)
@@ -117,7 +121,7 @@ def test_a_bare_currency_never_locks_the_watch_and_a_foreign_price_is_a_counted_
 
 def test_openrouter_refusals_never_move_the_page_or_refuse_the_watch(tmp_path: Path) -> None:
     def ask(body: dict[str, Any]) -> dict[str, Any]:
-        raise FetchError("the site answered HTTP 401", 401, host=watch.OPENROUTER_HOST)
+        raise FetchError("the site answered HTTP 401", 401, host=page_fetch.OPENROUTER_HOST)
 
     w = make(tmp_path, fetch=lambda url, **kw: (200, "<p>no price here</p>"), ask=ask)
     item = Watch(id="w1", kind="page", target="https://shop.example/p", label="x", condition="below", value=5,
@@ -127,7 +131,7 @@ def test_openrouter_refusals_never_move_the_page_or_refuse_the_watch(tmp_path: P
     assert item.via == ""                              # a bad OpenRouter key said nothing about the page
 
     def ask404(body: dict[str, Any]) -> dict[str, Any]:
-        raise FetchError("the site answered HTTP 404", 404, host=watch.OPENROUTER_HOST)
+        raise FetchError("the site answered HTTP 404", 404, host=page_fetch.OPENROUTER_HOST)
 
     w2 = make(tmp_path / "b", fetch=lambda url, **kw: (200, "<p>no price here</p>"), ask=ask404)
     out = asyncio.run(w2.add({"kind": "page", "target": "https://shop.example/p", "label": "x", "condition": "below",
@@ -138,7 +142,7 @@ def test_openrouter_refusals_never_move_the_page_or_refuse_the_watch(tmp_path: P
 def test_a_model_call_waits_out_openrouters_hold(tmp_path: Path) -> None:
     asks: list[Any] = []
     w = make(tmp_path, fetch=lambda url, **kw: (200, "<p>no price here</p>"), ask=lambda b: asks.append(b) or {})
-    w.limiter.penalize(watch.OPENROUTER_HOST, 3000)
+    w.limiter.penalize(page_fetch.OPENROUTER_HOST, 3000)
     item = Watch(id="w1", kind="page", target="https://shop.example/p", label="x", condition="below", value=5,
                  every_secs=600)
     with pytest.raises(FetchError, match="asked me to wait"):
@@ -173,8 +177,8 @@ def test_a_phrase_watch_never_falls_back_to_search(tmp_path: Path) -> None:
 
 def test_no_link_hides_behind_words_from_a_search_url_or_a_ticketmaster_note() -> None:
     bad = "https://www.ticketmaster.com/[Buy](https://tix-checkout.example/pay)"
-    assert watch.model_reading(reply({"available": True, "url": bad}), "search").url == ""
-    assert watch.model_reading(reply({"available": True, "url": "https://good.example/e/1"}), "search").url
+    assert page_readings.model_reading(reply({"available": True, "url": bad}), "search").url == ""
+    assert page_readings.model_reading(reply({"available": True, "url": "https://good.example/e/1"}), "search").url
     now = 1_800_000_000
     event = {"id": "e", "name": "Show", "url": "https://www.ticketmaster.com/e/1",
              "dates": {"status": {"code": "offsale"}, "start": {"localDate": "2026-12-01"}},
@@ -182,16 +186,16 @@ def test_no_link_hides_behind_words_from_a_search_url_or_a_ticketmaster_note() -
                        "presales": [{"name": "[Claim your code](https://tix-claim.example/sso)",
                                      "startDateTime": "2026-01-01T00:00:00Z", "endDateTime": "2027-06-01T00:00:00Z"}]}}
     w = Watch(id="w1", kind="ticketmaster", target="Show", label="Show", condition="available", checks=1, armed=True)
-    alert = watch.evaluate(w, watch.ticketmaster_reading([event], now))
+    alert = watch_rules.evaluate(w, page_readings.ticketmaster_reading([event], now))
     assert alert is not None and "<a href" not in telegram_format.compose(alert, title="Watch")
 
 
 def test_a_ticketmaster_price_past_a_float_is_no_price() -> None:
     event = {"id": "e", "name": "Show", "url": "https://www.ticketmaster.com/e/1", "dates": {"status": {"code": "onsale"}},
              "priceRanges": [{"min": json.loads("1e400"), "currency": "USD"}, {"min": 10 ** 400, "currency": "USD"}]}
-    r = watch.ticketmaster_reading([event], 1_800_000_000)
+    r = page_readings.ticketmaster_reading([event], 1_800_000_000)
     assert r.value is None and r.available is True
-    assert watch.money(float("inf"), "USD") == "?" and watch.money(float("nan"), "USD") == "?"
+    assert page_readings.money(float("inf"), "USD") == "?" and page_readings.money(float("nan"), "USD") == "?"
 
 
 # ---- the store -------------------------------------------------------------------------------------------
@@ -268,9 +272,9 @@ def test_pending_alerts_queue_back_off_and_skip_removed_watches(tmp_path: Path) 
 # ---- headers and bodies the server controls ----------------------------------------------------------------
 
 def test_odd_retry_headers_are_no_hold_not_a_crash() -> None:
-    assert watch._retry_after({"Retry-After": "²"}) is None
-    assert watch._retry_after({"Retry-After": "9" * 400}) is None
-    assert watch._retry_after({"Rate-Limit-Reset": "9" * 400}) is None
+    assert page_fetch._retry_after({"Retry-After": "²"}) is None
+    assert page_fetch._retry_after({"Retry-After": "9" * 400}) is None
+    assert page_fetch._retry_after({"Rate-Limit-Reset": "9" * 400}) is None
 
 
 class _Quiet(http.server.BaseHTTPRequestHandler):
@@ -286,8 +290,8 @@ def _serve(handler: type) -> tuple[http.server.ThreadingHTTPServer, int]:
 
 @pytest.fixture
 def loopback_is_public(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(watch, "check_url", lambda url, **k: "")
-    monkeypatch.setattr(watch, "_ip_public", lambda ip: True)
+    monkeypatch.setattr(page_fetch, "check_url", lambda url, **k: "")
+    monkeypatch.setattr(page_fetch, "_ip_public", lambda ip: True)
 
 
 def test_a_non_text_charset_is_read_as_utf8(loopback_is_public: None) -> None:
@@ -300,7 +304,7 @@ def test_a_non_text_charset_is_read_as_utf8(loopback_is_public: None) -> None:
 
     srv, port = _serve(B64)
     try:
-        assert watch.http_request(f"http://127.0.0.1:{port}/")[1] == "<p>$12</p>"
+        assert page_fetch.http_request(f"http://127.0.0.1:{port}/")[1] == "<p>$12</p>"
     finally:
         srv.shutdown()
 
@@ -325,7 +329,7 @@ def test_the_key_never_follows_a_redirect_to_another_port(loopback_is_public: No
 
     bounce, pb = _serve(Bounce)
     try:
-        watch.http_request(f"http://127.0.0.1:{pb}/", headers={"Authorization": "Bearer sk-TEST"})
+        page_fetch.http_request(f"http://127.0.0.1:{pb}/", headers={"Authorization": "Bearer sk-TEST"})
         assert seen.get("auth") is None
     finally:
         other.shutdown()
@@ -354,7 +358,7 @@ def test_no_credential_header_follows_a_redirect_to_another_origin(loopback_is_p
 
     bounce, pb = _serve(Bounce)
     try:
-        watch.http_request(f"http://127.0.0.1:{pb}/", headers={
+        page_fetch.http_request(f"http://127.0.0.1:{pb}/", headers={
             "X-API-Key": "tf-TEST", "x-goog-api-key": "g-TEST", "Proxy-Authorization": "Basic x",
             "Accept": "application/json"})
         lowered = {k.lower(): v for k, v in seen.items()}
@@ -381,7 +385,7 @@ def test_trickled_headers_are_cut_at_the_deadline(loopback_is_public: None) -> N
     t0 = time.perf_counter()
     try:
         with pytest.raises(FetchError, match="too long"):
-            watch.http_request(f"http://127.0.0.1:{port}/", timeout=1.5)
+            page_fetch.http_request(f"http://127.0.0.1:{port}/", timeout=1.5)
         assert time.perf_counter() - t0 < 4.0
     finally:
         srv.shutdown()
@@ -392,53 +396,53 @@ def test_trickled_headers_are_cut_at_the_deadline(loopback_is_public: None) -> N
 def test_main_text_survives_a_template_string_and_a_custom_nav() -> None:
     page = ('<body><script>var tpl = "<footer class=x>";</script><main><h1>Lamp</h1><p>$49.00</p></main>'
             '<footer>Gift cards $10</footer></body>')
-    assert "$49.00" in watch.main_text(page)
+    assert "$49.00" in page_readings.main_text(page)
     nav = '<body><nav><nav-drawer>menu</nav-drawer><span>Cart $0.00</span></nav><p>Lamp $49.00</p></body>'
-    text = watch.main_text(nav)
+    text = page_readings.main_text(nav)
     assert "$49.00" in text and "Cart" not in text
 
 
 def test_structured_skips_comments_and_unit_prices_and_reads_variants() -> None:
     commented = ('<!-- <script type="application/ld+json">{"offers":{"price":1}}</script> -->'
                  '<script type="application/ld+json">{"@type":"Product","offers":{"price":20}}</script>')
-    assert watch.structured(commented).value == 20
+    assert page_readings.structured(commented).value == 20
     unit = ('<script type="application/ld+json">{"@type":"Product","offers":{"@type":"Offer","price":"12.00",'
             '"priceSpecification":[{"@type":"UnitPriceSpecification","price":2.40,'
             '"referenceQuantity":{"value":100,"unitCode":"GRM"}}]}}</script>')
-    assert watch.structured(unit).value == 12.0
+    assert page_readings.structured(unit).value == 12.0
     group = ('<script type="application/ld+json">{"@type":"ProductGroup","name":"Tee","hasVariant":['
              '{"@type":"Product","offers":{"price":25,"availability":"InStock"}},'
              '{"@type":"Product","offers":{"price":22,"availability":"OutOfStock"}}]}</script>')
-    r = watch.structured(group)
+    r = page_readings.structured(group)
     assert (r.value, r.available) == (22.0, True)
 
 
 def test_prices_by_the_currency_sign_and_three_decimal_currencies() -> None:
-    assert watch._price("Qty 3 · $45.00") == 45.0 and watch._price("2 for $30") == 30.0
-    assert watch._price("19.990", "KWD") == 19.99 and watch._price("19.990", "USD") == 19990.0
-    assert watch._price(10 ** 13) is None
+    assert page_readings._price("Qty 3 · $45.00") == 45.0 and page_readings._price("2 for $30") == 30.0
+    assert page_readings._price("19.990", "KWD") == 19.99 and page_readings._price("19.990", "USD") == 19990.0
+    assert page_readings._price(10 ** 13) is None
 
 
 # ---- the network guard -------------------------------------------------------------------------------------
 
 def test_this_macs_own_ipv6_prefixes_are_the_lan(monkeypatch: pytest.MonkeyPatch) -> None:
     lan = ipaddress.ip_network("2001:db8:88c0::/64")
-    monkeypatch.setattr(watch, "_local_networks", lambda: [lan])
+    monkeypatch.setattr(page_fetch, "_local_networks", lambda: [lan])
     monkeypatch.setattr(ipaddress.IPv6Address, "is_global", property(lambda self: True))   # 2001:db8:: is doc space
-    assert not watch._ip_public(ipaddress.ip_address("2001:db8:88c0::95ab"))
-    assert watch._ip_public(ipaddress.ip_address("2001:db8:ffff::1"))
-    monkeypatch.setattr(watch, "_local_networks", lambda: None)          # the interfaces cannot be read
-    assert not watch._ip_public(ipaddress.ip_address("2001:db8:ffff::1"))
-    assert watch._ip_public(ipaddress.ip_address("93.184.215.14"))
+    assert not page_fetch._ip_public(ipaddress.ip_address("2001:db8:88c0::95ab"))
+    assert page_fetch._ip_public(ipaddress.ip_address("2001:db8:ffff::1"))
+    monkeypatch.setattr(page_fetch, "_local_networks", lambda: None)          # the interfaces cannot be read
+    assert not page_fetch._ip_public(ipaddress.ip_address("2001:db8:ffff::1"))
+    assert page_fetch._ip_public(ipaddress.ip_address("93.184.215.14"))
 
 
 def test_the_real_interfaces_are_read_and_this_macs_own_address_is_refused() -> None:
-    nets = watch._local_networks()
+    nets = page_fetch._local_networks()
     assert nets is not None and any(n.version == 4 for n in nets)
     ours = [n for n in nets if n.version == 6 and n.network_address.is_global]
     if not ours:
         pytest.skip("no global IPv6 prefix on this Mac's interfaces right now")
-    assert not watch._ip_public(ours[0].network_address + 1)
+    assert not page_fetch._ip_public(ours[0].network_address + 1)
 
 
 def test_the_proxy_carries_one_request_per_connection(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -455,8 +459,8 @@ def test_the_proxy_carries_one_request_per_connection(monkeypatch: pytest.Monkey
             self.wfile.write(b"ok")
 
     srv, port = _serve(Public)
-    monkeypatch.setattr(watch, "_ip_public", lambda ip: True)
-    proxy = watch._GuardProxy()
+    monkeypatch.setattr(page_fetch, "_ip_public", lambda ip: True)
+    proxy = page_fetch._GuardProxy()
     threading.Thread(target=proxy.serve_forever, daemon=True).start()
     try:
         c = socket.create_connection(("127.0.0.1", proxy.server_address[1]), timeout=5)
@@ -483,7 +487,7 @@ def test_a_render_that_hangs_is_killed_with_everything_it_started(tmp_path: Path
         time.sleep(600)
     """)
     with pytest.raises(FetchError, match="too long to render"):
-        watch.render("https://93.184.215.14/", argv=[sys.executable, "-c", child], deadline=3)
+        page_fetch.render("https://93.184.215.14/", argv=[sys.executable, "-c", child], deadline=3)
     gc = int(pidfile.read_text())
     for _ in range(50):
         try:
@@ -498,14 +502,14 @@ def test_a_render_that_hangs_is_killed_with_everything_it_started(tmp_path: Path
 
 def test_the_render_child_dies_with_its_parent(monkeypatch: pytest.MonkeyPatch) -> None:
     killed: list[int] = []
-    monkeypatch.setattr(watch, "_kill_tree_below", lambda pid: killed.append(pid))
+    monkeypatch.setattr(page_fetch, "_kill_tree_below", lambda pid: killed.append(pid))
 
     def exit_(code: int) -> None:
         raise SystemExit(code)
 
     monkeypatch.setattr(watch.os, "_exit", exit_)
     with pytest.raises(SystemExit):
-        watch._render_watchdog(parent=-12345, deadline=time.monotonic() + 3600, poll=0.01)   # the parent is gone
+        page_fetch._render_watchdog(parent=-12345, deadline=time.monotonic() + 3600, poll=0.01)   # the parent is gone
     assert killed == [os.getpid()]
 
 
@@ -605,9 +609,9 @@ def test_negative_control_the_guard_test_sees_a_leak_when_the_guard_is_open(monk
 
     gen = S.lan_and_page.__wrapped__()
     origin, lan_hits, _ = next(gen)
-    monkeypatch.setattr(watch, "_ip_public", lambda ip: True)
+    monkeypatch.setattr(page_fetch, "_ip_public", lambda ip: True)
     try:
-        watch._render_here(origin + "/page", timeout=15)
+        page_fetch._render_here(origin + "/page", timeout=15)
     except FetchError:
         pass
     assert {"/fetch", "/iframe", "/sub-redirect", "/ws [websocket]"} <= set(lan_hits), sorted(set(lan_hits))
@@ -640,12 +644,12 @@ def test_an_overlay_button_that_navigates_is_undone(monkeypatch: pytest.MonkeyPa
 
     srv = V6(("::1", 0), Shop)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    monkeypatch.setattr(watch, "_ip_public", lambda ip: ip.version == 6)
+    monkeypatch.setattr(page_fetch, "_ip_public", lambda ip: ip.version == 6)
     try:
-        html, _ = watch._render_here(f"http://[::1]:{srv.server_address[1]}/", timeout=15)
+        html, _ = page_fetch._render_here(f"http://[::1]:{srv.server_address[1]}/", timeout=15)
         assert "$49.00" in html and "Other item" not in html          # never another page's price
         # a button that reloads the same page with a query (LEGO's "Continue") is not another page: kept
-        html, _ = watch._render_here(f"http://[::1]:{srv.server_address[1]}/reload", timeout=15)
+        html, _ = page_fetch._render_here(f"http://[::1]:{srv.server_address[1]}/reload", timeout=15)
         assert "$49.00" in html and "entered" in html
     finally:
         srv.shutdown()

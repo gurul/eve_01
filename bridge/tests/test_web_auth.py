@@ -187,10 +187,10 @@ def test_a_failed_save_never_half_pairs_and_a_revoke_holds_at_once(tmp_path: Pat
     devices = Devices(tmp_path / "web-devices.json", clock=clock)
     kept_id, kept_token = devices.add("iPhone", "kitchen-mac.local:48781")
 
-    def disk_full(path: Path, data: bytes) -> None:
+    def disk_full(path: Path, data: bytes, **kw: object) -> None:
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(web_auth, "_write_private", disk_full)
+    monkeypatch.setattr(web_auth.files, "write_bytes", disk_full)
     with pytest.raises(OSError):
         devices.add("Laptop", "192.168.1.20:48781")
     assert [d["id"] for d in devices.list()] == [kept_id]           # nothing half paired

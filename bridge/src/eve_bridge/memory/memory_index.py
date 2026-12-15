@@ -66,6 +66,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional, Sequence
 
+from .transcripts import _clip, _flat
+
 log = logging.getLogger(__name__)
 
 HYBRID_ENV = "EVE_MEMORY_HYBRID"
@@ -345,14 +347,6 @@ class Unit:
     @property
     def hash(self) -> str:
         return hashlib.sha256(f"{EMBED_MODEL}|{EMBED_DIMS}|{self.body}".encode("utf-8")).hexdigest()
-
-
-def _flat(text: Any) -> str:
-    return " ".join(str(text or "").split())
-
-
-def _clip(text: str, cap: int) -> str:
-    return text if len(text) <= cap else text[: max(0, cap - 1)].rstrip() + "…"
 
 
 def units_of(day: str, lines: Sequence[dict[str, Any]], speaker: Callable[[dict[str, Any]], str]) -> list[Unit]:

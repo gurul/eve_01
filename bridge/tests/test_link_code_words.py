@@ -9,7 +9,7 @@ import asyncio
 import pytest
 from test_telegram import MENU_CHECKS, OWNER, FakeApi, FakeCreate, Rig, _menu_rig, say, settle
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import lines as chat_lines
 
 
 def test_telegrams_menu_is_set_from_the_same_list() -> None:
@@ -42,4 +42,4 @@ def test_each_menu_word_is_accepted_typed_in_the_app(command: str) -> None:
 
 
 def test_every_listed_word_is_one_the_app_path_was_checked_with() -> None:
-    assert sorted(c for c, _ in telegram.BOT_COMMANDS) == sorted(MENU_CHECKS)
+    assert sorted(c for c, _ in chat_lines.BOT_COMMANDS) == sorted(MENU_CHECKS)

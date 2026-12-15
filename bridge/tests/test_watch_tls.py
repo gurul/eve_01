@@ -1,4 +1,4 @@
-"""The Chrome-like read (watch.tls_request, curl_cffi) and where the watcher uses it.
+"""The Chrome-like read (page_fetch.tls_request, curl_cffi) and where the watcher uses it.
 
 tls_request replaces http_request's guards with its own, so each guard is replayed here against a real server on
 this Mac's loopback: every hop checked and pinned to the address its one lookup checked, redirects followed by
@@ -20,8 +20,8 @@ from typing import Any
 import pytest
 from test_watch import JSON_LD_EVENT, args, make_watcher
 
-from eve_bridge.services import watch
-from eve_bridge.services.watch import FetchError
+from eve_bridge.services import page_fetch, watch, watch_rules
+from eve_bridge.services.page_fetch import FetchError
 
 pytest.importorskip("curl_cffi")
 
@@ -47,8 +47,8 @@ class _Quiet(http.server.BaseHTTPRequestHandler):
 
 @pytest.fixture
 def loopback_is_public(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(watch, "check_url", lambda url, **k: "")
-    monkeypatch.setattr(watch, "_ip_public", lambda ip: True)
+    monkeypatch.setattr(page_fetch, "check_url", lambda url, **k: "")
+    monkeypatch.setattr(page_fetch, "_ip_public", lambda ip: True)
 
 
 # ---- tls_request's guards ---------------------------------------------------------------------
@@ -60,7 +60,7 @@ def test_it_reads_a_page_and_its_charset(loopback_is_public: None) -> None:
 
     srv, port = _serve(H)
     try:
-        status, body = watch.tls_request(f"http://127.0.0.1:{port}/p")
+        status, body = page_fetch.tls_request(f"http://127.0.0.1:{port}/p")
         assert status == 200 and body.startswith("prix 12")
     finally:
         srv.shutdown()
@@ -79,11 +79,11 @@ def test_the_connection_goes_to_the_pinned_address_not_a_second_lookup(monkeypat
     def fake(host: Any, *a: Any, **k: Any) -> Any:
         return real("127.0.0.1", *a, **k) if host == "pinned.example" else real(host, *a, **k)
 
-    monkeypatch.setattr(watch, "check_url", lambda url, **k: "")
-    monkeypatch.setattr(watch, "_ip_public", lambda ip: True)
+    monkeypatch.setattr(page_fetch, "check_url", lambda url, **k: "")
+    monkeypatch.setattr(page_fetch, "_ip_public", lambda ip: True)
     monkeypatch.setattr(socket, "getaddrinfo", fake)
     try:
-        assert watch.tls_request(f"http://pinned.example:{port}/")[1] == "<html>pinned</html>"
+        assert page_fetch.tls_request(f"http://pinned.example:{port}/")[1] == "<html>pinned</html>"
     finally:
         srv.shutdown()
 
@@ -91,11 +91,11 @@ def test_the_connection_goes_to_the_pinned_address_not_a_second_lookup(monkeypat
 def test_a_name_answering_a_private_address_is_refused_at_the_connect(monkeypatch: pytest.MonkeyPatch) -> None:
     """check_url let it through (rebinding: its lookup saw a public address); the pin's own lookup sees loopback,
     and the real address check refuses it before any connection."""
-    monkeypatch.setattr(watch, "check_url", lambda url, **k: "")
+    monkeypatch.setattr(page_fetch, "check_url", lambda url, **k: "")
     real = socket.getaddrinfo
     monkeypatch.setattr(socket, "getaddrinfo", lambda host, *a, **k: real("127.0.0.1", *a, **k))
     with pytest.raises(FetchError, match="private or unknown"):
-        watch.tls_request("http://rebind.example/")
+        page_fetch.tls_request("http://rebind.example/")
 
 
 def test_a_redirect_is_checked_like_the_first_link(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -104,12 +104,12 @@ def test_a_redirect_is_checked_like_the_first_link(monkeypatch: pytest.MonkeyPat
             self.send(302, Location="http://169.254.169.254/latest/meta-data/")
 
     srv, port = _serve(H)
-    monkeypatch.setattr(watch, "check_url",
+    monkeypatch.setattr(page_fetch, "check_url",
                         lambda url, **k: "" if "127.0.0.1" in url else "that link goes to a private or unknown address")
-    monkeypatch.setattr(watch, "_ip_public", lambda ip: True)
+    monkeypatch.setattr(page_fetch, "_ip_public", lambda ip: True)
     try:
         with pytest.raises(FetchError, match="redirected somewhere not allowed"):
-            watch.tls_request(f"http://127.0.0.1:{port}/")
+            page_fetch.tls_request(f"http://127.0.0.1:{port}/")
     finally:
         srv.shutdown()
 
@@ -129,17 +129,17 @@ def test_redirects_are_followed_then_capped(loopback_is_public: None) -> None:
 
     srv, port = _serve(H)
     try:
-        assert watch.tls_request(f"http://127.0.0.1:{port}/start")[1] == "arrived"
+        assert page_fetch.tls_request(f"http://127.0.0.1:{port}/start")[1] == "arrived"
         assert hops == ["/start", "/end"]
         with pytest.raises(FetchError, match="redirected too many times"):
-            watch.tls_request(f"http://127.0.0.1:{port}/loop")
-        assert hops.count("/loop") == watch.TLS_MAX_HOPS + 1
+            page_fetch.tls_request(f"http://127.0.0.1:{port}/loop")
+        assert hops.count("/loop") == page_fetch.TLS_MAX_HOPS + 1
     finally:
         srv.shutdown()
 
 
 def test_a_page_past_the_size_cap_is_refused(loopback_is_public: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(watch, "MAX_BYTES", 1000)
+    monkeypatch.setattr(page_fetch, "MAX_BYTES", 1000)
 
     class H(_Quiet):
         def do_GET(self) -> None:
@@ -156,7 +156,7 @@ def test_a_page_past_the_size_cap_is_refused(loopback_is_public: None, monkeypat
     try:
         for path in ("/sized", "/streamed"):
             with pytest.raises(FetchError, match="too big"):
-                watch.tls_request(f"http://127.0.0.1:{port}{path}")
+                page_fetch.tls_request(f"http://127.0.0.1:{port}{path}")
     finally:
         srv.shutdown()
 
@@ -174,7 +174,7 @@ def test_a_proxy_in_the_environment_is_ignored(loopback_is_public: None, monkeyp
     monkeypatch.delenv("no_proxy", raising=False)
     monkeypatch.delenv("NO_PROXY", raising=False)
     try:
-        assert watch.tls_request(f"http://127.0.0.1:{port}/")[1] == "direct"
+        assert page_fetch.tls_request(f"http://127.0.0.1:{port}/")[1] == "direct"
     finally:
         srv.shutdown()
 
@@ -190,10 +190,10 @@ def test_a_refusal_carries_its_status_and_retry_after(loopback_is_public: None) 
     srv, port = _serve(H)
     try:
         with pytest.raises(FetchError) as e:
-            watch.tls_request(f"http://127.0.0.1:{port}/")
+            page_fetch.tls_request(f"http://127.0.0.1:{port}/")
         assert e.value.status == 403 and e.value.reason == "the site answered HTTP 403"
         with pytest.raises(FetchError) as e:
-            watch.tls_request(f"http://127.0.0.1:{port}/slow-down")
+            page_fetch.tls_request(f"http://127.0.0.1:{port}/slow-down")
         assert e.value.status == 429 and e.value.retry_after == 7.0
     finally:
         srv.shutdown()
@@ -217,7 +217,7 @@ def test_a_trickling_server_is_cut_at_the_deadline(loopback_is_public: None) -> 
     try:
         t = time.monotonic()
         with pytest.raises(FetchError, match="took too long"):
-            watch.tls_request(f"http://127.0.0.1:{port}/", timeout=1.0)
+            page_fetch.tls_request(f"http://127.0.0.1:{port}/", timeout=1.0)
         assert time.monotonic() - t < 4
     finally:
         srv.shutdown()
@@ -226,17 +226,17 @@ def test_a_trickling_server_is_cut_at_the_deadline(loopback_is_public: None) -> 
 def test_only_other_schemes_and_credentials_are_refused_before_any_lookup() -> None:
     for url in ("file:///etc/passwd", "ftp://example.com/", "https://user:pw@example.com/"):
         with pytest.raises(FetchError):
-            watch.tls_request(url)
+            page_fetch.tls_request(url)
 
 
 def test_which_failures_are_worth_the_chrome_like_read() -> None:
-    assert watch.tls_worth(FetchError("the site answered HTTP 403", 403))
-    assert watch.tls_worth(FetchError("the site answered HTTP 401", 401))
-    assert watch.tls_worth(FetchError(watch.TOO_LONG))
-    assert not watch.tls_worth(FetchError("the site answered HTTP 429", 429, 5.0))       # honoured, not dodged
-    assert not watch.tls_worth(FetchError("the site answered HTTP 404", 404))
-    assert not watch.tls_worth(FetchError("the site could not be reached"))
-    assert not watch.tls_worth(FetchError("the site answered HTTP 403", 403, host="openrouter.ai"))
+    assert page_fetch.tls_worth(FetchError("the site answered HTTP 403", 403))
+    assert page_fetch.tls_worth(FetchError("the site answered HTTP 401", 401))
+    assert page_fetch.tls_worth(FetchError(page_fetch.TOO_LONG))
+    assert not page_fetch.tls_worth(FetchError("the site answered HTTP 429", 429, 5.0))       # honoured, not dodged
+    assert not page_fetch.tls_worth(FetchError("the site answered HTTP 404", 404))
+    assert not page_fetch.tls_worth(FetchError("the site could not be reached"))
+    assert not page_fetch.tls_worth(FetchError("the site answered HTTP 403", 403, host="openrouter.ai"))
 
 
 def test_the_switch(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -261,7 +261,7 @@ def test_a_refused_page_is_read_as_chrome_would_and_remembered(tmp_path: Path) -
     out = asyncio.run(w.add(args(target="https://shop.example/p", condition="below", value=100)))
     assert out["ok"] and "85" in out["now"] and tls_calls == ["https://shop.example/p"]
     item = w.watches[0]
-    assert item.via == "tls" and item.every_secs == watch.DEFAULT_EVERY_SECS["page"]   # no browser floor
+    assert item.via == "tls" and item.every_secs == watch_rules.DEFAULT_EVERY_SECS["page"]   # no browser floor
     # from now on straight to the Chrome-like read: the plain read is not tried again
     w._fetch = lambda url, **kw: pytest.fail("a tls page is not fetched plainly")
     asyncio.run(w.read(item))
@@ -273,7 +273,7 @@ def test_a_refused_page_is_read_as_chrome_would_and_remembered(tmp_path: Path) -
 
 def test_a_site_that_never_answers_is_read_as_chrome_would(tmp_path: Path) -> None:
     def hang(url: str, **kw: Any) -> tuple[int, str]:
-        raise FetchError(watch.TOO_LONG)
+        raise FetchError(page_fetch.TOO_LONG)
 
     w = make_watcher(tmp_path / "w.json", fetch=hang, tls=True)
     w._tls = lambda url, **kw: (200, JSON_LD_EVENT)

@@ -1,4 +1,4 @@
-// Push-to-talk in the browser (docs/plans/eve-lite.md, M6 "The call channel"; docs/voice-mode.md). The call is the
+// Push-to-talk in the browser (docs/lite.md "The call channel"; docs/voice-mode.md). The call is the
 // phone call eve already has (phone_call.PhoneCalls), carried over WebRTC: the microphone rides the peer's audio
 // transceiver, eve's voice comes back on the Mac's audio track, and a `call` DataChannel carries the call's JSON.
 //

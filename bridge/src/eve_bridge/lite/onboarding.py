@@ -2,7 +2,7 @@
 
 Owner, 2026-10-13: "use composio and openrouter as the only setup things". Neither sign-in asks anyone to paste a
 key. Each is an OAuth authorization-code flow with PKCE (S256) that comes back to eve's own page on this Mac,
-``http://localhost:<port>`` (docs/plans/eve-lite.md, M3). The setup page calls ``start``, sends the browser to
+``http://localhost:<port>`` (docs/lite.md). The setup page calls ``start``, sends the browser to
 the URL it returns, and hands the callback's query to ``finish``.
 
 * **The callback is checked by ``state`` alone.** The setup page's ``eve_mac`` cookie is ``SameSite=Strict``, and
@@ -16,8 +16,8 @@ the URL it returns, and hands the callback's query to ``finish``.
   ``{code, code_verifier, code_challenge_method}``, and the answer's ``key`` is the model key.
   ``save_openrouter_key`` writes it to the env file (0600, atomically) and to this process's environment;
   ``credit`` reads what it can spend.
-* **Composio Connect** (``ComposioConnectLogin``), as spike S1 measured it on 2026-10-13
-  (docs/plans/eve-lite-s1.md). eve registers itself once as a public client (RFC 7591, no secret) with both
+* **Composio Connect** (``ComposioConnectLogin``), as a trial measured it on 2026-10-13.
+  eve registers itself once as a public client (RFC 7591, no secret) with both
   loopback forms of the bound port's callback. The authorize request carries ``resource``, so the token is good
   at ``/mcp``. The token endpoint is on ``login.composio.dev``, not the issuer's host, so every endpoint is pinned
   here rather than derived from the issuer. The exchange is a form POST with no secret and no Basic header.

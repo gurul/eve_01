@@ -148,18 +148,16 @@ def test_the_old_refusals_still_hold() -> None:
 def test_the_agent_sends_the_host_of_the_page_it_planned_on(tmp_path) -> None:
     import asyncio
 
-    from test_agent_browser_lane import WEB_DONE, WEB_PLAN, FakeLane, _cfg
-    from test_agent_plan_once import PlanWorker, _plan_response
-    from test_computer_agent import FakeClient, _agent
+    from test_agent_browser_lane import WEB_DONE, WEB_PLAN, FakeLane
+    from test_computer_agent import FakeClient, _agent, _plan_response
 
     class OnYouTube(FakeLane):
         async def outline(self):
             return {**await super().outline(), "url": "https://www.youtube.com/watch?v=x"}
 
     lane = OnYouTube([WEB_DONE])
-    a, _ = _agent(FakeClient([_plan_response(WEB_PLAN)]), PlanWorker([]), tmp_path, config=_cfg(tmp_path),
-                  browser=lane)
-    asyncio.run(a.run("open google news and show me the top headline"))
+    a, _ = _agent(FakeClient([_plan_response(WEB_PLAN)]), tmp_path, browser=lane)
+    asyncio.run(a.run_in_browser("open google news and show me the top headline"))
     assert lane.runs and lane.runs[0]["plan"]["here"] == "youtube.com", lane.runs
 
 

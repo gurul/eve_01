@@ -330,7 +330,7 @@ def test_a_failed_replace_leaves_the_old_file_and_memory_as_they_were(tmp_path: 
         led.update("c1", why="test", status="dropped")
     assert led.cards_path.read_bytes() == before
     assert led.get("c2") is None and led.get("c1").status == "active"
-    assert not [p for p in tmp_path.iterdir() if p.name.startswith(".cards-")]   # no temp file left
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith(".")]   # no temp file left
     monkeypatch.undo()
     assert led.new(card(title="Second")).id == "c2"
 

@@ -471,7 +471,7 @@ def test_a_control_under_eves_change_pencil_is_a_finding_and_a_free_corner_is_no
 
 def test_the_pencils_place_in_the_check_is_where_eve_js_draws_it() -> None:
     from eve_bridge.link import app_check
-    from eve_bridge.link.apps_maker import EVE_JS
+    from eve_bridge.link.apps_page import EVE_JS
 
     p = app_check.PENCIL
     assert f"width: {p['size']}px !important; height: {p['size']}px !important" in EVE_JS

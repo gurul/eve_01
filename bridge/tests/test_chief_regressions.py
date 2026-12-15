@@ -30,7 +30,7 @@ end state breaks DoneNeedsEvidence, as ``naive_violates`` proves in Lean.
 Where the model and the code differ in shape and not in the properties, the replay maps one onto the other and
 says so here (checked 2026-09-29 in chief.py):
 
-1. A failed one-way act: the model puts it back to waiting for a Go on an active card (Chief.lean ``fReflect``);
+1. A failed one-way act: the model puts it back to waiting for a Go on an active card;
    the code leaves it failed, closes the card unverified at the next tick, and Reopen then asks a new Go
    (chief.py ``_advance``, ``reopen``). Both never run it again without a new yes. The replay lets a code
    ``failed`` one-way phase stand for a model ``queued`` one.
@@ -127,16 +127,16 @@ def test_the_models_quiet_hours_are_the_codes_for_every_minute() -> None:
 Cost = tuple[int, int]            # (micro-dollars, seconds): Chief.lean:190 ``Cost``
 ZERO: Cost = (0, 0)
 VERDICT_OF = {"observed": "confirmed", "contradicted": "failed", "executorText": "unverifiable",
-              "missing": "unverifiable"}                                   # Chief.lean:361 ``verdictOf``
-NAIVE_VERDICT = {**VERDICT_OF, "executorText": "confirmed"}               # Chief.lean:978 ``naiveVerdict``
+              "missing": "unverifiable"}
+NAIVE_VERDICT = {**VERDICT_OF, "executorText": "confirmed"}
 
 
-def quiet(m: int) -> bool:                                                 # Chief.lean:115
+def quiet(m: int) -> bool:
     return K["QUIET_FROM"] <= m or m < K["QUIET_TO"]
 
 
 @dataclass(frozen=True)
-class MPhase:                                                              # Chief.lean:224
+class MPhase:
     kind: str
     door: str                     # "two" | "one"
     st: str = "queued"            # queued | asked | running | ok | failed | doubt
@@ -153,7 +153,7 @@ class MPhase:                                                              # Chi
 
 
 @dataclass(frozen=True)
-class MCard:                                                               # Chief.lean:240
+class MCard:
     cap: Cost
     rev: int = 1
     status: str = "active"        # active | unverified | done | dropped
@@ -167,7 +167,7 @@ class MCard:                                                               # Chi
 
 
 @dataclass(frozen=True)
-class MDesk:                                                               # Chief.lean:253
+class MDesk:
     mode: str = "shadow"
     clock: int = 0
     at_break: bool = False
@@ -177,7 +177,7 @@ class MDesk:                                                               # Chi
 
 
 @dataclass(frozen=True)
-class MS:                                                                  # Chief.lean:262
+class MS:
     card: MCard
     desk: MDesk = MDesk()
     lessons: tuple[int, ...] = ()
@@ -186,12 +186,12 @@ class MS:                                                                  # Chi
     sent_today: int = 0
 
 
-def start(phases: list[tuple[str, str]], checks: int, cap: Cost, mode: str) -> MS:        # Chief.lean:279
+def start(phases: list[tuple[str, str]], checks: int, cap: Cost, mode: str) -> MS:
     return MS(MCard(cap=cap, phases=tuple(MPhase(k, d) for k, d in phases), checks=(("pending", False),) * checks),
               MDesk(mode=mode))
 
 
-def upd(f: Callable[[Any], Any], n: int, xs: tuple) -> tuple:              # Chief.lean:285
+def upd(f: Callable[[Any], Any], n: int, xs: tuple) -> tuple:
     return tuple(f(x) if i == n else x for i, x in enumerate(xs))
 
 
@@ -199,15 +199,15 @@ def _at(xs: tuple, n: int) -> Any:
     return xs[n] if 0 <= n < len(xs) else None
 
 
-def approve(r: int, p: MPhase) -> MPhase:                                  # Chief.lean:293
+def approve(r: int, p: MPhase) -> MPhase:
     return replace(p, st="queued", ask_rev=None, token=r, yeses=p.yeses + 1, last_yes=r, doubt=False)
 
 
-def f_ask(r: int, p: MPhase) -> MPhase:                                    # Chief.lean:297
+def f_ask(r: int, p: MPhase) -> MPhase:
     return replace(p, st="asked", ask_rev=r) if p.door == "one" and p.st == "queued" and p.token is None else p
 
 
-def f_answer(r: int, a: str, p: MPhase) -> MPhase:                         # Chief.lean:302
+def f_answer(r: int, a: str, p: MPhase) -> MPhase:
     if p.st != "asked":
         return p
     if a == "yes" and p.ask_rev == r and p.door == "one":
@@ -215,27 +215,27 @@ def f_answer(r: int, a: str, p: MPhase) -> MPhase:                         # Chi
     return replace(p, st="queued", ask_rev=None)
 
 
-def f_go(r: int, p: MPhase) -> MPhase:                                     # Chief.lean:309
+def f_go(r: int, p: MPhase) -> MPhase:
     return approve(r, p) if p.door == "one" and p.st in ("queued", "asked") else p
 
 
-def f_clear(p: MPhase) -> MPhase:                                          # Chief.lean:313
+def f_clear(p: MPhase) -> MPhase:
     return replace(p, token=None, ask_rev=None, st="queued" if p.st == "asked" else p.st)
 
 
-def f_raise(p: MPhase) -> MPhase:                                          # Chief.lean:317
+def f_raise(p: MPhase) -> MPhase:
     return replace(p, door="one") if p.st == "queued" and p.attempts == 0 else p
 
 
-def can_go(r: int, p: MPhase) -> bool:                                     # Chief.lean:320
+def can_go(r: int, p: MPhase) -> bool:
     return p.st == "queued" and (p.door == "two" or p.token == r)
 
 
-def quiet_bars(p: MPhase) -> bool:                                         # Chief.lean:323
+def quiet_bars(p: MPhase) -> bool:
     return p.door == "one" or p.kind == "act"
 
 
-def f_dispatch(r: int, p: MPhase) -> MPhase:                               # Chief.lean:326
+def f_dispatch(r: int, p: MPhase) -> MPhase:
     if not can_go(r, p):
         return p
     one = p.door == "one"
@@ -243,11 +243,11 @@ def f_dispatch(r: int, p: MPhase) -> MPhase:                               # Chi
                    stale=p.stale or (one and p.last_yes != r), replay=p.replay or (one and p.doubt))
 
 
-def f_result(good: bool, p: MPhase) -> MPhase:                             # Chief.lean:334
+def f_result(good: bool, p: MPhase) -> MPhase:
     return replace(p, st="ok" if good else "failed") if p.st == "running" else p
 
 
-def f_reflect(retry: bool, p: MPhase) -> MPhase:                           # Chief.lean:339
+def f_reflect(retry: bool, p: MPhase) -> MPhase:
     if p.st != "failed":
         return p
     if p.door == "one":
@@ -257,11 +257,11 @@ def f_reflect(retry: bool, p: MPhase) -> MPhase:                           # Chi
     return p
 
 
-def f_requeue(p: MPhase) -> MPhase:                                        # Chief.lean:346
+def f_requeue(p: MPhase) -> MPhase:
     return replace(p, st="queued") if p.st in ("ok", "failed") else p
 
 
-def f_restart(p: MPhase) -> MPhase:                                        # Chief.lean:350
+def f_restart(p: MPhase) -> MPhase:
     if p.st == "running":
         return replace(p, st="doubt", doubt=True) if p.door == "one" else replace(p, st="queued")
     if p.st == "asked":
@@ -269,28 +269,28 @@ def f_restart(p: MPhase) -> MPhase:                                        # Chi
     return p
 
 
-def f_happened(p: MPhase) -> MPhase:                                       # Chief.lean:355
+def f_happened(p: MPhase) -> MPhase:
     return replace(p, st="ok") if p.st == "doubt" else p
 
 
-def f_didnt(p: MPhase) -> MPhase:                                          # Chief.lean:356
+def f_didnt(p: MPhase) -> MPhase:
     return replace(p, st="queued") if p.st == "doubt" else p
 
 
-def fits(c: MCard, k: Cost) -> bool:                                       # Chief.lean:367
+def fits(c: MCard, k: Cost) -> bool:
     return all(c.spent[i] + c.held[i] + k[i] <= c.cap[i] for i in (0, 1))
 
 
-def charge(c: MCard, k: Cost) -> MCard:                                    # Chief.lean:371
+def charge(c: MCard, k: Cost) -> MCard:
     return replace(c, running=None, held=ZERO, spent=(c.spent[0] + k[0], c.spent[1] + k[1]),
                    over=(c.over[0] + max(0, k[0] - c.held[0]), c.over[1] + max(0, k[1] - c.held[1])))
 
 
-def on_phase(c: MCard, n: int, f: Callable[[MPhase], MPhase]) -> MCard:   # Chief.lean:378
+def on_phase(c: MCard, n: int, f: Callable[[MPhase], MPhase]) -> MCard:
     return replace(c, phases=upd(f, n, c.phases))
 
 
-def all_confirmed(checks: tuple) -> bool:                                  # Chief.lean:380
+def all_confirmed(checks: tuple) -> bool:
     return bool(checks) and all(v == "confirmed" for v, _ in checks)
 
 
@@ -347,11 +347,11 @@ def card_step(vf: dict[str, str], ceil: Callable[[str], Cost], q: bool, c: MCard
     return c
 
 
-def interrupting(k: str) -> bool:                                          # Chief.lean:424
+def interrupting(k: str) -> bool:
     return k in ("unprompted", "reminder")
 
 
-def offer(d: MDesk, k: str) -> MDesk:                                      # Chief.lean:432
+def offer(d: MDesk, k: str) -> MDesk:
     if k in ("reply", "receipt"):
         return replace(d, route="now")
     if k == "reminder":
@@ -365,7 +365,7 @@ def offer(d: MDesk, k: str) -> MDesk:                                      # Chi
     return replace(d, route="batch")
 
 
-def desk_step(d: MDesk, e: tuple) -> MDesk:                                # Chief.lean:444
+def desk_step(d: MDesk, e: tuple) -> MDesk:
     return {"clock": lambda: replace(d, clock=e[1] % 1440) if e[0] == "clock" else d,
             "newDay": lambda: replace(d, pushes=0), "breakpoint": lambda: replace(d, at_break=True),
             "waited": lambda: replace(d, waited=True),
@@ -373,14 +373,14 @@ def desk_step(d: MDesk, e: tuple) -> MDesk:                                # Chi
             "offer": lambda: offer(d, e[1])}.get(e[0], lambda: d)()
 
 
-def add_lesson(k: int, xs: tuple[int, ...]) -> tuple[int, ...]:            # Chief.lean:455
+def add_lesson(k: int, xs: tuple[int, ...]) -> tuple[int, ...]:
     ys = list(xs) + [k]
     if K["OMEGA"] < ys.count(k):
         ys.remove(k)                                                       # List.erase: the first (oldest) one
     return tuple(ys)
 
 
-def lesson_step(c: MCard, xs: tuple[int, ...], e: tuple) -> tuple[int, ...]:   # Chief.lean:459
+def lesson_step(c: MCard, xs: tuple[int, ...], e: tuple) -> tuple[int, ...]:
     if e[0] == "reflect":
         p = _at(c.phases, e[1])
         if p is not None and p.st == "failed":
@@ -388,7 +388,7 @@ def lesson_step(c: MCard, xs: tuple[int, ...], e: tuple) -> tuple[int, ...]:   #
     return xs
 
 
-def act_started(c: MCard, c2: MCard, e: tuple) -> bool:                    # Chief.lean:468
+def act_started(c: MCard, c2: MCard, e: tuple) -> bool:
     if e[0] == "dispatch":
         p = _at(c.phases, e[1])
         return c2.running == e[1] and c.running is None and p is not None and quiet_bars(p)
@@ -398,17 +398,17 @@ def act_started(c: MCard, c2: MCard, e: tuple) -> bool:                    # Chi
     return False
 
 
-def pushed_against_rule(d: MDesk, d2: MDesk, e: tuple) -> bool:            # Chief.lean:474
+def pushed_against_rule(d: MDesk, d2: MDesk, e: tuple) -> bool:
     return e[0] == "offer" and d2.route == "now" and interrupting(e[1]) and (
         quiet(d.clock) or (not d.at_break and not (e[1] == "reminder" and d.waited))
         or (e[1] == "unprompted" and d.mode != "on"))
 
 
-def sent_now(d2: MDesk, e: tuple) -> int:                                  # Chief.lean:479
+def sent_now(d2: MDesk, e: tuple) -> int:
     return 1 if e[0] == "offer" and e[1] == "unprompted" and d2.route == "now" else 0
 
 
-def step_with(vf: dict[str, str], ceil: Callable[[str], Cost], s: MS, e: tuple) -> MS:   # Chief.lean:483
+def step_with(vf: dict[str, str], ceil: Callable[[str], Cost], s: MS, e: tuple) -> MS:
     q = quiet(s.desk.clock)
     c2 = card_step(vf, ceil, q, s.card, e)
     d2 = desk_step(s.desk, e)
@@ -423,11 +423,11 @@ def run_model(ceil: Callable[[str], Cost], s: MS, events: list[tuple], vf: dict[
     return s
 
 
-def done_needs_evidence(s: MS) -> bool:                                    # Chief.lean:498
+def done_needs_evidence(s: MS) -> bool:
     return s.card.status != "done" or s.card.by_owner or (bool(s.card.checks) and all(o for _, o in s.card.checks))
 
 
-def spec(s: MS) -> dict[str, bool]:                                        # Chief.lean:498-515
+def spec(s: MS) -> dict[str, bool]:
     c, ps = s.card, s.card.phases
     return {
         "DoneNeedsEvidence": done_needs_evidence(s),
@@ -444,11 +444,11 @@ def spec(s: MS) -> dict[str, bool]:                                        # Chi
 
 # ---- the transliteration against Lean's own worked traces (Chief.lean:975-1050) --------------------------------
 
-def ceil0(_: str) -> Cost:                                                 # Chief.lean:984
+def ceil0(_: str) -> Cost:
     return (10, 600)
 
 
-ORDER_DESK = [("research", "two"), ("assess", "two"), ("act", "one")]      # Chief.lean:987
+ORDER_DESK = [("research", "two"), ("assess", "two"), ("act", "one")]
 
 
 def order_desk(mode: str = "shadow", phases: Optional[list] = None, checks: int = 3) -> MS:

@@ -1,58 +1,31 @@
-"""On-device senses and effectors for the desktop worker: what the model's
-exec_py code gets besides raw PyAutoGUI.
+"""The desk lane's senses and effectors on the real desktop (desk_lane.py, in front of Codex).
 
-Every helper is a plain method on `Helpers`; `install()` binds them into the
-worker's exec namespace and wraps the PyAutoGUI input functions so the worker
-knows when a call acted (it then appends a settled screenshot, see
-desktop_worker.execute). Each helper returns a value AND logs one short
-sentence (≤ 80 chars, never the typed text) that the human reads on the robot.
+`Helpers` holds the backends and runs one request: `lane_first` (lane_router.route, keyword-decided clicks) or
+`decisions_first` (the opt-in visual loop, decision_lane.py). `_LaneAdapter` is fast_lane's senses and effectors
+protocol over it.
 
-Perception is local, so it costs 0.04–0.31 s instead of a model turn
-(measured 2026-09-06 on a 3024x1964 display):
+Perception is local, so it costs 0.04–0.31 s instead of a model turn (measured 2026-09-06 on a 3024x1964 display):
 
 - `cg_capture`: CGDisplayCreateImage of the main display, 0.037 s, BGRA →
   a Pillow RGB image pixel-identical to pyautogui.screenshot() (0.114 s).
 - `vision_ocr`: VNRecognizeTextRequest on that CGImage, accurate 0.31 s /
   fast 0.042 s (fast merges neighbouring words). Boxes are normalized with a
-  bottom-left origin; `screen_text` maps them to click points.
+  bottom-left origin.
 - `ax_frontmost`: NSWorkspace frontmost app + the AX focused-window title.
 
-Settle de-duplication: open_app / open_url settle inside the helper, and the
-worker's auto-screenshot used to settle again (0.3 s typical, 1.5 s worst,
-measured over the 2026-09 run logs). Every acted site bumps `_action_seq`; a
-settle attempt that finished records (clock, seq), including a timeout on an
-animated screen; `settled_screenshot` reuses that frame when no input happened
-since and it is under SETTLE_REUSE_SECS old. Reuse does not claim it settled.
-
-Timing: every sense and effector adds its wall time to `timing` (ms, reset by
-`begin()`), so the worker can attach {"capture", "resize", "ocr", "ax",
-"settle", "act", "decide", ...} to each reply and the agent can log it — before
-this nothing local was timed in production. The keys are not disjoint: "settle"
-is a wall time that contains its own captures, which also count under "capture";
-read "exec" for the total and the others for where it went.
-
-Only desktop_worker.main() and the tests import this module; pyobjc is
-imported lazily inside the three backend functions so the tests run anywhere.
+pyobjc is imported lazily inside the backend functions so the tests run anywhere.
 """
 
 from __future__ import annotations
 
 import logging
 import os
-import re
-import subprocess
 import time
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Any, Callable, Optional, Sequence
-from urllib.parse import urlsplit
+from typing import Any, Callable, Optional
 
 log = logging.getLogger(__name__)
 
-HELPER_NAMES = ("open_app", "open_url", "frontmost", "screen_text", "find_text", "click_text",
-                "click_element", "wait_for", "wait_settled", "type_text", "zoom", "observe")
-FAST_LANE_HELPERS = ("delegate",)   # bound by install() only when the fast lane is on
-SETTLE_REUSE_SECS = 0.3             # a settled frame younger than this, with no input since, is the reply's picture
 # Roles an AX hit-test may climb to before clicking (handyman's snap: coordinates
 # only need to land INSIDE the control; the control absorbs the model's error).
 AX_PRESSABLE_ROLES = frozenset({"AXButton", "AXLink", "AXCheckBox", "AXRadioButton", "AXMenuItem",
@@ -60,12 +33,7 @@ AX_PRESSABLE_ROLES = frozenset({"AXButton", "AXLink", "AXCheckBox", "AXRadioButt
                                 "AXComboBox", "AXCell", "AXRow", "AXImage", "AXStaticText", "AXDisclosureTriangle",
                                 "AXIncrementor", "AXSlider", "AXSearchField"})
 AX_MAX_HOPS = 6
-ACTION_NAMES = ("click", "doubleClick", "rightClick", "middleClick", "mouseDown", "mouseUp", "dragTo",
-                "dragRel", "moveTo", "scroll", "hscroll", "press", "hotkey", "keyDown", "keyUp",
-                "write", "typewrite")
-BROWSER_BUNDLES = frozenset({"com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox",
-                             "company.thebrowser.Browser", "com.brave.Browser", "com.microsoft.edgemac"})
-MAX_WAIT_SECS = 30.0          # every wait is clamped here: 30 s + 0.31 s OCR stays under the 60 s exec deadline
+MAX_WAIT_SECS = 30.0          # a settle is clamped here
 # Change detection on a 1/4-scale grey thumbnail (one thumb pixel = 2x2 points on Retina).
 # Measured 2026-09-10 on a 3024x1964 frame: a 14x14-point checkbox toggle is ~63 changed
 # thumb pixels here, and was 0.00022 of the old 1/8-scale image — under the 0.003 fraction
@@ -75,9 +43,6 @@ THUMB_DIVISOR = 4
 CHANGE_PIXEL_DELTA = 24       # a thumb pixel counts as changed above this grey-level difference
 CHANGE_MIN_PIXELS = 24        # noise floor in thumb pixels: a caret is ~8-16, a checkbox ~50-60
 MENU_BAR_POINTS = 40          # the menu-bar clock ticks every minute; that strip never counts
-SCREEN_TEXT_MAX_LINES = 120
-SCREEN_TEXT_MAX_BYTES = 6 * 1024
-ZOOM_MAX_POINTS = (800, 600)
 EMPTY_FRONT = {"app": "", "bundle": "", "title": "", "pid": 0}
 
 
@@ -164,6 +129,7 @@ def _what(el: dict[str, Any]) -> str:
 
 
 # ---- real backends (macOS only) ------------------------------------------------------
+
 
 def cg_capture() -> Frame:
     """The main display as a CGImage (physical pixels)."""
@@ -434,25 +400,11 @@ def ax_press(el: Any) -> int:
     return int(AXUIElementPerformAction(el, "AXPress"))
 
 
-def _matches(expect: str, role: str, title: str) -> bool:
-    """Does the model's expectation ("the blue Sign in button") describe this element?"""
-    e = expect.casefold()
-    t = title.casefold()
-    if t and (t in e or e in t):
-        return True
-    words = {w for w in re.findall(r"[a-z0-9]+", e) if len(w) > 2 and w not in ("the", "button", "link", "icon",
-                                                                                   "field", "menu", "tab", "item")}
-    hits = sum(1 for w in words if w in t)
-    if words and hits / len(words) >= 0.5:
-        return True
-    # "the text field" against an untitled AXTextField: compare the role word without "AX"
-    return not t and role[2:].casefold() in re.sub(r"\s+", "", e)
-
-
 # ---- the helpers ----------------------------------------------------------------------
 
+
 class Helpers:
-    """The model-facing helpers. Every backend is injectable for the tests."""
+    """The desktop behind the desk lane. Every backend is injectable for the tests."""
 
     def __init__(
         self,
@@ -465,352 +417,38 @@ class Helpers:
         focused_element: Callable[[], Optional[dict[str, Any]]] = None,  # type: ignore[assignment]
         element_read: Callable[[Any], Optional[dict[str, Any]]] = ax_read,
         element_press: Callable[[Any], int] = ax_press,
-        run: Callable[..., Any] = subprocess.run,
         clipboard: Any = None,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
-        now: Callable[[], datetime] = datetime.now,
         menu_bar_points: int = MENU_BAR_POINTS,
-        fast_lane: bool = False,
-        decider: Any = None,
     ) -> None:
         self.gui = pyautogui
-        self.fast_lane = fast_lane
-        self.decider = decider                      # `model` mode's decider (decider.Decider over jev.py), or None
         self._menu_bar_points = menu_bar_points
         self._capture_fn = capture
         self._ocr = ocr
-        self._frontmost_fn = frontmost_fn
+        self._front = frontmost_fn
         self._element_at = element_at
         self._focused_element = focused_element or ax_focused_element
         self._element_read = element_read
         self._element_press = element_press
-        self.fast_lane_status = "off"           # what the worker reports: off | loading | ready (…) | failed: …
-        self.lane_decide = "keyword"            # fast_lane.DECIDE_MODES: who picks a step (the worker sets it from env)
-        self.step_asker: Any = None             # typed_ask.ask_jev_step bound to a predict (the worker sets it), or None
-        self.lane_first_on = False              # the router (lane_router.py) may run before the planner
-        self._run = run
-        self._last_click: Optional[str] = None      # "AXButton 'Search'" under the last raw click
         self._clipboard = clipboard
         self._clock = clock
         self._sleep = sleep
-        self._now = now
-        self.acted = False
         self.log: Callable[..., None] = lambda *_a: None
-        self.display: Callable[[Any], None] = lambda _i: None
         self._frame: Optional[Frame] = None
-        self._last_thumb: Any = None
         self._elapsed = 0.0
-        self._action_seq = 0                        # bumped by every acted site
-        self._settled: Optional[tuple[float, int]] = None   # (clock, action_seq) when a settle last finished
-        self.timing: dict[str, float] = {}          # ms per sense/effector for the current exec call
 
-    # -- wiring --
-    def install(self, namespace: dict[str, Any]) -> None:
-        """Bind the helpers into the exec namespace and make every PyAutoGUI input call mark `acted`."""
-        for name in HELPER_NAMES:
-            namespace[name] = getattr(self, name)
-        for name in FAST_LANE_HELPERS:
-            if self.fast_lane:
-                namespace[name] = getattr(self, name)
-            else:
-                namespace.pop(name, None)
-        for name in ACTION_NAMES:
-            original = getattr(self.gui, name, None)
-            if original is None or getattr(original, "_eve_wrapped", False):
-                continue
-            setattr(self.gui, name, self._acting(original))
+    def bind(self, log: Callable[..., None]) -> None:
+        self.log = log
 
-    def _acting(self, original: Callable[..., Any]) -> Callable[..., Any]:
-        name = getattr(original, "__name__", "action")
-
-        def wrapped(*args: Any, **kwargs: Any) -> Any:
-            self._mark_acted()
-            if name in ("click", "doubleClick", "rightClick") and len(args) >= 2:
-                # What is under a raw click, for the [after] line (handyman-style verification
-                # of the model's coordinates — it sees "clicked on AXLink 'Weather'").
-                self._last_click = self._describe_point(int(args[0]), int(args[1]))
-            t0 = self._clock()
-            try:
-                return original(*args, **kwargs)
-            finally:
-                self._add_timing("act", t0)
-
-        wrapped._eve_wrapped = True  # type: ignore[attr-defined]
-        wrapped.__name__ = getattr(original, "__name__", "action")
-        return wrapped
-
-    def bind(self, log: Callable[..., None], display: Callable[[Any], None]) -> None:
-        self.log, self.display = log, display
-
-    def begin(self) -> None:
-        self.acted = False
-        self._last_click = None
-        self.timing = {}
-
-    def _mark_acted(self) -> None:
-        """Every site that clicks, types or presses keys: `acted` for the auto-screenshot, the
-        sequence number so a settle from before this input is never reused after it."""
-        self.acted = True
-        self._action_seq += 1
-
-    def _add_timing(self, key: str, t0: float) -> None:
-        self.timing[key] = self.timing.get(key, 0.0) + (self._clock() - t0) * 1000.0
-
-    def timing_ms(self) -> dict[str, float]:
-        """The current call's timing, rounded, for the worker reply."""
-        return {k: round(v, 2) for k, v in self.timing.items()}
-
-    def _front(self) -> dict[str, Any]:
-        t0 = self._clock()
-        try:
-            return self._frontmost_fn()
-        finally:
-            self._add_timing("ax", t0)
-
-    def _describe_point(self, x: int, y: int) -> Optional[str]:
-        t0 = self._clock()
-        try:
-            el = self._element_at(x, y)
-        except Exception:  # noqa: BLE001 — a hit-test failure only costs the [after] detail
-            return None
-        finally:
-            self._add_timing("ax", t0)
-        if not el:
-            return None
-        return _what(el)
-
-    def click_element(self, x: int, y: int, expect: str = "", clicks: int = 1) -> str:
-        """Click the control under (x, y) — snapped to its centre — after checking it is the
-        one you meant. `expect` is a few words from the screenshot ("Sign in button").
-        A mismatch does NOT click; it tells you what is there instead."""
-        el = None
-        t0 = self._clock()
-        try:
-            el = self._element_at(int(x), int(y))
-        except Exception:  # noqa: BLE001 — no element means a raw click, reported as such
-            el = None
-        finally:
-            self._add_timing("ax", t0)
-        if el is None:
-            self._mark_acted()
-            self.gui.click(int(x), int(y), clicks=clicks)
-            line = f"clicked at ({x},{y}) (no accessibility element there to check)"
-            self.log(line)
-            return line
-        role, title = el.get("role") or "element", el.get("title") or ""
-        what = _what(el)
-        if expect and not _matches(expect, role, title):
-            line = f"did not click: under ({x},{y}) is {what}, not {expect!r}. Look again (screen_text / zoom)."
-            self.log(line)
-            return line
-        cx, cy = int(x), int(y)
-        frame = el.get("frame")
-        if frame and frame[2] > 0 and frame[3] > 0:
-            cx, cy = int(frame[0] + frame[2] / 2), int(frame[1] + frame[3] / 2)
-        self._mark_acted()
-        self._last_click = what
-        self.gui.click(cx, cy, clicks=clicks)
-        line = f"clicked {what} at ({cx},{cy})"
-        self.log(line)
-        return line
-
-    # -- apps and pages --
-    def open_app(self, name: str, wait: float = 8.0) -> str:
-        """Launch or focus an app with `open -a`, then wait until it is frontmost."""
-        self._mark_acted()
-        if "/" in name or name.startswith("-"):
-            raise ValueError(f"open_app: {name!r} must be an app name, not a path or an option")
-        result = self._run(["open", "-a", name], capture_output=True, timeout=10)
-        if result.returncode != 0:
-            raise RuntimeError(f"no app called {name!r}")
-        wait = min(float(wait), MAX_WAIT_SECS)
-        t0 = self._clock()
-        front = self._front()
-        while front.get("app", "").casefold() != name.casefold() and self._clock() - t0 < wait:
-            self._sleep(0.1)
-            front = self._front()
-        elapsed = self._clock() - t0
-        if front.get("app", "").casefold() == name.casefold():
-            text = f"opened {name} (frontmost after {elapsed:.1f} s)"
-        else:
-            text = f"opened {name} but {front.get('app') or 'something else'} is still frontmost after {wait:.1f} s"
-        self._settle(1.5)
-        self.log(text)
-        return text
-
-    def open_url(self, url: str, app: Optional[str] = None, wait: float = 8.0) -> str:
-        """Open a URL in the default browser (or `app`) and wait for it to come up."""
-        self._mark_acted()
-        if urlsplit(url).scheme.lower() not in ("http", "https", "mailto"):
-            raise ValueError("open_url: only http, https and mailto URLs")
-        if app is not None and ("/" in app or app.startswith("-")):
-            raise ValueError(f"open_url: {app!r} must be an app name")
-        before = self._front()
-        result = self._run(["open", *(["-a", app] if app else []), url], capture_output=True, timeout=10)
-        if result.returncode != 0:
-            raise RuntimeError(f"could not open {url!r}" + (f" in {app!r}" if app else ""))
-        wait = min(float(wait), MAX_WAIT_SECS)
-        t0 = self._clock()
-
-        def arrived(front: dict[str, Any]) -> bool:
-            # A named app must itself come to the front: another browser being up
-            # is not arrival (bench 2026-09-06: Chrome in front made Safari "done").
-            if app:
-                return front.get("app", "").casefold() == app.casefold()
-            if front.get("bundle") in BROWSER_BUNDLES:
-                return True
-            return front.get("title", "") != before.get("title", "")
-
-        front = self._front()
-        while not arrived(front) and self._clock() - t0 < wait:
-            self._sleep(0.2)
-            front = self._front()
-        if arrived(front):
-            text = f"opened {url} in {front.get('app') or 'the browser'}"
-        else:
-            text = f"opened {url} but {front.get('app') or 'something else'} is still frontmost after {wait:.1f} s"
-        self._settle(2.0)
-        self.log(text)
-        return text
-
-    def frontmost(self) -> dict[str, Any]:
-        front = self._front()
-        self.log(f"frontmost: {front.get('app', '')} — {front.get('title', '')!r}")
-        return front
-
-    # -- reading the screen --
-    def screen_text(self, region: Optional[tuple[int, int, int, int]] = None,
-                    level: str = "accurate") -> list[dict[str, Any]]:
-        """OCR the screen: [{"text","x","y","w","h","conf"}] in click coordinates, top to bottom."""
-        lines = self._lines(region, level)
-        total = len(lines)
-        kept: list[dict[str, Any]] = []
-        size = 0
-        for item in lines:
-            size += len(item["text"].encode("utf-8")) + 48
-            if len(kept) >= SCREEN_TEXT_MAX_LINES or size > SCREEN_TEXT_MAX_BYTES:
-                break
-            kept.append(item)
-        if len(kept) < total:
-            kept.append({"text": f"({total - len(kept)} more lines; use region=)", "x": 0, "y": 0, "w": 0, "h": 0,
-                         "conf": 0.0})
-        self.log(f"screen_text: {total} lines")
-        return kept
-
-    def _lines(self, region: Optional[tuple[int, int, int, int]], level: str) -> list[dict[str, Any]]:
-        frame = self._capture()
-        w_pts, h_pts = self._size()
-        items: list[dict[str, Any]] = []
-        t0 = self._clock()
-        try:
-            boxes = self._ocr(frame, level)
-        finally:
-            self._add_timing("ocr", t0)
-        for r in boxes:
-            x = round(r["bx"] * w_pts)
-            y = round((1.0 - r["by"] - r["bh"]) * h_pts)
-            w = round(r["bw"] * w_pts)
-            h = round(r["bh"] * h_pts)
-            if region is not None:
-                rx, ry, rw, rh = region
-                cx, cy = x + w / 2, y + h / 2
-                if not (rx <= cx <= rx + rw and ry <= cy <= ry + rh):
-                    continue
-            items.append({"text": str(r["text"]), "x": x, "y": y, "w": w, "h": h,
-                          "conf": round(float(r.get("conf", 1.0)), 3)})
-        items.sort(key=lambda i: (i["y"] // 8, i["x"]))
-        return items
-
-    def find_text(self, text: str, region: Optional[tuple[int, int, int, int]] = None,
-                  level: str = "accurate") -> Optional[dict[str, Any]]:
-        """The first on-screen line equal to `text` (else containing it), with its centre cx, cy."""
-        item = self._find(text, region, level)
-        if item is None:
-            self.log(f"{text!r} is not on screen")
-        else:
-            self.log(f"found {text!r} at ({item['cx']},{item['cy']})")
-        return item
-
-    def _find(self, text: str, region: Optional[tuple[int, int, int, int]], level: str) -> Optional[dict[str, Any]]:
-        needle = text.casefold().strip()
-        if not needle:
-            return None
-        lines = self._lines(region, level)
-        hit = next((i for i in lines if i["text"].casefold().strip() == needle), None)
-        if hit is None:
-            hit = next((i for i in lines if needle in i["text"].casefold()), None)
-        if hit is None:
-            return None
-        return {**hit, "cx": hit["x"] + hit["w"] // 2, "cy": hit["y"] + hit["h"] // 2}
-
-    def click_text(self, text: str, region: Optional[tuple[int, int, int, int]] = None,
-                   timeout: float = 3.0, clicks: int = 1) -> str:
-        """Find `text` with accurate OCR (waiting up to `timeout`) and click its centre.
-
-        Fast OCR can miss a label that screen_text() just read, so it must not
-        gate a click behind repeated false negatives and another planner turn.
-        """
-        item = self._wait_for(text, gone=False, timeout=timeout, interval=0.3, region=region,
-                              level="accurate")
-        if not isinstance(item, dict):
-            raise LookupError(f"{text!r} is not on screen")
-        self._mark_acted()
-        self.gui.click(item["cx"], item["cy"], clicks=clicks)
-        line = f"clicked {text!r} at ({item['cx']},{item['cy']})"
-        self.log(line)
-        return line
-
-    def wait_for(self, text: str, *, gone: bool = False, timeout: float = 6.0, interval: float = 0.3,
-                 region: Optional[tuple[int, int, int, int]] = None) -> Any:
-        """Poll (fast OCR) until `text` is on screen — or, with gone=True, until it has gone."""
-        result = self._wait_for(text, gone=gone, timeout=timeout, interval=interval, region=region)
-        elapsed = self._elapsed
-        timeout = min(float(timeout), MAX_WAIT_SECS)
-        if gone:
-            self.log(f"{text!r} went away after {elapsed:.1f} s" if result else
-                     f"{text!r} is still on screen after {timeout:.1f} s")
-        else:
-            self.log(f"{text!r} appeared after {elapsed:.1f} s" if result is not None else
-                     f"{text!r} not seen in {timeout:.1f} s")
-        return result
-
-    def _wait_for(self, text: str, *, gone: bool, timeout: float, interval: float,
-                  region: Optional[tuple[int, int, int, int]], level: str = "fast") -> Any:
-        timeout = min(float(timeout), MAX_WAIT_SECS)
-        t0 = self._clock()
-        while True:
-            item = self._find(text, region, level)
-            self._elapsed = self._clock() - t0
-            if gone and item is None:
-                return True
-            if not gone and item is not None:
-                return (self._find(text, region, "accurate") or item) if level == "fast" else item
-            if self._clock() - t0 >= timeout:
-                return False if gone else None
-            self._sleep(interval)
-
-    def wait_settled(self, timeout: float = 5.0, interval: float = 0.25) -> bool:
-        """Wait until two consecutive captures `interval` apart look the same."""
-        settled = self._settle(timeout, interval)
-        if settled:
-            self.log(f"screen settled after {self._elapsed:.1f} s")
-        else:
-            self.log(f"screen still changing after {min(float(timeout), MAX_WAIT_SECS):.1f} s")
-        return settled
+    def _lines(self, level: str) -> list[str]:
+        """The text on screen, one string per OCR line."""
+        return [str(r["text"]) for r in self._ocr(self._capture(), level)]
 
     def _settle(self, timeout: float, interval: float = 0.25) -> bool:
-        """Two captures `interval` apart that look the same; False past `timeout`.
-        Remember a completed attempt, including timeout, for the auto-screenshot.
-        """
+        """Two captures `interval` apart that look the same; False past `timeout`."""
         timeout = min(float(timeout), MAX_WAIT_SECS)
         t0 = self._clock()
-        try:
-            return self._settle_loop(timeout, interval, t0)
-        finally:
-            self._add_timing("settle", t0)
-
-    def _settle_loop(self, timeout: float, interval: float, t0: float) -> bool:
         frame = self._capture()
         a = frame.thumb()
         skip = self._skip_rows(frame)
@@ -822,17 +460,13 @@ class Helpers:
             b = self._capture().thumb()
             self._elapsed = self._clock() - t0
             if change_box(a, b, skip) is None:
-                self._settled = (self._clock(), self._action_seq)
                 return True
             a = b
             if self._clock() - t0 >= timeout:
-                self._settled = (self._clock(), self._action_seq)
                 return False
 
-    # -- typing --
-    def type_text(self, text: str, submit: bool = False) -> str:
-        """Type any text (clipboard paste: emoji and accents survive), optionally pressing enter."""
-        self._mark_acted()
+    def type_text(self, text: str) -> str:
+        """Type any text (clipboard paste: emoji and accents survive)."""
         clipboard = self._clipboard
         if clipboard is None:
             import pyperclip
@@ -847,151 +481,8 @@ class Helpers:
         self._sleep(0.15)
         clipboard.copy(old if isinstance(old, str) else "")
         line = f"typed {len(text)} characters"
-        if submit:
-            self.gui.press("enter")
-            line += " and pressed enter"
         self.log(line)
         return line
-
-    # -- looking --
-    def zoom(self, x: int, y: int, w: int, h: int) -> str:
-        """Display a close-up of that point region at the frame's physical scale."""
-        frame = self._capture()
-        w_pts, h_pts = self._size()
-        scale = frame.width / float(w_pts) if w_pts else 1.0
-        x, y = max(0, int(x)), max(0, int(y))
-        w = max(1, min(int(w), ZOOM_MAX_POINTS[0], w_pts - x))
-        h = max(1, min(int(h), ZOOM_MAX_POINTS[1], h_pts - y))
-        box = (round(x * scale), round(y * scale), round((x + w) * scale), round((y + h) * scale))
-        self.display(frame.pil().crop(box))
-        line = (f"zoom of points ({x},{y},{w},{h}) at {scale:g}x: a pixel (px,py) in this image is point "
-                f"(x+px/{scale:g}, y+py/{scale:g})")
-        self.log(line)
-        return line
-
-    def observe(self, note: str = "") -> str:
-        """A fresh screenshot plus the context line."""
-        self.display(self.screenshot())
-        line = self.context_line()
-        if note:
-            line += f" — {note}"
-        self.log(line)
-        return line
-
-    # -- used by the worker --
-    def screenshot(self) -> Any:
-        """The screen in points, like pyautogui.screenshot() but from a CG capture."""
-        return self._points(self._capture())
-
-    def settled_screenshot(self, max_wait: float) -> Any:
-        """Wait (up to max_wait) for the screen to stop changing, then the screenshot of that last frame.
-
-        When a helper already waited after the last input (open_app, open_url,
-        wait_settled) and that frame is under SETTLE_REUSE_SECS old, reuse it even
-        if animation exhausted the wait. A timeout still returns False to its caller.
-        """
-        if max_wait > 0 and not self._settle_is_fresh():
-            self._settle(max_wait)
-        elif max_wait <= 0:
-            self._capture()
-        assert self._frame is not None
-        return self._points(self._frame)
-
-    def _settle_is_fresh(self) -> bool:
-        if self._settled is None or self._frame is None:
-            return False
-        at, seq = self._settled
-        return seq == self._action_seq and 0.0 <= self._clock() - at < SETTLE_REUSE_SECS
-
-    # -- the fast lane --
-    def delegate(self, objective: str = "", text: Optional[str] = None, key: Optional[str] = None,
-                 done_when: Optional[str] = None, approve: Optional[str] = None, max_steps: int = 4,
-                 dry_run: bool = False, steps: Optional[Sequence[str]] = None) -> str:
-        """Hand a narrow run of clicks on labelled controls in the frontmost app to the lane.
-
-        `steps=[…]` is an ordered list of exact labels, one click each (fast_lane.run_script);
-        otherwise `objective` is one run (fast_lane.run_delegate). Who decides is
-        `self.lane_decide` (fast_lane.DECIDE_MODES). Returns the one-line result the model reads;
-        every step and the final line are logged for the human."""
-        from ..computer.fast_lane import run_delegate, run_script
-
-        adapter = _LaneAdapter(self, approve)
-        if steps is not None:
-            if isinstance(steps, str):
-                steps = [steps]
-            script = run_script([str(s)[:200] for s in steps], senses=adapter, effectors=adapter,
-                                decider=self.decider, decide=self._script_decide(), approve=approve,
-                                dry_run=bool(dry_run), clock=self._clock)
-            for result in script.results:
-                for step in result.steps:
-                    self.timing["decide"] = self.timing.get("decide", 0.0) + float(step.decide_ms)
-            for line in script.log_lines:
-                self.log(line)
-            return script.line
-        objective = str(objective or "")[:200]
-        text = str(text)[:200] if text is not None else None
-        max_steps = max(1, min(6, int(max_steps)))
-        result = run_delegate(objective, senses=adapter, effectors=adapter, decider=self.decider, text=text,
-                              key=key, done_when=done_when, approve=approve, max_steps=max_steps,
-                              dry_run=bool(dry_run), clock=self._clock, decide=self._lane_decide(),
-                              asker=self.step_asker)
-        for step in result.steps:
-            self.timing["decide"] = self.timing.get("decide", 0.0) + float(step.decide_ms)
-        for line in result.log_lines:
-            self.log(line)
-        return result.line
-
-    def _lane_decide(self) -> str:
-        """"jev" only while an asker exists: a hosted model that is not configured must not turn the
-        lane off, so the keyword gate decides alone instead."""
-        return "keyword" if self.lane_decide == "jev" and self.step_asker is None else self.lane_decide
-
-    def _script_decide(self) -> str:
-        """A script's steps are exact labels the planner read off the screen: the keyword gate's case."""
-        return "keyword" if self.lane_decide == "jev" else self.lane_decide
-
-    def outline(self, max_lines: int = 80) -> dict[str, Any]:
-        """The front window as the planner is shown it: `label (role, value)` per pressable or editable
-        control, in the lane's own ranking order — never the window title, never a field's contents."""
-        from ..computer.ax_candidates import ax_snapshot, needs_confirmation, rank_candidates
-        from ..models.decider import render_option
-
-        snap = ax_snapshot(None, screen=self._size())
-        pressable, _ = rank_candidates(snap, "", max_out=max_lines, kinds="pressable", allow_sensitive=True)
-        fields, _ = rank_candidates(snap, "", max_out=10, kinds="editable")
-        lines = [render_option(c) + (" [asks the human first]" if needs_confirmation(c, snap.href(c.id)) else "")
-                 for c in pressable]
-        lines += [f"{' '.join(c.label.split())[:40] or 'unlabelled'} ({c.role}, a text field)" for c in fields
-                  if not c.secure]
-        return {"app": snap.app, "lines": lines[:max_lines], "dialog": bool(snap.dialog_text),
-                "truncated": bool(snap.truncated)}
-
-    def run_plan(self, plan: dict[str, Any], request: str, start: int = 0,
-                 approved: Optional[dict[str, str]] = None, dry_run: bool = False,
-                 success_rejected: bool = False) -> dict[str, Any]:
-        """Walk a plan_contract plan over this desktop (plan_executor.run_plan). Never raises."""
-        from ..computer.plan_contract import PlanError, parse_plan
-        from ..computer.plan_executor import PlanResult
-        from ..computer.plan_executor import run_plan as walk
-
-        try:
-            parsed = parse_plan(plan, str(request or "")[:600], source=str(plan.get("source") or "astra"))
-        except PlanError as e:
-            return PlanResult("unavailable", reason=f"bad plan: {e}"[:200]).to_dict()
-        adapter = _LaneAdapter(self, None)
-        try:
-            result = walk(parsed, senses=adapter, effectors=adapter, asker=self.step_asker,
-                          open_app=self.open_app, open_url=self.open_url,
-                          frontmost_app=lambda: str(self._front().get("app") or ""), start=max(0, int(start)),
-                          approved={int(k): str(v) for k, v in (approved or {}).items()},
-                          decide="jev" if self.step_asker is not None else "keyword",
-                          dry_run=bool(dry_run), planned_for=str(plan.get("app") or "")[:80], clock=self._clock,
-                          success_rejected=bool(success_rejected))
-        except Exception as e:  # noqa: BLE001 — an executor that fails is "the planner does it", never a dead task
-            result = PlanResult("partial", next_index=max(0, int(start)), reason=f"error:{type(e).__name__}: {e}"[:200])
-        for line in result.log_lines:
-            self.log(line)
-        return result.to_dict()
 
     def lane_first(self, goal: str, dry_run: bool = False) -> dict[str, Any]:
         """The router (lane_router.route) over this desktop: try to finish `goal` with keyword-decided
@@ -1004,7 +495,7 @@ class Helpers:
             front = str(self._front().get("app") or "")
             result = route(str(goal or "")[:400], senses=adapter, effectors=adapter, frontmost_app=front,
                            dry_run=bool(dry_run), clock=self._clock)
-        except Exception as e:  # noqa: BLE001 — a router that fails is "the planner does it", never a dead task
+        except Exception as e:  # noqa: BLE001 — a router that fails is "Codex does it", never a dead task
             result = RouteResult("none", reason=f"error:{type(e).__name__}", ms=(self._clock() - t0) * 1000.0)
         for line in result.log_lines:
             self.log(line)
@@ -1020,41 +511,6 @@ class Helpers:
             self.log(line)
         return result.to_dict()
 
-    def context_line(self) -> str:
-        front = self._front()
-        w_pts, h_pts = self._size()
-        return (f"frontmost: {front.get('app', '')} — {front.get('title', '')!r}; "
-                f"screen {w_pts}x{h_pts}; {self._now():%H:%M}")
-
-    def after_line(self) -> str:
-        """What changed since the previous exec ended, and where, in click coordinates.
-
-        "[after your input]" when this step clicked, typed or pressed keys, "[after]" when it
-        only looked — so "[after your input] … screen: unchanged" means the input did nothing
-        visible, which the agent uses to gate its repeat note and its final-answer check.
-        """
-        frame = self._capture()
-        thumb = frame.thumb()
-        box = None
-        if self._last_thumb is not None:
-            box = change_box(self._last_thumb, thumb, self._skip_rows(frame))
-        self._last_thumb = thumb
-        if box is None:
-            screen = "unchanged"
-        else:
-            scale = self._thumb_scale(frame)
-            x, y, w, h = (round(v * scale) for v in box)
-            w_pts, h_pts = self._size()
-            if w_pts and h_pts and w * h >= 0.6 * w_pts * h_pts:
-                screen = "changed (most of the screen)"
-            else:
-                screen = f"changed around ({x},{y},{w},{h})"
-        front = self._front()
-        head = "[after your input]" if self.acted else "[after]"
-        tail = f"; clicked on {self._last_click}" if self._last_click else ""
-        return (f"{head} frontmost: {front.get('app', '')} — {front.get('title', '')!r}; "
-                f"screen: {screen}{tail}")
-
     # -- internals --
     def _thumb_scale(self, frame: Frame) -> float:
         """Points per thumb pixel (2.0 on a 2x Retina frame)."""
@@ -1068,11 +524,7 @@ class Helpers:
         return int(self._menu_bar_points / self._thumb_scale(frame)) + 1
 
     def _capture(self) -> Frame:
-        t0 = self._clock()
-        try:
-            self._frame = self._capture_fn()
-        finally:
-            self._add_timing("capture", t0)
+        self._frame = self._capture_fn()
         return self._frame
 
     def _size(self) -> tuple[int, int]:
@@ -1082,16 +534,15 @@ class Helpers:
     def _points(self, frame: Frame) -> Any:
         from PIL import Image
 
-        t0 = self._clock()
         img = frame.pil()
         size = self._size()
         if tuple(img.size) != size:
             img = img.resize(size, Image.Resampling.LANCZOS)
-        self._add_timing("resize", t0)
         return img
 
 
 # ---- the fast lane's senses and effectors ---------------------------------------------------
+
 
 def ax_focused_element() -> Optional[dict[str, Any]]:
     """The element that has keyboard focus right now: {"role","title","frame","app","editable"},
@@ -1141,8 +592,7 @@ def _norm(text: str) -> str:
 
 class _LaneAdapter:
     """fast_lane's senses and effectors over one Helpers (see fast_lane's module docstring for
-    the protocol). Every input goes through the same wrapped PyAutoGUI calls as the model's own
-    code, so `acted`, the timing dict and the auto-screenshot rule all apply."""
+    the protocol)."""
 
     def __init__(self, helpers: "Helpers", approve: Optional[str]) -> None:
         self.h = helpers
@@ -1176,11 +626,7 @@ class _LaneAdapter:
     def snapshot(self) -> Any:
         from ..computer.ax_candidates import ax_snapshot
 
-        t0 = self.h._clock()
-        try:
-            snap = ax_snapshot(None, screen=self.h._size())
-        finally:
-            self.h._add_timing("ax", t0)
+        snap = ax_snapshot(None, screen=self.h._size())
         self._snapshot = snap
         self._thumb_before = self._thumb0
         try:
@@ -1202,10 +648,10 @@ class _LaneAdapter:
             if needle in _norm(snap.title):
                 return True
         try:
-            lines = self.h._lines(None, "fast")
+            lines = self.h._lines("fast")
         except Exception:  # noqa: BLE001 — no OCR, no sighting
             return False
-        return any(needle in _norm(ln["text"]) for ln in lines)
+        return any(needle in _norm(line) for line in lines)
 
     def focused(self) -> Optional[Any]:
         el = self.h._focused_element()
@@ -1283,11 +729,7 @@ class _LaneAdapter:
             return self._press_instead(c, f"refused: under ({cx},{cy}) is {_what(el)}, not {c.label!r}")
         if (is_sensitive(title) or is_sensitive(c.label)) and self.approve not in (_norm(title), _norm(c.label)):
             return f"refused: {title or c.label!r} is a sensitive control without approval"
-        self.h._last_click = _what(el)
-        click = self.h.gui.click
-        if not getattr(click, "_eve_wrapped", False):
-            self.h._mark_acted()
-        click(cx, cy)
+        self.h.gui.click(cx, cy)
         return f"clicked {_what(el)} at ({cx},{cy})"
 
     def _press_instead(self, c: Any, refusal: str) -> str:
@@ -1316,13 +758,11 @@ class _LaneAdapter:
                 or (title and title != _norm(c.label))):
             return refusal
         what = f"{live.get('role') or c.role} {c.label!r}"
-        self.h._last_click = what
-        self.h._mark_acted()
         try:
             err = int(self.h._element_press(ref))
         except Exception as e:  # noqa: BLE001
             err = -1
-            log.warning("delegate: AXPress raised %s", type(e).__name__)
+            log.warning("desk lane: AXPress raised %s", type(e).__name__)
         if err != 0:
             # Sent, and the app answered an error: some apps do that after acting. The effect is unknown, so this
             # is not a refusal (that would let the lane try again); the lane's own check after it decides.
@@ -1340,13 +780,10 @@ class _LaneAdapter:
             return f"refused: focus is on {what}, not the {c.role} {c.label!r}"
         if any(abs(a - b) > 2 for a, b in zip(fe.frame, c.frame, strict=True)):
             return f"refused: focus moved to {fe.role} {fe.label!r} at {fe.frame}, not the {c.role} {c.label!r}"
-        return self.h.type_text(text, submit=False)
+        return self.h.type_text(text)
 
     def press(self, key: str) -> str:
-        press = self.h.gui.press
-        if not getattr(press, "_eve_wrapped", False):
-            self.h._mark_acted()
-        press(str(key))
+        self.h.gui.press(str(key))
         return f"pressed {key}"
 
     def settle(self, secs: float) -> float:

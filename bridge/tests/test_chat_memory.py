@@ -31,7 +31,7 @@ from test_telegram import (
     update,
 )
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import inlet_history, telegram
 
 try:                                     # absent before the fix: the rigs then run as the old code did
     from eve_bridge.chat import chat_log as chat_log_mod
@@ -276,7 +276,7 @@ def test_the_history_window_is_a_stable_prefix_between_turns(tmp_path: Path) -> 
     # every turn's history starts where the previous turn's did, except at the rare cut (the cache stays warm)
     same = sum(1 for a, b in zip(reqs, reqs[1:], strict=False) if a["input"][0] == b["input"][0])
     assert same >= len(reqs) - 4
-    assert len(texts(reqs[-1])) <= telegram.CHAT_LOG_HISTORY_LINES + 4
+    assert len(texts(reqs[-1])) <= inlet_history.CHAT_LOG_HISTORY_LINES + 4
     assert any("recent_messages" in text for _, text in texts(reqs[-1])[:1])   # the older-messages marker
 
 
@@ -451,8 +451,8 @@ def test_recent_messages_stays_under_its_character_budget(tmp_path: Path) -> Non
     out = [i for i in rig.create.requests[-1]["input"] if i.get("type") == "function_call_output"]
     result = json.loads(out[-1]["output"])
     texts_back = [m["text"] for m in result["messages"]]
-    assert sum(len(t) for t in texts_back) <= telegram.RECENT_MESSAGES_CHARS
-    assert all(len(t) <= telegram.RECENT_MESSAGES_LINE_CHARS for t in texts_back)
+    assert sum(len(t) for t in texts_back) <= inlet_history.RECENT_MESSAGES_CHARS
+    assert all(len(t) <= inlet_history.RECENT_MESSAGES_LINE_CHARS for t in texts_back)
     assert texts_back and texts_back[-1].startswith("21 ") and texts_back[-1].endswith("…")
     # the rest is reported, with where to read on from
     assert result["earlier"] == 22 - len(texts_back)
@@ -474,7 +474,7 @@ def test_a_forget_by_another_process_is_not_undone_by_the_next_write(tmp_path: P
 
 
 def test_the_cli_forget_reaches_the_chat_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from eve_bridge import cli
+    from eve_bridge.commands import memory as memory_cmd
     from eve_bridge.memory import memory as memory_mod
 
     monkeypatch.setenv("EVE_MEMORY", "1")
@@ -482,12 +482,12 @@ def test_the_cli_forget_reaches_the_chat_log(tmp_path: Path, monkeypatch: pytest
     monkeypatch.setenv("EVE_CHAT_LOG_FILE", str(tmp_path / "chat" / "log.json"))
     (tmp_path / "memory").mkdir()
     (tmp_path / "memory" / memory_mod.MIGRATED_FILE).write_text("{}")
-    opened = cli._open_memory_store()
+    opened = memory_cmd._open_memory_store()
     assert opened is not None and opened[1].chat_log is not None
     assert "telegram chat log" not in opened[1]._not_covered()
     # control: with the log off, forget names it as not covered rather than claiming it
     monkeypatch.setenv("EVE_CHAT_LOG", "0")
-    opened = cli._open_memory_store()
+    opened = memory_cmd._open_memory_store()
     assert opened is not None and opened[1].chat_log is None
     assert "telegram chat log" in opened[1]._not_covered()
 
@@ -683,7 +683,7 @@ def test_a_time_range_keeps_to_its_bounds_and_says_what_did_not_fit(tmp_path: Pa
     rig.inlet._note("user", "the afternoon before")
     wall.t += 3600
     since = wall.t
-    for i in range(telegram.RECENT_RANGE_MAX + 5):
+    for i in range(inlet_history.RECENT_RANGE_MAX + 5):
         wall.t += 30
         rig.inlet._note("user", f"night {i:03d}")
     until = wall.t + 1
@@ -693,7 +693,7 @@ def test_a_time_range_keeps_to_its_bounds_and_says_what_did_not_fit(tmp_path: Pa
     out = asyncio.run(rig.inlet._tool_recent_messages("recent_messages", {"since": _iso(since), "until": _iso(until + 60)}, 1))
     said = [m["text"] for m in out["messages"]]
     assert "the afternoon before" not in said and "the morning after" not in said
-    assert len(said) == telegram.RECENT_RANGE_MAX and said[0] == "night 000"
+    assert len(said) == inlet_history.RECENT_RANGE_MAX and said[0] == "night 000"
     assert "5 more messages in that time" in out["note"] and "since=" in out["note"]
     empty = asyncio.run(rig.inlet._tool_recent_messages("recent_messages", {"since": "2001-01-01T00:00",
                                                                             "until": "2001-01-02T00:00"}, 1))

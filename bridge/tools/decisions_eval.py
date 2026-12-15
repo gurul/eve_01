@@ -3,7 +3,7 @@
 
 Measures labelled and image-dependent target choices plus positive/negative result verification.
 These are synthetic diagnostic cases, not an unread deployment holdout or proof of a speedup.
-Run: .venv/bin/python tools/decisions_eval.py --live --out ../docs/decisions-eval.json
+Run: .venv/bin/python tools/decisions_eval.py --live --out ../docs/history/decisions-eval.json
 """
 
 from __future__ import annotations

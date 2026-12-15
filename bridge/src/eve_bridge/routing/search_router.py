@@ -4,7 +4,7 @@ Every web search eve makes goes through ``answer`` here: the brain's ``web_searc
 voice, Telegram and think) and the web reader body (web_reader.WebReaderAgent, for a public-web task). Three
 providers, each good at a different job (2026-09-29):
 
-* **tinyfish** (tinyfish.py, web_reader.search_and_read + answer_from): free (docs.tinyfish.ai, 2026-09-29).
+* **tinyfish** (tinyfish.py, web_reader.search_and_read + answer_parts): free (docs.tinyfish.ai, 2026-09-29).
   Search returns titles, snippets and links; Fetch reads the top pages; a cheap model answers only from those
   pages. Good for one fact, opening hours, a definition, a price on a public page, what one page or doc says, a
   simple comparison from a few pages. Weak at many-source synthesis, breaking news and multi-hop research.
@@ -396,7 +396,7 @@ _LINK = re.compile(r"(?:https?://|www\.)\S+", re.I)
 
 def keep_read_links(text: str, read: set[str]) -> str:
     """A link in an answer's own words survives only when eve read it (a page it fetched, a source the search
-    cited, a link a data tool returned); any other becomes "(link removed)" (WatchLink.lean, the watcher's lesson)."""
+    cited, a link a data tool returned); any other becomes "(link removed)"."""
     return " ".join(_LINK.sub(lambda m: m.group(0) if m.group(0).rstrip(".,;:!?") in read else "(link removed)",
                               text).split())
 

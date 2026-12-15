@@ -82,7 +82,7 @@ class WarmCodex:
             log.warning("codex-warm: warm-up failed (%s); tasks start cold until the next refresh", type(e).__name__)
             return
         self._ready = agent
-        log.info("codex-warm: an agent is ready")
+        log.debug("codex-warm: an agent is ready")
 
     def take(self, on_event: Callable[..., None], ask_user: Callable[..., Any]) -> Any:
         """The warm agent, given this task's callbacks; or a new cold one when none is ready. Nothing is warmed

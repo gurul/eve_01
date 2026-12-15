@@ -1,4 +1,4 @@
-"""profile.install_firewall: eve lite's process firewall (docs/plans/eve-lite.md M1, WP-2).
+"""profile.install_firewall: eve lite's process firewall (docs/lite.md).
 
 Every case runs in a fresh Python process: an audit hook cannot be removed, so this process never installs one. The
 programs a case tries are fakes in a folder of the test's own (each writes a mark if it ever runs), and the protected

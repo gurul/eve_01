@@ -6,12 +6,8 @@ behaviour on the traps that evidence found, and the agent's handling of a reflex
 
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
 
-from test_computer_agent import FakeClient, FakeWorker, _agent, _message, _response
-
-from eve_bridge.computer.computer_agent import AgentConfig, configured
 from eve_bridge.routing import task_router as tr
 
 APPS = ["Spotify", "TV", "Terminal", "Safari", "Slack", "Google Chrome", "System Settings", "Notes", "Mail", "Music",
@@ -94,7 +90,7 @@ def test_a_model_is_asked_only_after_the_gates_and_may_only_add_a_bare_launch() 
     def boom(text: str, apps: list[str]) -> str:
         raise RuntimeError("network down")
     assert plan("Notes, please.", model=boom).tiers == ("lane", "astra")
-    assert tr.find_app_mention("put on apple tv", APPS) == "TV" and tr.find_app_mention("chrome please", APPS) == "Google Chrome"
+    assert tr.app_mentions("put on apple tv", APPS) == ["TV"] and tr.app_mentions("chrome please", APPS) == ["Google Chrome"]
 
 
 def test_jev_is_asked_in_its_own_idiom_and_gated_by_absolute_answers() -> None:
@@ -123,14 +119,10 @@ def test_jev_is_asked_in_its_own_idiom_and_gated_by_absolute_answers() -> None:
     assert ta.make_jev_request_asker(lambda s, q: (_ for _ in ()).throw(OSError("down")), lambda: 0.0)("x", APPS) == ""
 
 
-def test_each_model_is_asked_differently_for_a_head_pose() -> None:
+def test_jev_is_asked_for_a_head_pose_in_its_own_idiom() -> None:
     from eve_bridge.models import typed_ask as ta
 
-    laya, jevq = ta.LAYA_HEAD_QUESTIONS, ta.JEV_HEAD_QUESTIONS
-    # laya: relative choices only, short options, the gate is a choice too
-    assert all(q["type"] == "choice" for q in laya.values())
-    assert max(len(str(v).split()) for q in laya.values() for v in q["criteria"].values()) <= 6
-    assert max(len(q["criteria"]) for q in laya.values()) <= 7
+    jevq = ta.JEV_HEAD_QUESTIONS
     # jev: an absolute noul gate, with literal instructions that say what does NOT count
     assert jevq["is_head"]["type"] == "noul" and "scroll" in jevq["is_head"]["instructions"]
     assert "none" in jevq["direction"]["criteria"]
@@ -148,60 +140,11 @@ def test_installed_apps_lists_real_names_once() -> None:
     assert tr.installed_apps(dirs=("/missing",), listdir=lambda d: (_ for _ in ()).throw(OSError())) == ()
 
 
-# ---- the agent ----------------------------------------------------------------------------------
-
-
-def _reflex_worker(sentence: str) -> FakeWorker:
-    code = "open_app('Spotify', 4.0)"
-    return FakeWorker({code: [{"type": "input_text", "text": sentence}, {"type": "input_text", "text": "[after] x"}]})
-
-
-def test_a_complete_reflex_makes_zero_planner_calls(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(tr, "installed_apps", lambda *a, **k: tuple(APPS))
-    client = FakeClient([])
-    worker = _reflex_worker("opened Spotify (frontmost after 0.4 s)")
-    cfg = AgentConfig(runs_dir=tmp_path / "runs", reflexes=True, lane_first=False)
-    a, events = _agent(client, worker, tmp_path, config=cfg)
-    assert asyncio.run(a.run("Open up Spotify on my laptop.")) == "Opened Spotify."
-    assert client.calls == 0 and worker.executed == ["open_app('Spotify', 4.0)"]
-    assert [e.kind for e in events][-1] == "final"
-
-
-def test_a_reflex_that_did_not_confirm_leaves_the_task_to_the_planner(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(tr, "installed_apps", lambda *a, **k: tuple(APPS))
-    client = FakeClient([_response("r1", _message("Spotify is open."))])
-    worker = _reflex_worker("opened Spotify but Warp is still frontmost after 8.0 s")
-    cfg = AgentConfig(runs_dir=tmp_path / "runs", reflexes=True, lane_first=False, verify=False)
-    a, _ = _agent(client, worker, tmp_path, config=cfg)
-    assert asyncio.run(a.run("Open Spotify.")) == "Spotify is open."
-    assert client.calls == 1 and "[note]" not in client.requests[0]["input"][0]["content"][0]["text"]
-
-
-def test_a_partial_reflex_tells_the_planner_what_is_done_and_what_is_left(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(tr, "installed_apps", lambda *a, **k: tuple(APPS))
-    client = FakeClient([_response("r1", _message("Playing."))])
-    worker = _reflex_worker("opened Spotify (frontmost after 0.4 s)")
-    cfg = AgentConfig(runs_dir=tmp_path / "runs", reflexes=True, lane_first=False, verify=False)
-    a, _ = _agent(client, worker, tmp_path, config=cfg)
-    assert asyncio.run(a.run("Open Spotify and play some jazz")) == "Playing."
-    first = client.requests[0]["input"][0]["content"][0]["text"]
-    assert "[note] Before you started, a reflex already opened Spotify." in first and "play some jazz" in first
-
-
-def test_reflexes_off_is_the_old_path_and_the_default_is_the_evals(tmp_path: Path) -> None:
-    client = FakeClient([_response("r1", _message("done"))])
-    worker = FakeWorker()
-    cfg = AgentConfig(runs_dir=tmp_path / "runs", reflexes=False, lane_first=False)
-    a, _ = _agent(client, worker, tmp_path, config=cfg)
-    assert asyncio.run(a.run("Open Spotify.")) == "done" and worker.executed == [] and client.calls == 1
-    assert AgentConfig().reflexes is tr.REFLEX_DEFAULT and configured({}).reflexes is tr.REFLEX_DEFAULT
-    assert configured({"EVE_REFLEXES": "1"}).reflexes is True and configured({"EVE_REFLEXES": "off"}).reflexes is False
+# ---- the doc and the shared rules ----------------------------------------------------------------
 
 
 def test_the_routing_doc_states_the_shipped_defaults_and_names_every_knob() -> None:
     import re
-
-    from eve_bridge.computer.fast_lane import DEFAULT_DECIDE, LANE_FIRST_DEFAULT
 
     root = Path(__file__).resolve().parents[2]
     text = (root / "docs" / "stackchan" / "routing.md").read_text(encoding="utf-8")
@@ -214,9 +157,7 @@ def test_the_routing_doc_states_the_shipped_defaults_and_names_every_knob() -> N
     assert row("EVE_REFLEXES") == ("1" if tr.REFLEX_DEFAULT else "0")
     assert row("EVE_ROUTER_MODEL") == tr.ROUTER_MODEL_DEFAULT
     assert row("EVE_HEAD_MODEL") == "off" and "already done" in text
-    assert row("EVE_LANE_FIRST") == ("1" if LANE_FIRST_DEFAULT else "0")
-    assert row("EVE_FAST_LANE_DECIDE") == DEFAULT_DECIDE and row("EVE_DECIDER") == "unset"
-    for phrase in ("absolute noul gate", "laya ranks", "Jev judges", "holdout 3", "thin but real", "typed_ask.py",
+    for phrase in ("absolute noul gate", "Jev judges", "holdout 3", "thin but real", "typed_ask.py",
                    "tools/route_eval.py", "tools/head_eval.py", "unsafe"):
         assert phrase in text, phrase
     voice = (root / "docs" / "stackchan" / "voice.md").read_text(encoding="utf-8")
@@ -239,5 +180,4 @@ def test_app_names_said_as_one_word_and_every_mention() -> None:
     assert tr.match_app("photobooth", ["Photo Booth", "Photob Ooth"]) == ""       # two apps have those letters
     assert tr.app_mentions("open spotify and chrome", ["Spotify", "Google Chrome"]) == ["Spotify", "Google Chrome"]
     assert tr.app_mentions("take a photo in photo booth", ["Photo Booth", "Photos"]) == ["Photo Booth"]
-    assert tr.find_app_mention("open spotify and chrome", ["Spotify", "Google Chrome"]) == ""
     assert tr.classify("open photobooth", apps=("Photo Booth", "Photos")).app == "Photo Booth"

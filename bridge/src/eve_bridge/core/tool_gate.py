@@ -106,9 +106,8 @@ ASKS: frozenset[str] = frozenset({"forget_apply", "delete_app", "watch_remove", 
 # asked for it: recording the room (_ASK_WHEN), joining a meeting, answering a delegated task's question.
 TAINT_ASKS: frozenset[str] = frozenset({"take_notes", "meet_join", "join_meeting", "answer_question"})
 # The tool's own handler asks for the exact act, so the gate does not ask twice: a purchase's confirmation, sharing a
-# file, the vault's fill (Codex; its value never reaches a model), a Mac task's Python (the computer agent's own
-# approval of its final act).
-EXECUTOR_OWNED: frozenset[str] = frozenset({"agentcard_confirm", "share_file", "vault_fill", "exec_py"})
+# file, the vault's fill (Codex; its value never reaches a model).
+EXECUTOR_OWNED: frozenset[str] = frozenset({"agentcard_confirm", "share_file", "vault_fill"})
 # Changes something and never asks, though not in ACTING (its result keeps tainting like a read's): ending the voice
 # conversation, the lesson whiteboard.
 _ROUTINE: frozenset[str] = frozenset({"end_conversation", "lesson"})

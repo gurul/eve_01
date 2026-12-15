@@ -9,7 +9,8 @@ import pytest
 from PIL import Image
 from test_telegram import CFG, NOW, OWNER, TOKEN, FakeApi, FakeCreate, Rig, say, update
 
-from eve_bridge.chat import telegram
+from eve_bridge.chat import bot_api, inbound, telegram
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.chat import telegram_images as media
 
 
@@ -25,16 +26,16 @@ def photo(caption='What is this?', **kw):
 
 
 def test_accept_media_and_owner_guards():
-    verdict, incoming = telegram.accept(photo(), CFG, NOW)
-    assert verdict == telegram.OK and incoming.image.file_id == 'large'
+    verdict, incoming = inbound.accept(photo(), CFG, NOW)
+    assert verdict == inbound.OK and incoming.image.file_id == 'large'
     assert incoming.text == 'What is this?'
-    verdict, incoming = telegram.accept(update(None, document={'file_id': 'doc', 'mime_type': 'image/png'}), CFG, NOW)
-    assert verdict == telegram.OK and incoming.image.file_id == 'doc' and incoming.text == ''
+    verdict, incoming = inbound.accept(update(None, document={'file_id': 'doc', 'mime_type': 'image/png'}), CFG, NOW)
+    assert verdict == inbound.OK and incoming.image.file_id == 'doc' and incoming.text == ''
     for kwargs in ({'uid': 666}, {'chat_type': 'group'}, {'date': NOW - 999}, {'is_bot': True}):
-        assert telegram.accept(photo(**kwargs), CFG, NOW)[1] is None
-    verdict, incoming = telegram.accept(photo(forward_origin={}), CFG, NOW)
-    assert verdict == telegram.FORWARDED and incoming.image is None
-    assert telegram.accept(update(None, document={'file_id': 'doc', 'mime_type': 'text/plain'}), CFG, NOW)[0] == telegram.NOT_TEXT
+        assert inbound.accept(photo(**kwargs), CFG, NOW)[1] is None
+    verdict, incoming = inbound.accept(photo(forward_origin={}), CFG, NOW)
+    assert verdict == inbound.FORWARDED and incoming.image is None
+    assert inbound.accept(update(None, document={'file_id': 'doc', 'mime_type': 'text/plain'}), CFG, NOW)[0] == inbound.NOT_TEXT
 
 
 def test_download_validated_and_token_stays_out_of_model():
@@ -46,7 +47,7 @@ def test_download_validated_and_token_stays_out_of_model():
                 return httpx.Response(200, json={'ok': True, 'result': {'file_path': 'photos/file_1.png', 'file_size': len(png())}})
             return httpx.Response(200, content=png())
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-            api = telegram.BotApi(TOKEN, client)
+            api = bot_api.BotApi(TOKEN, client)
             result = await api.receive_image(media.Attachment('file'))
             assert result.data == png() and result.mime == 'image/png'
             sink, model = FakeApi(), FakeCreate(say('A red rectangle.'))
@@ -210,7 +211,7 @@ def test_a_relayed_image_is_seen_then_delivered_as_reactions(tmp_path, monkeypat
         rig.inlet._codex_chat = OWNER if mode == 'codex' else None
         rig.inlet._dispatch(photo('explain the error', update_id=9))
         await asyncio.gather(*list(rig.inlet._jobs))
-        assert api.reactions == [(OWNER, 9, telegram.SEEN_REACTION), (OWNER, 9, telegram.DELIVERED_REACTION)]
+        assert api.reactions == [(OWNER, 9, chat_lines.SEEN_REACTION), (OWNER, 9, chat_lines.DELIVERED_REACTION)]
         assert (OWNER, 'Typed.') not in api.sent
         await rig.inlet._shutdown()
     asyncio.run(go())
@@ -220,13 +221,13 @@ def test_an_image_that_is_not_delivered_takes_its_eyes_off():
     async def go():
         class Api(FakeApi):
             async def receive_image(self, item):
-                raise telegram.BotApiError(400, 'Bad Request: file is too big')
+                raise bot_api.BotApiError(400, 'Bad Request: file is too big')
 
         api = Api()
         rig = Rig(api, FakeCreate())
         rig.inlet.claude = True
         await rig.inlet._image(telegram.Inbound(OWNER, OWNER, '', media.Attachment('f'), message_id=5), 'claude', 0)
-        assert api.reactions == [(OWNER, 5, telegram.SEEN_REACTION), (OWNER, 5, '')]
+        assert api.reactions == [(OWNER, 5, chat_lines.SEEN_REACTION), (OWNER, 5, '')]
         assert api.sent[-1] == (OWNER, "I couldn't receive that image. Please send it again.")
     asyncio.run(go())
 
@@ -244,7 +245,7 @@ def test_an_image_whose_eyes_are_refused_is_still_delivered_with_the_line(tmp_pa
                 return media.validate(png())
 
             async def react(self, chat_id, message_id, emoji):
-                raise telegram.BotApiError(400, 'Bad Request: REACTION_INVALID')
+                raise bot_api.BotApiError(400, 'Bad Request: REACTION_INVALID')
 
         async def terminal(cwd, text):
             typed.append(text)

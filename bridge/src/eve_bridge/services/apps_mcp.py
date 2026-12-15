@@ -394,8 +394,9 @@ class TokenSource:
                                              "client_id": client["client_id"],
                                              "client_secret": client.get("client_secret", "")})
         if not body.get("access_token"):
-            log.warning("apps: Google refused the refresh (%s); sign in again: apps login google",
-                        body.get("error") or "no token")
+            if "google" not in refusals:       # once until it works again: every read asks, for days
+                log.warning("apps: Google refused the refresh (%s); sign in again: apps login google",
+                            body.get("error") or "no token")
             refusals["google"] = time.time()
             return None
         refusals.pop("google", None)

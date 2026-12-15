@@ -1,4 +1,4 @@
-// The `link` DataChannel's frames (docs/plans/eve-lite.md, M6 "The link channel"): HTTP requests to the unchanged
+// The `link` DataChannel's frames (docs/lite.md "The link channel"): HTTP requests to the unchanged
 // /api/link door (link_chat.LinkChat.serve), carried over WebRTC to the Mac.
 //
 //   browser -> Mac   text {"t":"req","id":n,"m":"GET|POST","p":"/api/link/turn|/api/link/messages","q","h","b"}

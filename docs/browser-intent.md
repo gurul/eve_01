@@ -113,7 +113,7 @@ below, so it no longer measures anything; the blind number is
 `bridge/tools/browser_intent_eval.py` runs 60 held-out requests
 (`bridge/tests/fixtures/browser_intent/holdout.jsonl`) through `expected_outcome`, the
 same way routing calls it. The full result, with every miss, is
-[browser-intent-eval.json](browser-intent-eval.json).
+[browser-intent-eval.json](history/browser-intent-eval.json).
 
 | Measure | Value |
 |---|---|
@@ -162,7 +162,7 @@ A second holdout of 80 requests (`bridge/tests/fixtures/browser_intent/v2/holdou
 written and labelled by an author who never saw the code or the first set, was scored
 **once**, after the fixes above, with the same tool and scoring:
 `tools/browser_intent_eval.py --holdout … --label v2`. Nothing was tuned against it.
-Full result: [browser-intent-eval-v2.json](browser-intent-eval-v2.json).
+Full result: [browser-intent-eval-v2.json](history/browser-intent-eval-v2.json).
 
 | Measure | v2 (blind) | v1 second look (contaminated) |
 |---|---|---|
@@ -174,7 +174,7 @@ Full result: [browser-intent-eval-v2.json](browser-intent-eval-v2.json).
 
 **It still does not clear eve's bar** (precision at least 80 %, wrong at most 5 %). The
 v1 column is the old set re-run after it was used for fixing, so it is not a blind
-number ([browser-intent-eval-v1-second-look.json](browser-intent-eval-v1-second-look.json)).
+number ([browser-intent-eval-v1-second-look.json](history/browser-intent-eval-v1-second-look.json)).
 
 | Kind (v2) | n | Fully correct | Wrong |
 |---|---|---|---|

@@ -155,23 +155,21 @@ def test_outline_and_page_text_carry_the_owner_line(tmp_path: Any) -> None:
 # ---- the agent: a bot check is said and never handed to Codex or the screenshot planner ----------------------
 
 def test_the_agent_says_the_owner_line_and_never_hands_off(tmp_path: Any) -> None:
-    from test_agent_browser_lane import WEB_PLAN, FakeLane, _cfg
-    from test_agent_plan_once import PlanWorker, _plan_response
-    from test_computer_agent import FakeClient, _agent
+    from test_agent_browser_lane import WEB_PLAN, FakeLane
+    from test_computer_agent import FakeClient, _agent, _plan_response
 
     line = bl.blocked_line("https://www.google.com/sorry/index?continue=x")
     stopped = {"status": "blocked", "next_index": 1, "reason": "browser_challenge", "confirm": "",
                "sentence": line, "ledger": []}
     client = FakeClient([_plan_response(WEB_PLAN)])            # a second (hand-off) call would raise
-    worker, lane = PlanWorker([]), FakeLane([stopped])
-    a, _ = _agent(client, worker, tmp_path, config=_cfg(tmp_path), browser=lane)
-    assert asyncio.run(a.run("open google news and show me the top headline")) == line
-    assert client.calls == 1 and worker.observed == 0 and worker.runs == []
+    lane = FakeLane([stopped])
+    a, _ = _agent(client, tmp_path, browser=lane)
+    assert asyncio.run(a.run_in_browser("open google news and show me the top headline")) == (line, "")
+    assert client.calls == 1 and len(lane.runs) == 1
 
 
 def test_the_agent_stops_before_planning_when_the_outline_is_a_bot_check(tmp_path: Any) -> None:
-    from test_agent_browser_lane import FakeLane, _cfg
-    from test_agent_plan_once import PlanWorker
+    from test_agent_browser_lane import FakeLane
     from test_computer_agent import FakeClient, _agent
 
     line = bl.blocked_line("https://news.example/")
@@ -183,7 +181,7 @@ def test_the_agent_stops_before_planning_when_the_outline_is_a_bot_check(tmp_pat
                     "url": "https://news.example/", "blocked": line}
 
     client = FakeClient([])                                     # any model call raises
-    worker, lane = PlanWorker([]), Blocked([])
-    a, _ = _agent(client, worker, tmp_path, config=_cfg(tmp_path), browser=lane)
-    assert asyncio.run(a.run("open google news and show me the top headline")) == line
-    assert client.calls == 0 and lane.runs == [] and worker.observed == 0
+    lane = Blocked([])
+    a, _ = _agent(client, tmp_path, browser=lane)
+    assert asyncio.run(a.run_in_browser("open google news and show me the top headline")) == (line, "")
+    assert client.calls == 0 and lane.runs == []

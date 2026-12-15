@@ -12,8 +12,11 @@ import pytest
 from jsonschema import Draft202012Validator
 from test_telegram import CFG, OWNER, STRANGER, FakeAgent, FakeApi, FakeCreate, Rig, call, update
 
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.chat import telegram
 from eve_bridge.daemon import Daemon
+from eve_bridge.host.apps import AppsHost
+from eve_bridge.host.doors import DoorsHost
 from eve_bridge.services import opentable
 
 QUERY = "Seattle on October 5, 2026 at 7 pm for 2 people"
@@ -76,7 +79,7 @@ def test_command_routes_directly_through_codex_without_consuming_questions(relay
         rig.agents[0].release.set()
         await until(lambda: not inlet.task_running)
         await until(lambda: (OWNER, rig.agents[0].final_text) in rig.api.sent)
-        assert any(title == telegram.TASK_DONE_TITLE and subtitle == "OpenTable: " + QUERY
+        assert any(title == chat_lines.TASK_DONE_TITLE and subtitle == "OpenTable: " + QUERY
                    for title, subtitle, _ in rig.api.titled)
         prior.future.cancel()
         await inlet._shutdown()
@@ -92,18 +95,18 @@ def test_chat_and_call_tools_start_one_task_without_second_model_round(on_call: 
         spoken: list[str] = []
         if on_call:
             rig.inlet._call_say = spoken.append
-            telegram._FROM_CALL.set(spoken.append)  # the call's own work: only that is read on it (CallScope.lean)
+            telegram._FROM_CALL.set(spoken.append)  # the call's own work: only that is read on it
         text, rounds = await rig.inlet._think([{"role": "user", "content": [{"type": "input_text", "text": QUERY}]}], OWNER)
         await until(lambda: bool(rig.agents) and rig.agents[0].running)
         assert rounds == 1 and text == "" and len(rig.create.requests) == 1
         assert floors == ["codex"]
         assert opentable.tools()[0] in rig.create.requests[0]["tools"]
         if on_call:
-            assert telegram.CALL_ON_IT in spoken
+            assert chat_lines.CALL_ON_IT in spoken
             # The progress card (Stop) is texted and never read: the result is spoken on the call, so "I'll text
             # you the result" was false there (owner, 2026-12-09, of the Voice PE).
-            await until(lambda: (OWNER, telegram.ON_IT_LINE) in rig.api.sent)
-            assert spoken == [telegram.CALL_ON_IT]
+            await until(lambda: (OWNER, chat_lines.ON_IT_LINE) in rig.api.sent)
+            assert spoken == [chat_lines.CALL_ON_IT]
         rig.agents[0].release.set()
         await until(lambda: not rig.inlet.task_running)
         await rig.inlet._shutdown()
@@ -241,9 +244,11 @@ def test_daemon_passes_opt_in_without_network_or_partner_setup(monkeypatch: pyte
     monkeypatch.setenv("EVE_OPENTABLE", "1")
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.setattr(daemon_mod.telegram_mod, "configured", lambda: CFG)
-    for method in ("_make_apps", "_make_direct", "_make_meeter", "_lights_hub", "_spotify_hub", "_firetv_hub", "_make_canvas",
-                   "_make_share", "_make_chief"):
-        monkeypatch.setattr(Daemon, method, lambda *a, **k: None)
+    for method in ("_make_apps", "_make_direct", "_make_canvas", "_make_share"):
+        monkeypatch.setattr(AppsHost, method, lambda *a, **k: None)
+    monkeypatch.setattr(AppsHost, "_app_hubs", lambda *a, **k: {})
+    for method in ("_make_meeter", "_make_chief"):
+        monkeypatch.setattr(DoorsHost, method, lambda *a, **k: None)
     from eve_bridge.services import watch
     monkeypatch.setattr(watch, "make_watcher", lambda: None)
     captured: dict[str, Any] = {}

@@ -7,7 +7,8 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from eve_bridge.computer.codex_computer import CodexComputerAgent, external_environment
+from eve_bridge.computer import codex_auth
+from eve_bridge.computer.codex_computer import CodexComputerAgent
 from eve_bridge.daemon import Daemon
 
 
@@ -108,8 +109,8 @@ def test_inventory_pagination_progress_result_and_no_credentials():
         assert 'model' not in start
     asyncio.run(go())
     with patch.dict('os.environ', {'CODEX_APP_TOOLS_PIPE_PATH': 'secret', 'OPENAI_API_KEY': 'secret', 'HOME': '/tmp/home'}):
-        assert 'OPENAI_API_KEY' not in external_environment()
-        assert external_environment()['HOME'] == '/tmp/home'
+        assert 'OPENAI_API_KEY' not in codex_auth.launch_environment()[0]
+        assert codex_auth.launch_environment()[0]['HOME'] == '/tmp/home'
 
 
 def test_missing_tool_never_starts_a_turn_positive_control_in_previous_test():

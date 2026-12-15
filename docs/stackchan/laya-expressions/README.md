@@ -41,7 +41,7 @@ The original 322M multilingual Laya weights remain unchanged. The separate older
 
 Four early prompt formulations scored 27/36, 27/39, 24/39 and 29/39 on authored examples (retained as `context-attempt-*.json`). The final binary formulation scored **34/39**, including all three wink cases. Those cases were reused during prompt selection, so this is a development measurement, not held-out accuracy or human validation. Errors include an ordinary time question becoming curious, some factual replies becoming surprised, and some ambiguity between sadness/frustration. Current measured results and provenance are in `context-results.json`.
 
-Model: `~/.config/eve-bridge/models/laya-multilingual-mlx`. Dependencies: the bridge's `laya` extra (`laya-mlx` on Apple silicon; `eve-bridge update` installs it there). Override with `EVE_EXPRESSION_MODEL`. Enabling persists in `~/.config/eve-bridge/expressions.json`; new installations default off. Model load/inference errors leave ordinary phase expressions available.
+Model: `~/.config/eve-bridge/models/laya-multilingual-mlx`. Dependencies: the bridge's `laya` extra (`laya-mlx` on Apple silicon; `install.sh` installs it there). Override with `EVE_EXPRESSION_MODEL`. Enabling persists in `~/.config/eve-bridge/expressions.json`; new installations default off. Model load/inference errors leave ordinary phase expressions available.
 
 ## Controls
 
@@ -58,7 +58,7 @@ bridge/.venv/bin/python bridge/tools/expression_live.py off
 
 `--check` exercises the actual local model and board with happy, sad, skeptical, excited and wink cues during speaking and a suppressed affection cue during listening. It verifies eye application, expiry, one wink animation for the wink event, no Laya sound request, and an unchanged sound setting. It does not mute or unmute Eve. Board telemetry confirms the eye-render path ran; it is not a camera measurement of the screen.
 
-Verification is recorded in [GATES.md](GATES.md) and `device-results.json`. Earlier tests of the superseded sound-enabled build are historical only. The final gate run targets eyes-only behavior and includes regression tests that normal caption chirps are preserved while Laya is enabled.
+Verification is recorded in [laya-expressions-gates.md](../../history/laya-expressions-gates.md) and `device-results.json`. Earlier tests of the superseded sound-enabled build are historical only. The final gate run targets eyes-only behavior and includes regression tests that normal caption chirps are preserved while Laya is enabled.
 
 ## Final device verification — 2026-09-21
 

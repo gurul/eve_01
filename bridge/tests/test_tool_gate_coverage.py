@@ -23,14 +23,14 @@ from eve_bridge.core import tool_gate
 # memory's, each feature module's, the Codex vault's and the Mac agent's. A tool built by a function is collected by
 # calling it (DYNAMIC); each registry app's TOOLS are added from app_registry.
 STATIC: tuple[tuple[str, str], ...] = (
-    ("chat.telegram", "TOOLS"), ("chat.telegram", "RECENT_MESSAGES_TOOL"), ("services.websearch", "WEB_SEARCH_TOOL"),
+    ("chat.tool_offer", "TOOLS"), ("chat.tool_offer", "RECENT_MESSAGES_TOOL"), ("services.websearch", "WEB_SEARCH_TOOL"),
     ("voice.voice_agent", "TOOLS"), ("voice.voice_agent", "MEET_TOOLS"),
     ("memory.memory", "TOOLS"), ("memory.memory", "VOICE_TOOLS"),
     ("routing.menu_tools", "TOOLS"), ("routing.menu_tools", "FILE_TOOLS"),
     ("apps.canvas", "TOOLS"), ("apps.find_image", "TOOLS"), ("voice.meet", "TOOLS"), ("apps.phone_location", "TOOLS"),
     ("apps.places", "TOOLS"), ("services.science_search", "TOOLS"), ("memory.second_brain", "SECOND_BRAIN_TOOLS"), ("chat.share", "TOOLS"),
     ("services.watch", "TOOLS"), ("apps.nyt", "TOOLS"), ("link.apps_maker", "MAKER_TOOLS"), ("computer.vault_mcp", "TOOLS"),
-    ("services.america", "TOOL"), ("apps.events", "TOOL"), ("services.opentable", "TOOL"), ("computer.computer_agent", "TOOLS"),
+    ("services.america", "TOOL"), ("apps.events", "TOOL"), ("services.opentable", "TOOL"),
 )
 
 
@@ -93,7 +93,7 @@ def test_the_collector_sees_every_source() -> None:
     for name in ("start_task", "recent_messages", "web_search", "end_conversation", "join_meeting", "remember",
                  "forget_apply", "claude_relay", "send_file", "canvas_due", "place_name", "share_file",
                  "vault_fill", "take_on", "agentcard_confirm", "open_app", "lights_set", "firetv_screenshot",
-                 "camera_control", "spotify_control", "exec_py"):
+                 "camera_control", "spotify_control"):
         assert name in names, name
 
 

@@ -99,7 +99,8 @@ def test_a_share_never_asks_while_an_older_question_still_waits(tmp_path: Path) 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from test_telegram import CFG, OWNER, FakeApi, FakeCreate
 
-    from eve_bridge.chat.telegram import ALLOW_DENY, Inbound, TelegramInlet
+    from eve_bridge.chat.choices import ALLOW_DENY
+    from eve_bridge.chat.telegram import Inbound, TelegramInlet
 
     home = (tmp_path / "home").resolve()
     (home / "Documents").mkdir(parents=True)

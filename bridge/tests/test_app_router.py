@@ -22,7 +22,9 @@ import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, _FakeTV, call, say, settle
 
 from eve_bridge.apps import app_registry
-from eve_bridge.chat import telegram
+from eve_bridge.chat import config as chat_config
+from eve_bridge.chat import lines as chat_lines
+from eve_bridge.chat import telegram, tool_offer, turn_state
 from eve_bridge.core import profile, system_context, tool_gate
 from eve_bridge.routing import app_router, task_router
 from eve_bridge.routing import app_router as ar
@@ -95,7 +97,7 @@ def test_every_schema_action_of_every_device_is_one_of_its_methods() -> None:
     assert covers["lights"]["lights_set"] == set(set_light["parameters"]["properties"]) - {"target"}
     # every tool the app's module offers is some method's, and the one tool that is not the module's is eve's own
     mods = {"tv": firetv, "lights": lights, "music": spotify, "camera": obsbot_panel}
-    own = {t["name"] for t in telegram.TOOLS}
+    own = {t["name"] for t in tool_offer.TOOLS}
     for t in ar.THINGS:
         assert set(mods[t.key].TOOL_NAMES) <= set(t.tools)
         assert set(t.tools) - set(mods[t.key].TOOL_NAMES) <= {"take_photo"} & own
@@ -110,7 +112,7 @@ def test_the_questions_and_the_state_name_none_of_eves_tools_models_or_device_br
     # not "no app is named": the TV's method words name YouTube, which is a right name (the one app it searches).
     things = ar.live(ar.ALL_TOOLS)
     read = json.dumps([ar.state("x", "y", things), ar.questions(things)]).lower()
-    names = {n for a in app_registry.with_tools() for n in a.mod().TOOL_NAMES} | {t["name"] for t in telegram.TOOLS}
+    names = {n for a in app_registry.with_tools() for n in a.mod().TOOL_NAMES} | {t["name"] for t in tool_offer.TOOLS}
     for name in sorted(names | {"codex", "jev", "gpt", "claude", "fire tv", "firetv", "spotify", "obsbot", "govee",
                                 "computer use", "agent"}):
         assert name.lower() not in read, name
@@ -766,7 +768,7 @@ def test_the_incident_on_a_call_the_tv_is_claimed_and_the_mac_agent_is_refused(
     assert outputs(second) == [{"ok": False, "reason": ar.refusal(claim, TV_TOOLS)}]
     assert (rig.inlet._app_claim.app, rig.inlet._app_claim.can, rig.inlet._app_refused) == ("tv", False, 1)
     # the owner heard one line, with no "On it." before it
-    assert read == ["The TV can't switch HDMI inputs."] and telegram.CALL_ON_IT not in read
+    assert read == ["The TV can't switch HDMI inputs."] and chat_lines.CALL_ON_IT not in read
     # the note: the call's, then the claim's line, in every round; the cached prefix is the warm-up's
     line = ar.note_line(claim, TV_TOOLS)
     assert "It reads as something the TV can't do" in line and "firetv_control" in line
@@ -836,7 +838,7 @@ def test_the_guard_lifts_once_the_claimed_devices_own_tool_has_run(clock: None) 
 
 def test_a_steered_turn_drops_the_guard_the_note_line_and_the_claim(clock: None,
                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(telegram.CHAT_STEER_ENV, "1")
+    monkeypatch.setenv(turn_state.CHAT_STEER_ENV, "1")
     release = asyncio.Event()
 
     async def held() -> dict[str, Any]:
@@ -877,7 +879,7 @@ def test_a_withdrawn_gate_question_drops_the_guard_the_note_line_and_the_claim(
         clock: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from test_telegram import FakeMemory
 
-    monkeypatch.setenv(telegram.GATE_WITHDRAW_ENV, "1")
+    monkeypatch.setenv(turn_state.GATE_WITHDRAW_ENV, "1")
     create = FakeCreate(call("forget_apply", {"token": "t-tv"}),
                         call("start_task", {"goal": "open the settings window"}, "call_2"))
     rig = Rig(FakeApi(), create, app_route=FakeAppRouter(tv_answer(can=0.1)), small_talk_ask=None, firetv=_FakeTV(),
@@ -1092,7 +1094,7 @@ def test_eve_lite_never_calls_it(clock: None, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setenv("OPENROUTER_API_KEY", "k-test")
     monkeypatch.setenv("EVE_JEV_ROUTE", "openrouter")
     monkeypatch.setattr(ar, "_JEV", {})
-    assert ar.make_router() is not None and telegram._lite()
+    assert ar.make_router() is not None and chat_config._lite()
     lent: dict[str, Any] = dict(agent_factory=None, agent_enabled=False, small_talk_ask=None)
     rig = Rig(FakeApi(), FakeCreate(say("Hello.")), **lent)
     assert rig.inlet._app_route is None

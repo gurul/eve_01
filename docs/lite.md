@@ -15,8 +15,8 @@ stuff setup".
 
 It is the same code as full eve with other switches, chosen by one variable, `EVE_PROFILE=lite`, which only its
 installer writes. With `EVE_PROFILE` unset, eve is the owner's full eve, unchanged
-([why](#why-full-eve-does-not-change)). The build spec is [plans/eve-lite.md](plans/eve-lite.md); its gates are
-[lite-gates.md](lite-gates.md).
+([why](#why-full-eve-does-not-change)). The build spec is the owner's and is not in the repository; its gates are
+[lite-gates.md](history/lite-gates.md).
 
 ## Status
 
@@ -196,8 +196,8 @@ Mac. It lasts 5 years; the certificate the LAN door serves lasts 397 days.
   as in the iPhone app.
 - **Photos, PDFs, text and Office files** in the chat, up to 4 a message and 20 MB each, kept 24 hours. A HEIC or AVIF
   photo is turned into a JPEG in the browser when the browser can read it.
-- **Push-to-talk voice:** speech to text with `gpt-4o-transcribe` (always English) through OpenRouter, and eve's voice
-  with Kokoro on the Mac (`deepgram/aura-2` on OpenRouter when Kokoro is not set up).
+- **Push-to-talk voice:** speech to text with `gpt-4o-transcribe` (always English) and eve's voice
+  with `deepgram/aura-2`, both through OpenRouter.
 - **Memory:** every line kept in transcripts, records (with no git history), the chat log, the mem0 index on
   OpenRouter's embedder, the nightly dream, "remember that" and "forget that".
 - **Web search** (Perplexity through OpenRouter, Exa when it fails) and **science search**.
@@ -436,7 +436,7 @@ release (`releases/latest`), so that must be the eve lite release.
 
 ## Tests and gates
 
-The gates are in [lite-gates.md](lite-gates.md), each with the command that decides it: the owner golden, the profile
+The gates are in [lite-gates.md](history/lite-gates.md), each with the command that decides it: the owner golden, the profile
 and firewall, the lite brain, TLS and device auth, the sign-ins, Composio Connect, WebRTC, the web doors, the daemon,
 the command line and login service, the web client, the installer, the blind set, these docs, an end
 to end run in Chromium, no regression in the full suite, lint, and the owner's live service left alone.
@@ -454,7 +454,7 @@ Nothing below has been run yet, except spike S1 and part of M2. Each row is fill
 | M5 | A real Composio Connect sign-in; connect Gmail; a read runs and a send asks | pending |
 | M6 | Local Network denied: phone chat still works over HTTPS, and `eve-bridge doctor` reports it blocked | pending |
 | S0 | The owner's own python3.13 login service, listed and on under Local Network | pending |
-| S1 | Composio Connect takes eve's registration with loopback callbacks | done 2026-10-13: discovery, registration, authorize and token-endpoint checks against Composio's live services; the decision was Composio Connect, not the contingency ([S1](plans/eve-lite-s1.md)). A real sign-in is M5. |
+| S1 | Composio Connect takes eve's registration with loopback callbacks | done 2026-10-13: discovery, registration, authorize and token-endpoint checks against Composio's live services; the decision was Composio Connect, not the contingency. A real sign-in is M5. |
 | S2 | On iPhone and Android, after the certificate click-through: a secure context, the microphone, and a Secure cookie that is kept | pending |
 | S3 | The Local Network prompt for a login service on a fresh macOS user, on Allow and on Deny | pending |
 | S4 | aiortc with Safari and Chrome on a real network | pending; two aiortc peers in one process are tested (`bridge/tests/test_lite_rtc_loopback.py`) |
@@ -465,7 +465,7 @@ Nothing below has been run yet, except spike S1 and part of M2. Each row is fill
 ## The owner's open questions
 
 These decisions were taken without the owner, so the work could go on (the spec's open questions, as
-[lite-gates.md](lite-gates.md) records them). Each is the decision word for word, then the question it answers.
+[lite-gates.md](history/lite-gates.md) records them). Each is the decision word for word, then the question it answers.
 
 1. **Composio: Connect (For You) MCP OAuth is the main path (WP-6). WP-6b (CLI-session login) is built only if the
    dynamic-registration probe fails.** Is it all right to rely on Composio's For You product for other people's

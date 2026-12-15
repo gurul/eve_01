@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from test_telegram import OWNER, FakeApi, FakeCreate, Rig, call, say
 
+from eve_bridge.chat import lines as chat_lines
 from eve_bridge.chat import telegram
 from eve_bridge.core import spend, tool_gate, turn_ledger
 from eve_bridge.services import websearch
@@ -347,5 +348,5 @@ def test_a_small_talk_turn_is_one_model_row_and_its_outcome(folder: Path) -> Non
 def test_a_failed_turn_settles_as_failed(folder: Path) -> None:
     rig = Rig(FakeApi(), FakeCreate(RuntimeError("provider down")))
     asyncio.run(rig.inlet._turn(telegram.Inbound(OWNER, OWNER, "what's on today", message_id=2)))
-    assert rig.api.sent[-1][1] == telegram.FAILED_LINE
+    assert rig.api.sent[-1][1] == chat_lines.FAILED_LINE
     assert [r["outcome"] for r in all_rows(folder) if r["ev"] == "turn.settled"] == ["failed"]

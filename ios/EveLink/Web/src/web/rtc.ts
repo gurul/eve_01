@@ -1,4 +1,4 @@
-// The WebRTC peer to the Mac (docs/plans/eve-lite.md, M6). No STUN or TURN server (iceServers: []): eve is on the
+// The WebRTC peer to the Mac (docs/lite.md). No STUN or TURN server (iceServers: []): eve is on the
 // same Wi-Fi, and nothing leaves the network. Every candidate goes in the offer (no trickle: the Mac's answer
 // carries all of its own). The `link` DataChannel is made before the offer, with one sendrecv audio transceiver
 // and no track, so voice later attaches the microphone with replaceTrack and nothing is renegotiated; the `call`

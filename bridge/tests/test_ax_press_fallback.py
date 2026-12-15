@@ -32,7 +32,6 @@ def _rig(monkeypatch, *, under=None, live=None, press_err=0, ref=REF, cand=None,
         return press_err
     b.h._element_read = lambda el: (live if live is not None else _live()) if el is REF else None
     b.h._element_press = press
-    b.h.install({"pyautogui": b.gui})
     a = _LaneAdapter(b.h, approve)
     a._snapshot = Snapshot(seq=1, app="Calendar", bundle="com.apple.iCal", title="w", pid=42, elements=(c,),
                            _refs={c.id: ref} if ref is not None else {})
@@ -43,7 +42,7 @@ def test_a_hit_test_miss_presses_the_snapshots_element_and_sends_no_click(monkey
     a, b, c, pressed = _rig(monkeypatch, under=None)
     line = a.click_candidate(c)
     assert line.startswith("pressed AXRadioButton 'Week' with AXPress (the hit-test missed: nothing under")
-    assert pressed == [REF] and b.gui.clicks == [] and b.h.acted is True
+    assert pressed == [REF] and b.gui.clicks == []
 
 
 def test_an_overlay_on_the_point_is_a_miss_too(monkeypatch) -> None:
@@ -74,7 +73,7 @@ def test_another_apps_window_over_the_point_is_still_refused(monkeypatch) -> Non
 ])
 def test_an_element_that_is_no_longer_that_control_is_refused(monkeypatch, live) -> None:
     a, b, c, pressed = _rig(monkeypatch, under=None, live=live)
-    assert a.click_candidate(c).startswith("refused: nothing under") and pressed == [] and b.h.acted is False
+    assert a.click_candidate(c).startswith("refused: nothing under") and pressed == []
 
 
 def test_a_stale_or_missing_element_is_refused(monkeypatch) -> None:
@@ -102,7 +101,7 @@ def test_a_sensitive_control_needs_approval(monkeypatch) -> None:
 def test_an_error_from_the_press_is_an_unknown_effect_not_a_refusal(monkeypatch) -> None:
     a, b, c, pressed = _rig(monkeypatch, under=None, press_err=-25204)
     line = a.click_candidate(c)
-    assert not line.startswith("refused:") and "effect is unknown" in line and b.h.acted is True
+    assert not line.startswith("refused:") and "effect is unknown" in line
 
 
 def test_the_switch_turns_it_off(monkeypatch) -> None:

@@ -14,7 +14,10 @@ import threading
 from pathlib import Path
 from typing import Any, Optional
 
-from eve_bridge.services.watch import FetchError, RateLimiter, Watch, WatchConfig, Watcher
+from eve_bridge.services.page_fetch import FetchError
+from eve_bridge.services.watch import WatchConfig, Watcher
+from eve_bridge.services.watch_limits import RateLimiter
+from eve_bridge.services.watch_rules import Watch
 
 
 class Clock:

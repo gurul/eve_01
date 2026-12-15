@@ -122,7 +122,7 @@ def meter_spend(url: str, model: str, payload: dict[str, Any]) -> None:
 def timeout_from_env(env: Mapping[str, str]) -> float:
     """EVE_JEV_TIMEOUT in seconds, or DEFAULT_TIMEOUT_S when it is unset, blank, not a number, or not a
     positive finite one. One reader for every caller: a typo here used to raise out of the asker's builder
-    (desktop_worker, browser_lane) or quietly switch the command-risk gate off (daemon)."""
+    (browser_lane) or quietly switch the command-risk gate off (daemon)."""
     raw = str(env.get("EVE_JEV_TIMEOUT") or "").strip()
     if not raw:
         return DEFAULT_TIMEOUT_S
@@ -230,8 +230,7 @@ def load(
 ) -> Decider:
     """A `Decider` backed by Jev, warmed up once so `available` means a real answer came back.
 
-    The warm-up menu is decider.WARMUP_OPTIONS; any failure is a RuntimeError with one line,
-    which `desktop_worker.start_fast_lane` turns into the lane's "failed: …" status.
+    The warm-up menu is decider.WARMUP_OPTIONS; any failure is a RuntimeError with one line.
     """
     t0 = time.perf_counter()
     source = env if env is not None else os.environ
