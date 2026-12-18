@@ -79,7 +79,9 @@ class WarmCodex:
             await agent.discard()
             raise
         except Exception as e:  # noqa: BLE001 — Codex missing or down: tasks start cold, as before
-            log.warning("codex-warm: warm-up failed (%s); tasks start cold until the next refresh", type(e).__name__)
+            # the reason too: 81 of these on 2026-12-15 and 16 named a type and nothing a person could act on
+            log.warning("codex-warm: warm-up failed (%s: %s); tasks start cold until the next refresh",
+                        type(e).__name__, getattr(e, "detail", "") or str(e) or "no detail")
             return
         self._ready = agent
         log.debug("codex-warm: an agent is ready")

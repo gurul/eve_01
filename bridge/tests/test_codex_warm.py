@@ -132,3 +132,26 @@ def test_the_refresh_loop_never_warms_a_second_app_server_while_a_task_runs() ->
 def test_configured() -> None:
     assert codex_warm.configured({}) == (True, codex_warm.DEFAULT_MAX_AGE_SECS)
     assert codex_warm.configured({"EVE_CODEX_PREWARM": "0", "EVE_CODEX_WARM_SECS": "5"}) == (False, 60.0)
+
+
+def test_a_failed_warm_up_logs_its_reason(caplog) -> None:
+    class Refused(Exception):
+        detail = "no such thread"
+
+    class Failing(Fake):
+        async def prewarm(self) -> None:
+            raise self.error
+
+    async def go(error: Exception) -> None:
+        Failing.error = error
+        pool = WarmCodex(Failing)
+        pool.kick()
+        await asyncio.gather(*pool._jobs)
+
+    with caplog.at_level("WARNING", logger="eve_bridge.computer.codex_warm"):
+        for error in (OSError("no codex"), Refused("Codex rejected a protocol request."), TimeoutError()):
+            asyncio.run(go(error))
+    logged = [r.getMessage() for r in caplog.records]
+    assert "(OSError: no codex)" in logged[0]
+    assert "(Refused: no such thread)" in logged[1]          # the refusal's own words, when it carries them
+    assert "(TimeoutError: no detail)" in logged[2]

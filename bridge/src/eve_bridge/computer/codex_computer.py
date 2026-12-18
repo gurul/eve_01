@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import collections
 import contextlib
 import json
 import logging
@@ -132,6 +133,43 @@ def meter_codex(what: str) -> None:
 
 class CodexUnavailable(Exception):
     """An unavailable capability, transport, or protocol; never triggers a fallback."""
+
+
+MODEL_ENV = 'EVE_CODEX_MODEL'
+_ANSI = re.compile(r'\x1b\[[0-9;]*m')
+
+
+def failure_reason(error: Any) -> str:
+    """The service's own words for a failed turn or a refused request, as one line of at most 300 characters; ''
+    when it gave none. A turn's ``error.message`` is often the service's JSON reply as a string: its inner message
+    and code are what a person can act on."""
+    message = error.get('message') if isinstance(error, dict) else None
+    if not isinstance(message, str) or not message.strip():
+        return ''
+    text = message.strip()
+    try:
+        inner = json.loads(text).get('error')
+        if isinstance(inner, dict) and isinstance(inner.get('message'), str):
+            text = inner['message'].strip()
+            if isinstance(inner.get('code'), str) and inner['code']:
+                text += f" ({inner['code']})"
+    except (ValueError, AttributeError):
+        pass
+    return ' '.join(text.split())[:300]
+
+
+def supported_model(wanted: str, catalog: list[dict[str, Any]]) -> str:
+    """The model a thread should name so the account accepts it: '' when ``wanted`` is in ``catalog`` (the
+    account's ``model/list``) or when there is nothing to judge by. Otherwise the catalog's model of the same
+    family (the name's last word), or else the account's default: Codex starts a thread on a model the account
+    does not have and only the turn is refused, so every task failed in two seconds (2026-12-17)."""
+    ids = [m['id'] for m in catalog if isinstance(m, dict) and isinstance(m.get('id'), str) and not m.get('hidden')]
+    if not wanted or not ids or wanted in ids:
+        return ''
+    family = wanted.rsplit('-', 1)[-1]
+    same = [i for i in ids if i.rsplit('-', 1)[-1] == family]
+    default = [m['id'] for m in catalog if isinstance(m, dict) and m.get('isDefault') and m.get('id') in ids]
+    return (same or default or ids)[0]
 
 
 APP_ACCESS_TOOLS = frozenset({'get_app_state', 'click', 'drag', 'scroll', 'press_key',
@@ -263,11 +301,14 @@ class CodexComputerAgent:
 
     def __init__(self, *, on_event: Callable[[AgentEvent], None],
                  ask_user: Callable[[str], Awaitable[str]], binary: str | None = None,
-                 max_secs: float = 600, rpc_timeout: float = 150,
+                 max_secs: float = 600, rpc_timeout: float = 150, start_timeout: float = 45,
                  site_access: str | None = None, routine_permissions: str | None = None):
         self.on_event, self.ask_user = on_event, ask_user
         self.binary = binary or executable()
         self.max_secs, self.rpc_timeout = max_secs, rpc_timeout
+        # Each request of the start (initialize, thread/start, the tool check) answers in 0.1 to 3.4 s (measured
+        # 2026-12-17). They get this much, not rpc_timeout: a start that hangs is given up early and tried again.
+        self.start_timeout = start_timeout
         self.running = False
         self.goal = self.final = self.last_commentary = ''
         self.thread_id: str | None = None
@@ -284,6 +325,8 @@ class CodexComputerAgent:
         self.browser_tab_id: str | None = None
         self._proc: asyncio.subprocess.Process | None = None
         self._reader: asyncio.Task | None = None
+        self._stderr: collections.deque[str] = collections.deque(maxlen=20)   # the app-server's last stderr lines
+        self._stderr_job: asyncio.Task | None = None
         self._jobs: set[asyncio.Task] = set()
         self._pending: dict[int, asyncio.Future] = {}
         self._seq = 0
@@ -432,16 +475,37 @@ class CodexComputerAgent:
         except (OSError, ConnectionError) as exc:
             raise CodexUnavailable('Codex disconnected; the task was not retried.') from exc
 
-    async def _rpc(self, method: str, params: dict) -> Any:
+    async def _rpc(self, method: str, params: dict, timeout: float | None = None) -> Any:
         self._seq += 1
         rid = self._seq
         future = asyncio.get_running_loop().create_future()
         self._pending[rid] = future
+        timeout = self.rpc_timeout if timeout is None else timeout
         try:
             await self._send(dict(id=rid, method=method, params=params))
-            return await asyncio.wait_for(future, self.rpc_timeout)
+            return await asyncio.wait_for(future, timeout)
+        except asyncio.TimeoutError:
+            # which request hung is the whole diagnosis: the warm-up's 77 timeouts of 2026-12-15 name none
+            log.warning('codex: %s got no reply in %.0f s%s', method, timeout, self._stderr_tail())
+            raise
+        except CodexUnavailable as exc:
+            log.warning('codex: %s failed: %s%s', method, getattr(exc, 'detail', '') or str(exc), self._stderr_tail())
+            raise
         finally:
             self._pending.pop(rid, None)
+
+    def _stderr_tail(self) -> str:
+        """The app-server's last few stderr lines, for a log line about a failure; '' when it wrote none."""
+        lines = list(self._stderr)[-4:]
+        return ' | stderr: ' + ' / '.join(lines) if lines else ''
+
+    async def _drain_stderr(self, stream: asyncio.StreamReader) -> None:
+        """Keep the app-server's last stderr lines (it is read, or a full pipe would stop the process)."""
+        with contextlib.suppress(Exception):
+            while line := await stream.readline():
+                text = _ANSI.sub('', line.decode(errors='replace')).strip()
+                if text:
+                    self._stderr.append(text[:300])
 
     async def _read(self) -> None:
         try:
@@ -454,7 +518,9 @@ class CodexComputerAgent:
                     future = self._pending.get(msg['id'])
                     if future is not None and not future.done():
                         if 'error' in msg:
-                            future.set_exception(CodexUnavailable('Codex rejected a protocol request.'))
+                            refused = CodexUnavailable('Codex rejected a protocol request.')
+                            refused.detail = failure_reason(msg['error'])   # for the log; not shown to the owner
+                            future.set_exception(refused)
                         else:
                             future.set_result(msg.get('result'))
                 else:
@@ -625,9 +691,13 @@ class CodexComputerAgent:
         self._proc = await asyncio.create_subprocess_exec(
             self.binary, 'app-server', '--listen', 'stdio://', env=env,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL, limit=32 * 1024 * 1024)
+            stderr=asyncio.subprocess.PIPE, limit=32 * 1024 * 1024)
+        self._stderr.clear()
+        if getattr(self._proc, 'stderr', None) is not None:
+            self._stderr_job = asyncio.create_task(self._drain_stderr(self._proc.stderr))
         self._reader = asyncio.create_task(self._read())
-        await self._rpc('initialize', {'clientInfo': {'name': 'eve_computer_use', 'version': '0.1.0'}})
+        await self._rpc('initialize', {'clientInfo': {'name': 'eve_computer_use', 'version': '0.1.0'}},
+                        timeout=min(15.0, self.start_timeout))
         await self._send({'method': 'initialized', 'params': {}})
 
     def _thread_params(self) -> dict[str, Any]:
@@ -662,11 +732,51 @@ class CodexComputerAgent:
             return False
 
     async def _start(self) -> None:
-        await self._launch()
-        await self._open_thread()
+        """The app-server, a thread and the tool check; once more with a new app-server when a request of the start
+        got no reply. Nothing of the task has been sent yet, so this repeats no work. On 2026-12-15 and 16 an
+        app-server sometimes answered nothing at all (Codex's own log has no line from it) and the next one was
+        fine; each such start cost 150 s and failed the task or the warm-up."""
+        try:
+            await self._launch()
+            await self._open_thread()
+        except TimeoutError:
+            if self._cancelled:
+                raise
+            log.warning('codex: the app-server did not answer its start; starting a new one, once')
+            await self._close()
+            await self._launch()
+            await self._open_thread()
+
+    async def _model_override(self) -> str:
+        """The model to name in thread/start, or '' to leave Codex's own choice alone. ``EVE_CODEX_MODEL`` is the
+        owner's choice for eve; without it, Codex's configured model. Either is kept when the account's catalog
+        has it, and replaced (supported_model) with a warning when it does not. The two reads answer from the
+        app-server's own state (0.00 s each, measured 2026-12-17); when either fails the task goes on unchanged."""
+        chosen = os.environ.get(MODEL_ENV, '').strip()
+        try:
+            wanted = chosen
+            if not wanted:
+                config = (await self._rpc('config/read', {'includeLayers': False}, timeout=10) or {}).get('config')
+                wanted = config.get('model') if isinstance(config, dict) else ''
+            catalog = (await self._rpc('model/list', {'limit': 100}, timeout=10) or {}).get('data')
+            swap = supported_model(wanted if isinstance(wanted, str) else '',
+                                   catalog if isinstance(catalog, list) else [])
+        except (CodexUnavailable, TimeoutError, OSError):
+            return chosen
+        if swap:
+            log.warning("codex: this account's Codex does not offer the model %r (%s); using %r for this thread",
+                        wanted, f'{MODEL_ENV} in the env file' if chosen else "Codex's config.toml", swap)
+            return swap
+        return chosen
+
+    async def _start_thread(self, params: dict[str, Any]) -> dict[str, Any]:
+        """thread/start on a model the account accepts."""
+        if model := await self._model_override():
+            params = {**params, 'model': model}
+        return await self._rpc('thread/start', params, timeout=self.start_timeout)
 
     async def _open_thread(self) -> None:
-        result = await self._rpc('thread/start', self._thread_params())
+        result = await self._start_thread(self._thread_params())
         self._thread_started(result)
         cursor = None
         found = False
@@ -674,7 +784,7 @@ class CodexComputerAgent:
             params: dict[str, Any] = {'threadId': self.thread_id, 'limit': 100}
             if cursor:
                 params['cursor'] = cursor
-            page = await self._rpc('mcpServerStatus/list', params)
+            page = await self._rpc('mcpServerStatus/list', params, timeout=self.start_timeout)
             found |= any(s['name'] == 'cua_repl' and 'js' in s.get('tools', {}) for s in page['data'])
             cursor = page.get('nextCursor')
             if not cursor:
@@ -742,7 +852,12 @@ class CodexComputerAgent:
                     self.final = 'Codex task stopped. The requested result is not verified.'
                     self._emit('cancelled', self.final)
                 elif turn['status'] != 'completed':
-                    raise CodexUnavailable('Codex could not complete the task. The requested result is not verified.')
+                    reason = failure_reason(turn.get('error'))
+                    log.warning('codex: turn ended %s on model %s: %s', turn['status'], self._model or 'unknown',
+                                reason or 'no reason given')
+                    raise CodexUnavailable('Codex could not complete the task' + (f': {reason}' if reason else '.')
+                                           + (' ' if reason.endswith('.') or not reason else '. ')
+                                           + 'The requested result is not verified.')
                 else:
                     self.final = self.final or 'Codex ended without a result.'
                     if not self.ui_evidence:
@@ -756,6 +871,8 @@ class CodexComputerAgent:
         except (OSError, CodexUnavailable, TimeoutError) as exc:
             self.browser_screenshot = None
             self.final = str(exc) if isinstance(exc, CodexUnavailable) else 'Codex could not start or timed out. No alternate UI automation was used.'
+            log.warning('codex: task failed (%s): %s%s', type(exc).__name__, getattr(exc, 'detail', '') or str(exc)
+                        or 'no detail', self._stderr_tail())
             self._emit('error', self.final)
         finally:
             await self._close()
@@ -783,6 +900,10 @@ class CodexComputerAgent:
         if self._reader is not None:
             self._reader.cancel()
             await asyncio.gather(self._reader, return_exceptions=True)
+        if self._stderr_job is not None:
+            self._stderr_job.cancel()
+            await asyncio.gather(self._stderr_job, return_exceptions=True)
+            self._stderr_job = None
         for future in self._pending.values():
             if not future.done():
                 future.cancel()

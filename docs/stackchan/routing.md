@@ -94,6 +94,10 @@ desktop app, when Chrome's browser API refuses eve's session
 - **Limits:** a read-only filesystem sandbox, approvals on request, and a ten-minute
   task budget. `EVE_CODEX_BIN` selects a Codex executable (default: the desktop
   app's bundled one). There is no fallback if Codex is unavailable.
+- **Model:** Codex's own configured model, or `EVE_CODEX_MODEL` for eve's threads.
+  A model your account does not offer is replaced before the thread starts, and a
+  failed task says the service's reason
+  ([details](../codex-computer-use/README.md#the-model-and-why-a-task-failed)).
 
 See [integration evidence and limits](../codex-computer-use/README.md).
 

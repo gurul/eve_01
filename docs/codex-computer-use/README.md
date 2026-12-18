@@ -64,6 +64,43 @@ The adapter passes ordinary OS environment variables and optional `CODEX_HOME`;
 Eve's keys and desktop session/pipe variables are not forwarded. Codex uses
 its own ordinary local sign-in/configuration. A task has a ten-minute wall limit.
 
+### The model, and why a task failed
+
+Codex picks the model: the one in its own `config.toml`. `EVE_CODEX_MODEL` in eve's
+env file names a different one for eve's threads only (computer tasks and Codex
+chat); your own Codex sessions are not changed.
+
+Before each thread starts, eve compares that model with the list your account
+offers (`config/read` and `model/list` on the app-server; both answer from its own
+state). A model the account does not offer is replaced for that thread: by the
+offered model of the same family (the last word of the name), or else by the
+account's default. The log says so:
+
+    codex: this account's Codex does not offer the model '…' (Codex's config.toml); using '…' for this thread
+
+Without this check, Codex starts a thread on such a model without complaint and
+refuses only the turn. Every task then failed about two seconds after it began,
+and a warm agent looked healthy. This happened from 2026-12-15 to 2026-12-17.
+
+An app-server that answers nothing while it starts (`initialize` within 15 s; the
+thread and the tool check within 45 s each) is closed and a new one is started,
+once. The goal has not been sent at that point, so no work is repeated. A goal
+that was sent and got no answer is never sent again. Before this, each such start
+waited 150 s and then failed the task or the warm agent.
+
+When a task still fails, eve tells you the service's own reason ("Codex could not
+complete the task: …") and `~/Library/Logs/eve-bridge.log` carries one line for
+each of these:
+
+| Log line | Meaning |
+|---|---|
+| `codex: turn ended failed on model …: …` | The service refused or failed the turn; its words follow. |
+| `codex: <request> failed: …` | The app-server refused a protocol request, named here. |
+| `codex: <request> got no reply in N s` | The app-server did not answer that request. |
+| `codex: the app-server did not answer its start; starting a new one, once` | The start hung and was tried again. |
+| `codex: task failed (…): …` | How the task ended, with the app-server's last stderr lines. |
+| `codex-warm: warm-up failed (…: …)` | The warm agent could not be prepared; the next task starts cold. |
+
 ## Saved logins, cards and 2FA codes: `eve_vault`
 
 When the vault holds an item, each task's thread is started with eve's `eve_vault`

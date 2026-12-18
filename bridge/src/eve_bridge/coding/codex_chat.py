@@ -21,6 +21,7 @@ from ..computer.codex_computer import (
     OWNER_ACTION_INSTRUCTIONS,
     CodexComputerAgent,
     CodexUnavailable,
+    failure_reason,
     meter_codex,
 )
 
@@ -118,7 +119,7 @@ class CodexChat(CodexComputerAgent):
             raise CodexUnavailable('That folder is no longer accessible.')
         try:
             await self._launch()
-            result = await self._rpc('thread/start', {
+            result = await self._start_thread({
                 'cwd': str(folder), 'ephemeral': False, 'sandbox': 'workspace-write',
                 'approvalPolicy': 'on-request', 'developerInstructions': CHAT_INSTRUCTIONS,
             })
@@ -177,8 +178,13 @@ class CodexChat(CodexComputerAgent):
                 job.cancel()
             await asyncio.gather(*jobs, return_exceptions=True)
             status = turn.get('status')
+            reason = '' if status in ('completed', 'interrupted') else failure_reason(turn.get('error'))
+            if status not in ('completed', 'interrupted'):
+                log.warning('codex chat: turn ended %s on model %s: %s', status, self._model or 'unknown',
+                            reason or 'no reason given')
             result = (self.final or 'Codex ended without a reply.') if status == 'completed' else (
-                'Codex stopped.' if status == 'interrupted' else 'Codex could not finish this message.')
+                'Codex stopped.' if status == 'interrupted' else
+                'Codex could not finish this message' + (f': {reason}' if reason else '.'))
             if self._result or self._output:
                 await (self._result or self._output)(result)
             if status == 'completed' and self.browser_used and self._picture:

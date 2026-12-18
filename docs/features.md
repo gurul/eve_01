@@ -130,6 +130,7 @@ it everywhere. [Adding an app](adding-an-app.md).
 | App router | `EVE_APP_ROUTER=on` | off | Keeps a request for the TV, lights, music or camera on that device. Say "on my computer" for the Mac. [App router](app-router.md) |
 | Browser intent | `EVE_BROWSER_INTENT` | `laya` | A local model decides what a browser request asks for, so "done" can be checked. [Browser intent](browser-intent.md) |
 | Codex's routine access | `EVE_CODEX_ROUTINE_ACCESS`, `EVE_CODEX_SITE_ACCESS` | `allow` | `ask` brings back a question for each app or site. [Codex](codex-computer-use/README.md) |
+| Codex's model | `EVE_CODEX_MODEL` | Codex's own | The model for eve's Codex threads. One the account does not offer is replaced. [Codex](codex-computer-use/README.md#the-model-and-why-a-task-failed) |
 
 ## Records of eve's own work
 
