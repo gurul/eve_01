@@ -335,3 +335,33 @@ def test_wiring_a_reading_task_the_web_reader_cannot_answer_goes_to_polar_not_co
     monkeypatch.delenv("EVE_BROWSER_POLAR")
     wiring = Daemon._bodies(host, lambda: codex, lambda ev: None, None)
     assert wiring["bodies"]["web"]()._make_fallback() is codex
+
+
+@pytest.mark.parametrize("goal, named", [
+    ("Show the seats available for tonight's showings using Polar", True), ("use polar for this", True),
+    ("Find the seats in POLAR.", True),
+    ("open Polar on my computer and click the first tab", False),          # a task on the screen: the Mac's
+    ("set the lights to a polarising blue", False), ("show the seats for tonight", False), ("", False),
+])
+def test_named_reads_the_configured_apps_name_as_a_whole_word(goal: str, named: bool) -> None:
+    assert polar_lane.named(goal, cfg()) is named
+
+
+def test_named_follows_the_configured_app_and_a_goal_that_names_it_skips_the_web_reader(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    other = PolarConfig(enabled=True, data_dir=Path("/nonexistent"), app="/Applications/Bluefin.app", timeout_secs=60)
+    assert polar_lane.named("look it up in Bluefin", other) and not polar_lane.named("look it up in Polar", other)
+
+    from eve_bridge.computer import web_reader
+    from eve_bridge.host.computer import ComputerHost
+    asked: list[str] = []
+    host = SimpleNamespace(_reader_router=lambda goal: asked.append(goal) or "web")
+    monkeypatch.setattr(polar_lane, "configured", lambda environ=None: cfg())
+    monkeypatch.setattr(web_reader, "configured", lambda environ=None: SimpleNamespace(enabled=True))
+    bodies = ComputerHost._bodies(host, lambda: None, lambda e: None, None)
+    route = bodies["route_body"]
+    assert asyncio.run(route("Show the seats for tonight's showings using Polar")) == "polar"
+    assert asked == []                                                    # the owner chose: the reader is not asked
+    assert "polar" not in bodies["bodies"] and bodies["make_auto"]().provider == "polar"   # "polar" is make_auto's
+    assert asyncio.run(route("what does the cinema's page say about parking")) == "web"    # control: still the reader's
+    assert asked == ["what does the cinema's page say about parking"]

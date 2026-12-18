@@ -232,7 +232,10 @@ def test_what_a_claim_tells_the_turn_names_only_tools_the_turn_offers() -> None:
     assert ar.note_line(can, offered) == (
         "This request is for the TV. Its tools this turn: firetv_control, firetv_status. It reads as a request to "
         "open an app on it by name (firetv_control). Use them now; when they can't do what was asked, tell the owner "
-        "so in one line.")
+        "so in one line. When a word in the request is none of its settings and you cannot tell what it names, ask "
+        "the owner what they mean in one line before you change anything.")
+    # the request the device can't do is one line saying so: nothing to ask about
+    assert "ask the owner" not in ar.note_line(ar.AppRoute("tv", False, "", 0.9, asked=True), offered)
     assert ar.refusal(can, offered) == (
         "not started: this request is for the TV, which you work with firetv_control, firetv_status. Use one of "
         "those this turn; when they can't do what the owner asked, tell the owner so in one line.")
@@ -794,7 +797,8 @@ def test_a_claim_the_tv_can_do_leads_to_its_own_tool(clock: None) -> None:
     assert note_of(first).endswith(
         "This request is for the TV. Its tools this turn: firetv_control, firetv_status, firetv_screenshot. It "
         "reads as a request to open an app on it by name (firetv_control). Use them now; when they can't do what "
-        "was asked, tell the owner so in one line.")
+        "was asked, tell the owner so in one line. When a word in the request is none of its settings and you cannot "
+        "tell what it names, ask the owner what they mean in one line before you change anything.")
     assert rig.api.sent[-1] == (OWNER, "Opened Prime Video.")
 
 
@@ -1135,6 +1139,43 @@ APPS = ("Home", "Music", "Slack", "Spotify", "TV")
 ])
 def test_a_bare_open_or_quit_of_an_installed_mac_app_is_the_macs(text: str, mac: bool) -> None:
     assert ar.mac_app_only(text, APPS) is mac
+
+
+USE_APPS = ("Arc", "Google Chrome", "Home", "Music", "Notes", "Bluefin", "Slack", "Spotify", "TV")
+
+
+@pytest.mark.parametrize("text, mac", [
+    # the owner names an app on the Mac as the tool: the Mac's, whatever a device could make of the word
+    ("Use bluefin", True), ("use Bluefin", True), ("Use the bluefin.", True), ("try it with Arc", True),
+    ("do that using Google Chrome", True), ("try bluefin instead", True), ("book it through Slack", True),
+    ("ok use bluefin for that", True), ("use chrome", True),                                    # an alias the planner knows
+    # a device's own app, an everyday word or a device word is not the rule's: Jev is asked as before
+    ("use Spotify", False), ("play it with music", False), ("use the home scene", False), ("use notes", False),
+    ("use the tv", False),
+    # a device named in the same message: asked
+    ("use Bluefin on the tv", False), ("use the camera with Slack", False), ("match the lights using Arc", False),
+    # no installed app after the word, or no such word
+    ("use a cool white", False), ("use polar white", False), ("Bluefin", False), ("make it bluefin", False),
+    ("set the lights to red", False), ("", False),
+    # the rule's known cost: an app's name used as a colour word is not claimed either. The turn is then the turn
+    # it was with no router (the lights' tools are still offered), so the request is not lost.
+    ("use bluefin white", True),
+])
+def test_uses_mac_app_is_the_macs_and_only_when_the_app_is_named_as_the_tool(text: str, mac: bool) -> None:
+    assert ar.uses_mac_app(text, USE_APPS) is mac
+
+
+def test_uses_mac_app_answers_before_the_router_is_asked() -> None:
+    asked: list[str] = []
+
+    def router(text: str, previous: str, tools: Any) -> Any:
+        asked.append(text)
+        return ar.AppAnswer(error="asked")
+    offered = {"lights_set", "lights_status", "start_task"}
+    route = ar.route_turn("Use bluefin", "Show me seats available for each", router, offered, mac_apps=USE_APPS)
+    assert route == ar.NO_CLAIM and asked == []                       # the turn is the turn it was with no router
+    ar.route_turn("use a cool white", "", router, offered, mac_apps=USE_APPS)
+    assert asked == ["use a cool white"]                              # positive control: this one reaches the router
 
 
 def test_the_mac_app_rule_reads_the_planners_own_verdict_through_one_public_function() -> None:

@@ -77,8 +77,11 @@ class ComputerHost:
         if reader_route is None:
             return chrome
         chrome_route = chrome.get("route_body")
+        polar = polar_lane.configured()
 
         async def route_body(goal: str) -> str:
+            if polar.enabled and polar_lane.named(goal, polar):
+                return "polar"                   # the owner named the browser: not the web reader's to try first
             try:
                 body = await asyncio.to_thread(reader_route, goal)
             except Exception as e:  # noqa: BLE001 — a router that fails keeps the task on the owner's computer
@@ -88,7 +91,6 @@ class ComputerHost:
                 return body
             return await chrome_route(goal) if chrome_route is not None else "codex"
 
-        polar = polar_lane.configured()
         reader_fallback = (lambda: polar_lane.PolarAgent(polar, on_event, ask_user)) if polar.enabled else make_inner
         return {**chrome, "route_body": route_body,
                 "bodies": {"web": lambda: web_reader.WebReaderAgent(reader_fallback, on_event, ask_user)}}
@@ -116,6 +118,8 @@ class ComputerHost:
             async def polar_route(goal: str) -> str:
                 from ..routing.task_router import installed_apps
 
+                if polar_lane.named(goal, polar):      # "…using Polar": the owner chose the body
+                    return "polar"
                 return "polar" if browser_lane.is_browser_only_goal(goal, installed_apps()) else "codex"
 
             log.info("polar: on — browser-only web tasks go to Polar's agent (%s)", polar.data_dir)

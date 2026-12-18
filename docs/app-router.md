@@ -184,6 +184,22 @@ TV's in a live check after round 1. Three rules:
 
 The rule can only remove claims. In a turn it reads the Mac's installed apps; the tests and the eval pass a list.
 
+### An app named as the tool
+
+`app_router.uses_mac_app(text)` answers before Jev is asked: no claim. On 2026-12-17 a web task failed and the
+owner said to use the browser app by its name. The router read the name as a colour and claimed the request for
+the lights, the turn was told to use the lights' tools, and the lights were set to a cool white. Three rules:
+
+1. **The app comes right after the word that says to use it**: "use", "using", "with", "via", "through", "try".
+2. **Not for an everyday word, a device word or a device's own app.** "Play it with music" and "use the home
+   scene" are asked (`DEVICE_WORD_APPS`, `browser_lane.EVERYDAY_WORD_APPS`), and "use Spotify" is the music's
+   (`DEVICE_OWN_APPS`).
+3. **Not when the message also names a device.** "Use Netflix on the tv" is asked.
+
+The rule can only remove claims, and it has no blind test of its own.
+
+The line a claim adds also says what to do with a word the device does not have: ask, before changing anything.
+
 ## What a claim changes in the turn
 
 The router runs in `TelegramInlet._think` as a third thread beside the toolset router's call and the
@@ -198,7 +214,9 @@ builds it from the claim, with only the tools the turn really offers:
 
 - When it can: "This request is for the TV. Its tools this turn: firetv_status, firetv_control,
   firetv_screenshot. It reads as a request to open an app on it by name (firetv_control). Use them now; when
-  they can't do what was asked, tell the owner so in one line."
+  they can't do what was asked, tell the owner so in one line. When a word in the request is none of its
+  settings and you cannot tell what it names, ask the owner what they mean in one line before you change
+  anything."
 - When it reads as something the device can't do: "This request is for the TV. Its tools this turn: ... It
   reads as something the TV can't do. If that is so, tell the owner in one line that the TV can't do it." The
   line does not ask the model to call a tool to check. In round 1's end-to-end run, both cases claimed this way

@@ -201,11 +201,17 @@ def _search(env: Mapping[str, str]) -> str:
 def _computer(env: Mapping[str, str]) -> str:
     """Tasks on the Mac: the agent (Codex, daemon._make_agent; its model is Codex's own setting), and what the web reader (web_reader.py) tries first for a web
     reading task before handing it to that agent, one line for both (they are one path)."""
-    from ..computer import computer_agent, web_reader
+    from ..computer import computer_agent, polar_lane, web_reader
 
     if not computer_agent.configured(env).enabled:       # EVE_COMPUTER_CONTROL=0: no task body at all
         return "Tasks on the Mac: off."
     floor = "Codex"
+    polar = polar_lane.configured(env)
+    if polar.enabled:
+        # The chat model had no word for the browser agent: "Use polar" (2026-12-17) read as a colour for the lights.
+        name = Path(polar.app).stem
+        floor += (f'; a web task whose goal names a site, "the browser" or {name} goes to {name}, the browser '
+                  f"with its own agent")
     cfg = web_reader.configured(env)
     if not cfg.enabled:
         return f"Tasks on the Mac: {floor}."

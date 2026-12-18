@@ -28,6 +28,12 @@ task ─▶ Jev: only reading the public web? ──yes──▶ web reader ─�
                        ─▶ Polar's API /api/v1/threads/<id>/messages   the last answer is eve's reply
 ```
 
+**Say its name and it is Polar's.** A task whose goal names Polar ("find the seats using Polar") goes to Polar's
+agent, before the web reader is tried (`polar_lane.named`). The exception is a goal that also says the Mac ("in
+Polar on my computer"): that is a task on the screen, and Codex's. The chat model is told, in eve's own
+description of its setup, that a web task whose goal names a site, "the browser" or Polar goes to Polar. A goal
+that names none of them is still Codex's, even when the job is on the web: say "in the browser".
+
 **Polar only.** A browser-only task never falls back to Codex. When Polar can't take
 it (not running, signed out, out of credits, stuck), eve says why. Tasks that also involve the
 Mac (an app, a file) still go to Codex, because Polar can only browse.

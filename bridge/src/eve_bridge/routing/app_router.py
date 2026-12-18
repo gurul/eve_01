@@ -488,7 +488,9 @@ def note_line(route: AppRoute, offered: Iterable[str]) -> str:
                 f"{t.name} can't do it.")
     m = next((m for m in t.methods if m.key == route.method and m.tool in tools), None)
     hint = f" It reads as a request to {m.words} ({m.tool})." if m is not None else ""
-    return f"{head}{hint} Use them now; when they can't do what was asked, tell the owner so in one line."
+    return (f"{head}{hint} Use them now; when they can't do what was asked, tell the owner so in one line. When a "
+            f"word in the request is none of its settings and you cannot tell what it names, ask the owner what they "
+            f"mean in one line before you change anything.")
 
 
 def refusal(route: AppRoute, offered: Iterable[str]) -> str:
@@ -724,6 +726,50 @@ def mac_app_only(text: str, apps: Optional[Iterable[str]] = None) -> bool:
         return False
 
 
+# "Use polar", said after a web task failed, was claimed for the lights as a colour (live, 2026-12-17: the turn was
+# told to use the lights' tools and set them to a cool white). The app named was the browser eve's tasks run in.
+_USE_APP = re.compile(r"\b(?:use|using|with|via|through|try)\s+(?:(?:the|my)\s+)?([a-z0-9.+&' -]{2,60})",
+                      re.IGNORECASE)
+# A word that says a device is where it happens: such a message is Jev's to judge, as before the rule.
+_DEVICE_PLACE = re.compile(r"\b(?:tv|television|telly|lights?|lamps?|bulbs?|strip|speakers?|camera|cam)\b",
+                           re.IGNORECASE)
+DEVICE_OWN_APPS = frozenset({"spotify"})      # a Mac app that is also how a device does its work: the music's
+
+
+def uses_mac_app(text: str, apps: Optional[Iterable[str]] = None) -> bool:
+    """True when the message says to use an app installed on this Mac ("use Polar", "try it with Arc", "do that
+    using Figma"): the owner named the tool, and it is on the Mac, so code answers before Jev is asked and no
+    device claims the request. Three rules:
+
+    1. The app comes right after the word that says to use it ("use", "using", "with", "via", "through", "try").
+    2. Not for an app whose name is an everyday word or a word for a device (DEVICE_WORD_APPS,
+       browser_lane.EVERYDAY_WORD_APPS: "with music", "use the home scene"), nor for a device's own app
+       (DEVICE_OWN_APPS: "use Spotify" is the music's).
+    3. Not when the message also names a device ("use Netflix on the tv", "use the camera with Zoom"): asked.
+
+    It only removes claims and has no blind test of its own. ``apps`` as in mac_app_only."""
+    from ..computer.browser_lane import EVERYDAY_WORD_APPS
+    from . import task_router
+
+    said = text or ""
+    try:
+        if _DEVICE_PLACE.search(said):
+            return False
+        names = task_router.installed_apps() if apps is None else tuple(apps)
+        for m in _USE_APP.finditer(said):
+            words = [w.strip(".,!?;:'") for w in m.group(1).split()]
+            for n in range(min(4, len(words)), 0, -1):          # the longest name first: "Google Chrome"
+                found = task_router.app_mentions(" ".join(words[:n]), names)
+                if found:
+                    app = found[0].casefold()
+                    if app not in DEVICE_WORD_APPS | DEVICE_OWN_APPS | EVERYDAY_WORD_APPS:
+                        return True
+                    break
+        return False
+    except Exception:  # noqa: BLE001 — a rule that fails decides nothing: Jev is asked as before
+        return False
+
+
 def route_turn(text: str, previous: str = "", router: Optional[Router] = None, offered: Iterable[str] = (),
                gates: Optional[Mapping[str, Gate]] = None, timeout_s: float = TIMEOUT_S,
                mac_apps: Optional[Iterable[str]] = None) -> AppRoute:
@@ -733,7 +779,7 @@ def route_turn(text: str, previous: str = "", router: Optional[Router] = None, o
     tools = frozenset(str(n) for n in offered) & ALL_TOOLS
     if router is None or not live(tools):
         return NO_CLAIM
-    if mac_app_only(text, mac_apps) or says_computer(text):
+    if mac_app_only(text, mac_apps) or says_computer(text) or uses_mac_app(text, mac_apps):
         return NO_CLAIM
     box: dict[str, Any] = {}
     done = threading.Event()

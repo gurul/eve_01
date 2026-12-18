@@ -25,6 +25,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import socket
 import subprocess
 import time
@@ -55,6 +56,18 @@ READ_ONLY = ("Read only: do not sign in, buy, post, send, delete or use any conn
              "search and lookup forms are fine.")
 ALLOWED = ("The owner approved exactly what is asked above. Do only that: nothing else that buys, sends, posts, "
            "deletes or signs in.")
+
+
+def named(goal: str, cfg: "PolarConfig") -> bool:
+    """True when the goal names the browser app itself ("find the seats using Polar"): the owner chose the body, so
+    the task is the browser agent's whatever else the goal says, short of the Mac ("in Polar on my computer" is a
+    task on the screen). The name is the configured app's, never a typed one."""
+    from .browser_lane import ON_THE_MAC
+
+    name = Path(cfg.app).stem.strip()
+    said = goal or ""
+    return bool(name) and bool(re.search(rf"\b{re.escape(name)}\b", said, re.IGNORECASE)) \
+        and not ON_THE_MAC.search(said)
 
 
 @dataclass(frozen=True)

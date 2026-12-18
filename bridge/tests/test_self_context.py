@@ -134,6 +134,21 @@ def test_tasks_on_the_mac_name_the_agent_the_daemon_builds(computer: str, monkey
     assert "Tasks on the Mac: off." in off
 
 
+def test_the_browser_agent_is_named_with_how_a_goal_reaches_it_only_when_it_is_on(lights_file: Path) -> None:
+    def line(**extra: str) -> str:
+        return next(ln for ln in self_context.lines(owner_env(**extra), lights_path=lights_file, commit="")
+                    if ln.startswith("Tasks on the Mac:"))
+    assert line() == "Tasks on the Mac: Codex."                           # off: no word of it
+    on = line(EVE_BROWSER_POLAR="1")
+    assert on == ('Tasks on the Mac: Codex; a web task whose goal names a site, "the browser" or Polar goes to '
+                  "Polar, the browser with its own agent.")
+    # the name is the configured app's
+    assert "or Bluefin goes to Bluefin," in line(EVE_BROWSER_POLAR="1", EVE_POLAR_APP="/Applications/Bluefin.app")
+    assert "Polar" not in line(EVE_BROWSER_POLAR="1", EVE_COMPUTER_CONTROL="0")
+    text = self_context.block(owner_env(EVE_BROWSER_POLAR="1"), lights_path=lights_file, commit="")
+    assert "Polar, the browser with its own agent" in text and len(text) <= self_context.BUDGET
+
+
 def test_the_reader_and_the_watcher_ladder_follow_the_tinyfish_key(lights_file: Path) -> None:
     without = self_context.lines(owner_env(EVE_WEB_READER="1"), lights_path=lights_file, commit="")
     assert "Tasks on the Mac: Codex." in without                          # no reader without its key
