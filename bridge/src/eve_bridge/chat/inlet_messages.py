@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
+from ..core import turn_ledger
 from ..link import link_reactions
 from . import telegram_format as fmt
 from .bot_api import MAX_CAPTION_CHARS, BotApiError
@@ -41,7 +42,10 @@ class MessagesMixin:
         if turn is None or self.app_out is None or chat_id != self._chat_id or not text:
             return False
         try:
-            return bool(self.app_out(turn, text, kind))
+            heard = bool(self.app_out(turn, text, kind))
+            if heard:
+                turn_ledger.first_words()
+            return heard
         except Exception as e:  # noqa: BLE001 — a broken link costs the app the line, never the owner
             log.warning("telegram: a line for the app was not delivered (%s); sent to Telegram", type(e).__name__)
             return False
@@ -106,6 +110,7 @@ class MessagesMixin:
                 await self.api.send_message(chat_id, text, title=title, subtitle=subtitle, buttons=list(buttons), **extra)
             else:
                 await self.api.send_message(chat_id, text, title=title, subtitle=subtitle, **extra)
+            turn_ledger.first_words()
             return
         except BotApiError as e:
             if not extra or e.code != 400:
@@ -174,6 +179,7 @@ class MessagesMixin:
             rows[-1].append((choice.label, key, choice.style))
         try:
             board.message_id = int(await self.api.send_inline(chat_id, text, rows, title=title, subtitle=subtitle) or 0)
+            turn_ledger.first_words()
             return True
         except asyncio.CancelledError:
             self._retire(board)

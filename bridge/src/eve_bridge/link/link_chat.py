@@ -26,6 +26,9 @@ view and does all its networking natively (ios/EveLink); this module is the daem
 * ``POST /api/link/turn`` also takes ``"cards"``: the card engine the client draws. The iPhone app draws cards
   natively and sends ``"json-render"``; that turn writes json-render blocks whatever EVE_CARD_ENGINE says
   (``turn_engine``, ``drawing``). Any other value, or none, follows the switch.
+* ``POST /api/link/warm`` ``{"grade", "cards"}``: the composer opened. The chat's prompt is read into the model's
+  cache in the background, so the turn that follows starts sooner (``TelegramInlet.warm_for_app``, chat/prewarm.py).
+  The draft is never sent. The answer comes at once: ``{"ok": true, "warm": "asked" | "busy" | …}``.
 * ``POST /api/link/upload``: one attachment (a photo, a PDF, a text file or an Office document; link_uploads.py),
   the raw bytes as the body, its name in ``X-Filename`` (percent-encoded), at most ``link_uploads.MAX_BYTES``. The
   answer is ``{"ok": true, "id", "kind", "name", "mime", "size"}``; 413 too large, 415 a type eve does not take.
@@ -186,6 +189,7 @@ log = logging.getLogger(__name__)
 
 TURN_PATH = "/api/link/turn"
 MESSAGES_PATH = "/api/link/messages"
+WARM_PATH = "/api/link/warm"             # the composer opened: warm the chat model's cache (chat/prewarm.py)
 APPS_PATH = "/api/link/apps"
 UPLOAD_PATH = "/api/link/upload"
 APP_OPEN_RE = re.compile(r"^/api/link/apps/([A-Za-z0-9_-]{1,80})/open$")
@@ -218,10 +222,10 @@ SESSION_RE = re.compile(r"^/api/link/sessions/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{
                         r"(?:/(reply|stop|continue))?$")
 # one kept upload's bytes, full size; anything after the prefix that is not 32 hex is a 404 (never a path)
 FILE_RE = re.compile(r"^/api/link/file/([^/]{0,64})$")
-PATHS = (TURN_PATH, MESSAGES_PATH, APPS_PATH, UPLOAD_PATH, CONTROLS_PATH, TODAY_PATH, *STREAM_PATHS,
+PATHS = (TURN_PATH, MESSAGES_PATH, WARM_PATH, APPS_PATH, UPLOAD_PATH, CONTROLS_PATH, TODAY_PATH, *STREAM_PATHS,
          UPDATES_PATH, UPDATES_DISMISS_PATH, UPDATES_REFRESH_PATH, LOCATION_PATH, SESSIONS_PATH, SESSION_START_PATH,
          SESSION_FOLDERS_PATH, TOPICS_PATH, TOPICS_BOOKMARK_PATH, MUSE_PATH, VISIT_PATH, PLACES_PATH, PLACES_FORGET_PATH, TRACK_PATH)
-POST_PATHS = (TURN_PATH, UPLOAD_PATH, UPDATES_DISMISS_PATH, UPDATES_REFRESH_PATH, LOCATION_PATH, SESSION_START_PATH,
+POST_PATHS = (TURN_PATH, WARM_PATH, UPLOAD_PATH, UPDATES_DISMISS_PATH, UPDATES_REFRESH_PATH, LOCATION_PATH, SESSION_START_PATH,
               TOPICS_BOOKMARK_PATH, VISIT_PATH, PLACES_FORGET_PATH, TRACK_PATH)
 MAX_CARD_ID_CHARS = 64                # a dismissed Updates card's id (updates.card_id: 12 hex)
 GRADES = ("auto", "instant", "think")    # telegram.GRADES: the speed dial
@@ -663,6 +667,9 @@ class LinkChat:
         self._attach(inlet)
         if path == MUSE_PATH:
             await self._muse(inlet, method, headers, reader, writer)
+            return
+        if path == WARM_PATH:
+            await self._warm(inlet, headers, reader, writer)
             return
         if path in (TOPICS_PATH, TOPICS_BOOKMARK_PATH):
             await self._topics(inlet, path, query, headers, reader, writer)
@@ -1264,6 +1271,22 @@ class LinkChat:
             log.info("link chat: %s %s from the app: %s", name, str(body.get("action") or "status")[:24],
                      "ok" if result.get("ok", True) else "refused")
         await self._json(writer, 200, result)
+
+    async def _warm(self, inlet: Any, headers: dict[str, str], reader: asyncio.StreamReader,
+                    writer: asyncio.StreamWriter) -> None:
+        """``POST /api/link/warm`` ``{"grade", "cards"}``: the composer opened, so the chat's prompt is read into the
+        model's cache in the background (inlet.warm_for_app). Answered at once. The body names the turn's settings,
+        as the turn itself does, and never the draft: any other key is not read."""
+        body = await self._optional_body(headers, reader, writer)
+        if body is None:
+            return
+        grade = body.get("grade", "auto")
+        if not isinstance(grade, str) or grade not in GRADES:
+            await self._json(writer, 400, {"ok": False, "error": "grade must be auto, instant or think"})
+            return
+        warm = getattr(inlet, "warm_for_app", None)
+        done = warm(grade, turn_engine(body.get("cards"))) if warm is not None else "off"
+        await self._json(writer, 200, {"ok": True, "warm": done})
 
     async def _muse(self, inlet: Any, method: str, headers: dict[str, str], reader: asyncio.StreamReader,
                     writer: asyncio.StreamWriter) -> None:

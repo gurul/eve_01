@@ -431,8 +431,13 @@ struct ChatComposer: View {
         // a call takes the mic: Relay.beforeMic stopped dictation already; never release the call's session here
         .onChange(of: relay.phase) { _, now in if now != .ended { dictation.stop(releaseSession: false) } }
         .onDisappear { dictation.stop() }
+        // another grade is another prompt: warm that one while the owner is still writing
+        .onChange(of: chat.grade) { if focused, chat.ready { chat.warm() } }
         .onChange(of: focusRequest) { if chat.ready { focused = true } }
-        .onChange(of: draft) { _, now in
+        .onChange(of: focused) { _, now in if now { chat.warm() } }
+        .onChange(of: draft) { was, now in
+            // The first character, typed or dictated; not the sent words put back by the keyboard (below).
+            if was.isEmpty, !now.isEmpty, echo?.matches(now) != true { chat.warm() }
             guard let sentEcho = echo else { return }
             if sentEcho.matches(now) {
                 draft = ""

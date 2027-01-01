@@ -9,6 +9,7 @@ import re
 from typing import Any, Awaitable, Callable, Collection, Optional, Sequence
 
 from ..memory import second_brain
+from ..models import anthropic_responses
 from ..routing import menu_tools
 from ..services import apps_mcp, composio_tools, websearch
 from .config import TelegramConfig, _lite
@@ -36,6 +37,7 @@ from .prompts import (
 from .tool_offer import TOOL_NAMES, menu_instructions, robot_enabled, tools_for
 
 PROMPT_CACHE_KEY = "eve-telegram"  # every turn shares one prefix: route them to the same cache
+anthropic_responses.CACHE_HOURLY.add(PROMPT_CACHE_KEY)
 MAX_OUTPUT_TOKENS = 1200
 
 NO_CREDIT_STATUS = 402        # OpenRouter's answer to a call the key has no credit for ("Payment Required")

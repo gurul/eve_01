@@ -85,10 +85,11 @@ from ..apps import app_registry, canvas, events, nyt
 from ..coding import claude_launch, codex_chat
 from ..core import spend, tool_gate, turn_ledger
 from ..link import link_reactions
+from ..models import anthropic_responses
 from ..routing import app_router, grade_router, menu_tools, quick_answers, small_talk, toolset_router
 from ..services import agentcard_tools, composio_tools, opentable, watch
 from ..voice import meet
-from . import chat_log, rundown, telegram_images
+from . import chat_log, prewarm, rundown, telegram_images
 from .bot_api import BotApi, BotApiError, MutedBotApi, diagnose, hide_token
 from .choices import Choice, _Keyboard, _Question
 from .config import CHANNEL, TelegramConfig, _lite, configured
@@ -252,7 +253,7 @@ _FROM_ENV: Any = object()            # TelegramInlet(toolset_route=...) not give
 # stream open (owner_busy). Its lines still go to the app while a stream that continues the turn is open, and to
 # Telegram once none is (link_chat.LinkChat.deliver).
 APP_BACKGROUND_JOBS = frozenset({
-    "telegram-agent", "telegram-call-warm", "telegram-edit", "telegram-progress", "telegram-codex",
+    "telegram-agent", "telegram-call-warm", "telegram-app-warm", "telegram-edit", "telegram-progress", "telegram-codex",
     "telegram-codex-progress", "telegram-claude", "telegram-relay", "telegram-board"})
 
 
@@ -405,6 +406,8 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
         self._vault = vault                                # second_brain.VaultConfig (enabled), or None
         self._watcher = watcher                            # watch.Watcher, or None (EVE_WATCH=0)
         self._turn_said = ""                               # the owner's words in the running turn
+        self._prewarm = prewarm.Prewarm()                  # which prompts are cached now (prewarm.py)
+        self._app_warms: dict[tuple[str, Optional[str]], asyncio.Task] = {}    # the app's, by grade and cards
         self._steering: Optional[_Steering] = None         # the running text turn's inbox (EVE_CHAT_STEER)
         self._meeter = meeter                              # meet.Meeter, or None (EVE_MEET=0, no Chrome attach)
         # eve's apps (app_registry.APPS: lights, spotify, firetv, obsbot, ...): each hub at self._<slot>, or None when
@@ -973,16 +976,19 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
         usage["out"] += num(u.get("output_tokens"))
         usage["cached"] += num(details.get("cached_tokens")) if isinstance(details, dict) else 0
 
-    def _ledger_model(self, payload: dict[str, Any], response: Any, usage: dict[str, int], started: float) -> None:
+    def _ledger_model(self, payload: dict[str, Any], response: Any, usage: dict[str, int], started: float,
+                      warmed: bool = False) -> None:
         """One chat model call counted (the turn's usage), priced (spend) and timed (turn_ledger): its model,
-        milliseconds, this call's own token counts and dollars. Never what was asked or answered."""
+        milliseconds, this call's own token counts and dollars. Never what was asked or answered. ``warmed``: a
+        cache warm-up was made for this call (prewarm.Prewarm.claim)."""
         ms = (time.perf_counter() - started) * 1000
+        self._prewarm.called(payload, self._wall() - ms / 1000)
         before = dict(usage)
         self._count_usage(response, usage)
         name = str(payload.get("model") or "")
         usd = spend.record_response(spend.CHAT, response, model=name)
         turn_ledger.model(name, ms, usage["in"] - before["in"], usage["cached"] - before["cached"],
-                          usage["out"] - before["out"], usd)
+                          usage["out"] - before["out"], usd, warmed=warmed)
 
     @staticmethod
     def _ledger_door() -> str:
@@ -1142,6 +1148,7 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
             if daily:
                 payload["tools"] = self._rundown_tools(app_tools)
             payload = graded(payload, self.config, grade)
+            warmed = round_no == 1 and self._prewarm.claim(payload, self._wall())
             started = time.perf_counter()
             if call_say is not None and self._stream_create is not None:
                 # on a call: each sentence is read out as soon as the model has written it
@@ -1153,7 +1160,7 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
                 self._streamed = reader.text or None
             else:
                 response = await self._create(payload)
-            self._ledger_model(payload, response, usage, started)
+            self._ledger_model(payload, response, usage, started, warmed)
             calls, text, carry = parse_response(response, allowed, keep_unknown=True)
             if grade == "instant":
                 for c in calls:                     # not offered on instant: refused like any name not offered
@@ -1293,25 +1300,72 @@ class TelegramInlet(InboundMixin, QuestionsMixin, MessagesMixin, TasksMixin, Rel
             said = said[:-1]
         return said[-1] if said else ""
 
-    async def _warm(self) -> None:
-        """A call opened: send the chat's own prompt once with nothing to answer, so the owner's first question
-        finds it cached (measured 2026-09-25: a call's first turn read 12k tokens with none cached). The reply is
-        thrown away, and nothing is recorded but its spend."""
+    async def _warm_payload(self, app: bool) -> dict[str, Any]:
+        """The request a warm-up sends: exactly what the next turn through that door sends before its history (its
+        tools, its instructions, its model and effort), with nothing to answer."""
+        tail = self._shown(self._turn_kinds[-HISTORY_TURNS:])
+        history = self._history()             # first: it sets the log window the today block counts against
+        parts, _, _ = await self._turn_parts(tail, warm=True)
+        block = ""
+        if app:
+            from ..link.link_chat import app_block
+
+            block = app_block()
+            note, said = "", "(the chat is open)"
+        else:
+            note = turn_context(self._brief()) + "\n\n" + (CALL_NOTE_LITE if _lite() else CALL_NOTE)
+            said = "(the call connected)"
+        if anthropic_responses.wanted({"model": self.config.model}):
+            # Anthropic caches up to the last mark, the end of the instructions: the history and the note after it
+            # would only be paid for and dropped
+            history, note = [], ""
+        payload = request(self.config, history + [message_item("user", said)], context=note, app_block=block, **parts)
+        if app:
+            payload = graded(payload, self.config, _APP_GRADE.get())
+        payload["max_output_tokens"] = prewarm.FEWEST_TOKENS
+        return payload
+
+    async def _warm(self, *, app: bool = False) -> None:
+        """Send the chat's own prompt once with nothing to answer, so the owner's next question finds it cached: a
+        call opened (measured 2026-09-25: a call's first turn read 12k tokens with none cached), or with ``app`` the
+        Eve Link composer did (prewarm.py; nothing is sent while the prompt is still cached, or once a turn has
+        started). The reply is thrown away, no tool in it is run, and nothing is recorded but its spend and its
+        timing."""
         try:
-            tail = self._shown(self._turn_kinds[-HISTORY_TURNS:])
-            history = self._history()             # first: it sets the log window the today block counts against
-            parts, _, _ = await self._turn_parts(tail, warm=True)
-            call_note = CALL_NOTE_LITE if _lite() else CALL_NOTE
-            payload = request(self.config, history + [message_item("user", "(the call connected)")],
-                              context=turn_context(self._brief()) + "\n\n" + call_note, **parts)
-            payload["max_output_tokens"] = 16
-            payload["reasoning"] = {"effort": "low"}
-            response = await self._create(payload)
-            spend.record_response(spend.CALLS, response, model=str(payload.get("model") or ""))
+            payload = await self._warm_payload(app)
+            at = self._wall()
+            if app and (self._prewarm.fresh(payload, at) or self.owner_busy()):
+                return
+            started, calls = time.perf_counter(), self._prewarm.calls
+            response = await self._create_warm(payload)
+            ms = (time.perf_counter() - started) * 1000
+            if self.owner_busy() or self._prewarm.calls != calls:
+                self._prewarm.called(payload, at)        # a turn did not wait for this warm-up: it helped none
+            else:
+                self._prewarm.warmed(payload, at)
+            name = str(payload.get("model") or "")
+            usd = spend.record_response(spend.CHAT if app else spend.CALLS, response, model=name)
+            usage = {"in": 0, "cached": 0, "out": 0}
+            self._count_usage(response, usage)
+            turn_ledger.warm("app" if app else "call", name, ms, usage["in"], usage["cached"], usage["out"], usd)
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 — a cold first answer, nothing worse
-            log.info("telegram: the call's cache warm-up failed (%s)", type(e).__name__)
+            self._prewarm.failed(self._wall())
+            log.info("telegram: the %s's cache warm-up failed (%s)", "app" if app else "call", type(e).__name__)
+
+    async def _create_warm(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """The warm-up's call. Anthropic can read a prompt into its cache and write nothing (max_tokens 0); if it
+        refuses that request, the smallest answer is asked for instead, from then on."""
+        if self._prewarm.no_answer and anthropic_responses.wanted(payload):
+            try:
+                return await self._create({**payload, "max_output_tokens": prewarm.NO_ANSWER_TOKENS})
+            except Exception as e:  # noqa: BLE001 — only a refusal of the request itself is asked again
+                if getattr(e, "status_code", None) != 400:
+                    raise
+                self._prewarm.no_answer = False
+                log.warning("telegram: a warm-up for no answer was refused (400); asking for the smallest one")
+        return await self._create(payload)
 
 
 def make_inlet(config: TelegramConfig, **lent: Any) -> Optional[TelegramInlet]:

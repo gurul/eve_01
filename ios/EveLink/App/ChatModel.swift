@@ -47,6 +47,7 @@ final class ChatModel: NSObject, ObservableObject {
     private var opening: Task<Void, Never>?
     private var preview: AttachmentPreview?
     private var requests = 0
+    private var warmPolicy = WarmPolicy()
     /// How long the app may sit in the background before it stops its streams. Held open by a background task
     /// assertion: without one iOS suspends the app within seconds, the timer never fires, and a stream stays open
     /// to the daemon unread, so the rest of the reply never falls back to Telegram (link_chat.py).
@@ -62,6 +63,7 @@ final class ChatModel: NSObject, ObservableObject {
     func start(paired: Bool) {
         transport.cancelAll(as: .error(Self.stoppedInBackground))
         ready = paired
+        warmPolicy = WarmPolicy()                          // maybe another Mac: nothing asked of it yet
         guard paired else { return }
         engine.start()
         refreshMuse()
@@ -128,6 +130,15 @@ final class ChatModel: NSObject, ObservableObject {
                 if on != nil { self.muse.on = !(on ?? false) }      // the flip did not reach eve: show it as it was
             }
         }
+    }
+
+    /// The owner is about to write (the composer got the cursor, or its first character): eve warms the chat model's
+    /// prompt cache, so the first reply starts sooner. Only the grade and the card engine go, never the draft. A hint:
+    /// the answer, an older daemon's 404 and any failure change nothing here.
+    func warm() {
+        guard ready, warmPolicy.ask(grade: grade, muse: muse.on, streaming: busy, now: Date()) else { return }
+        let grade = grade
+        transport.json(id: "warm", { ChatRequests.warm($0, grade: grade) }) { _ in }
     }
 
     /// The native chrome over the full-screen list (docs/app-chat.md, "The cut-off"): `top` is the top bar's bottom

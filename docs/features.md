@@ -137,6 +137,7 @@ it everywhere. [Adding an app](adding-an-app.md).
 | Feature | Switch | Default | What it does |
 |---|---|---|---|
 | Spending | | always on | Every paid call is recorded and priced. `/spend` answers today, yesterday and this month. [Spending](stackchan/spending.md) |
+| Warm before you send | `EVE_PREWARM` | on | Opening the app's message field reads eve's prompt into the model's cache, so the first reply starts sooner. Your draft is not sent. [How it works](app-chat.md#warm-before-you-send) |
 | Turn timings | `EVE_TURN_LEDGER` | on | `eve-bridge turns` shows where the seconds go; `eve-bridge trace <id>` shows one turn. [Turn ledger](turn-ledger.md) |
 | Live expressions | `EVE_EXPRESSION_BACKEND`, `EVE_PHONE_EXPRESSIONS` | `jev`, on | Eighteen short eye expressions on Eve Link's face, picked from the conversation. Laya, the local option, scored 15 to 20 points lower. [Controls and measurements](stackchan/laya-expressions/README.md), [the tuning study](stackchan/laya-emotion/README.md) |
 

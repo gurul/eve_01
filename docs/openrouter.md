@@ -162,6 +162,8 @@ The chat is written against the Responses API, which Anthropic does not have, so
 API call through the anthropic SDK, and the reply comes back in the shape the chat
 reads. It asks for adaptive thinking at the chat's effort, caches the instructions
 (the part before the day's transcript for an hour, the transcript for five minutes),
+caches the tools that every turn has for an hour by themselves, so a turn that opens an
+app's tools still reuses them,
 sends the model's own thinking blocks back within a turn, and asks Anthropic to drop
 such a block rather than refuse the request when the chat changed its prompt or tools
 mid-turn. A policy decline is retried once by Anthropic on its fallback model
@@ -178,7 +180,8 @@ and 14 of 15 the same day.
 What it costs: Sonnet's input is $2 a million tokens where `gpt-6-luna`'s is $0.10.
 The chat's prompt was 42,467 tokens on 2026-12-10: the first live turn cost $0.105
 (it wrote the cache), the next one, seven seconds later, $0.009 (39,971 tokens read
-from the cache).
+from the cache). Opening the app's message field
+[warms the cache](app-chat.md#warm-before-you-send) before the first message.
 
 ### Claude on Anthropic directly
 

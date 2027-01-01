@@ -7,7 +7,8 @@ import asyncio
 import logging
 from typing import Any, Callable, Optional, Sequence
 
-from . import telegram_images
+from ..core import turn_ledger
+from . import prewarm, telegram_images
 from .bot_api import BotApiError
 from .choices import SAY, Choice, _Keyboard, reply_words
 from .config import GRADES
@@ -33,6 +34,34 @@ class CallsMixin:
             return False
         self._spawn(self._warm(), "telegram-call-warm")
         return True
+
+    def warm_for_app(self, grade: str = "auto", cards: Optional[str] = None) -> str:
+        """The Eve Link composer opened (link_chat ``/api/link/warm``): warm the cache for the turn that may follow,
+        in the background → one word on what was done, for the answer. Nothing is started for a message that would
+        not reach the chat's own model (a relay on, the think grade's other model), while a turn runs (it warms the
+        cache itself), or for a model with no cache to warm. ``cards``: the engine that client draws."""
+        if not prewarm.enabled() or self._chat_id is None:
+            return "off"
+        if self.muse or self.claude or self._codex_chat is not None:
+            return "relay"
+        if grade == "think" or not prewarm.lifetime(self.config.model):
+            return "no_cache"
+        if self.owner_busy():
+            return "busy"
+        running = self._app_warms.get((grade, cards))       # another grade's is another prompt: both may run
+        if (running is not None and not running.done()) or not self._prewarm.ready(self._wall()):
+            return "wait"
+        from ..link.link_chat import drawing
+
+        app_mark = _FROM_APP.set(prewarm.ENV)      # an app turn's tools and history; no line is ever sent to it
+        grade_mark = _APP_GRADE.set(grade if grade in GRADES else "auto")
+        try:
+            with drawing(cards):
+                self._app_warms[(grade, cards)] = self._spawn(self._warm(app=True), "telegram-app-warm")
+        finally:
+            _APP_GRADE.reset(grade_mark)
+            _FROM_APP.reset(app_mark)
+        return "asked"
 
     def _call_reader(self) -> Optional[Callable[[str], None]]:
         """The call's reader, for work that began on this same call (``_FROM_CALL``) while it still holds the
@@ -153,6 +182,7 @@ class CallsMixin:
             return
         try:
             say(text)
+            turn_ledger.first_words()
         except Exception:  # noqa: BLE001 — a call that cannot read costs the reading, never the message
             log.exception("telegram: could not read a message out on the call")
 

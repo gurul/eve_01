@@ -46,6 +46,11 @@ the provider's caching and retention apply. Only the explicit `browser` and `api
 question to America.gov; there, Jev sees the page's labels and roles, not the legal text
 ([data and provider terms](america.md#data-and-provider-terms)).
 
+Opening the message field in Eve Link sends eve's prompt to the chat's model before you
+press Send, so the reply starts sooner: the same instructions, profile and conversation
+the message itself would send, and never your draft, which stays on the phone. Turn it off
+with `EVE_PREWARM=0` ([how it works](app-chat.md#warm-before-you-send)).
+
 ## eve lite
 
 eve lite ([its own list](lite.md#what-leaves-the-mac)) listens on two
@@ -81,7 +86,7 @@ Persistent data lives under `~/.config/eve-bridge/`:
 | `chief/` | Written by nothing since 2026-12-15, when the [chief of staff](history/chief-of-staff.md) was removed; kept on a Mac that had it until you delete the folder. Its cards (each job's title, steps and checks as eve summarised them, with a pointer to where you said it rather than your words), their event and attention logs (ids, numbers and short code words), and the lessons from failed steps. Mode 600. |
 | `vault.json` | The vault's index: ids, kinds, labels and sites of saved logins, cards and 2FA secrets, never a value (mode 600). The values are in the macOS Keychain. See [the vault](vault.md). |
 | `places.db` | The places history: fixes (30 days), visits (a year, `EVE_PLACES_DAYS`), places, the things you asked eve to remember the place of, and your pins (mode 600). See [places](places.md). |
-| `turns/` | The turn ledger (`EVE_TURN_LEDGER`, on by default; `0` turns it off): one JSONL file per local day, one line per turn, model call, tool call and gate question, holding a trace id, the door, tool and model names, milliseconds, token counts and dollars, never words, arguments or results. `eve-bridge turns` prints p50, p95 and count per tool, model and door; `eve-bridge trace <id>` prints one turn with its spend rows. See [turn ledger](turn-ledger.md). |
+| `turns/` | The turn ledger (`EVE_TURN_LEDGER`, on by default; `0` turns it off): one JSONL file per local day, one line per turn, model call, cache warm-up, tool call and gate question, holding a trace id, the door, tool and model names, milliseconds, token counts and dollars, never words, arguments or results. `eve-bridge turns` prints p50, p95 and count per tool, model and door; `eve-bridge trace <id>` prints one turn with its spend rows. See [turn ledger](turn-ledger.md). |
 | `spend/` | The daily spend ledger (one JSONL file per local day: provider, model, feature, dollars, token counts, never words) and `providers.json`, the providers' own figures. See [what eve spends](stackchan/spending.md). |
 
 ## Controls
