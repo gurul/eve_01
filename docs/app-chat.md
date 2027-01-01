@@ -259,6 +259,45 @@ screen but the controls below until there are messages.
 - Messages sent while eve is still answering wait at the end of the chat,
   dimmed and marked "Queued", and go in order. See below.
 
+## Warm before you send
+
+The model reads eve's whole prompt (about 42,000 tokens) before it writes a word. The provider keeps
+a prompt it has just read in a cache, so the next message starts sooner and costs about a tenth as
+much. After a quiet spell the cache is empty, and the first message used to pay for that wait.
+
+Now the prompt is read when you start, not when you send. When the field gets the keyboard, or gets
+its first character, or you change the speed dial while writing, the app calls
+`POST /api/link/warm` `{"grade", "cards"}`. The daemon sends the prompt once with nothing to answer
+(`chat/prewarm.py`, `telegram._warm`), so your message finds it cached.
+
+- **Your draft is never sent.** The request holds the speed dial's grade and the card format. Nothing
+  you type leaves the phone until you press Send.
+- **It does nothing but read.** The model writes no reply (`max_tokens: 0` on Anthropic, 16 tokens
+  elsewhere), what comes back is dropped, and no tool runs. Nothing is added to the chat.
+- **It never holds up a message.** A message sent before the warm-up is done goes at once, and may
+  then pay for reading the prompt twice. A warm-up that fails is a log line, and the next is at least
+  5 minutes later.
+- **It is not repeated while the prompt is still cached**: 55 minutes for Claude on Anthropic's API,
+  4.5 minutes for an OpenAI model. A changed prompt (an edited profile, a restart on new code, another
+  grade) is warmed again.
+- **It is skipped** while eve is answering, while Muse, Claude or Codex has the chat, on Think (another
+  model), and for Claude through OpenRouter, where the chat's prompt is not cached.
+- **What it costs.** One you do not use costs the same as the first message after a quiet spell: about
+  $0.11 on 2026-12-10's prompt, at most about once an hour per grade. It is in the `chat` line of
+  [what eve spends](stackchan/spending.md).
+- A message that opens one of your apps (calendar, mail) adds that app's tools to the prompt, so it
+  reuses only the tools before them.
+
+`eve-bridge turns` shows whether it pays: the wait for eve's first words with and without a cached
+prompt, and how many warm-ups no message used ([turn ledger](turn-ledger.md#reading-it)).
+`EVE_PREWARM=0` turns it off. Phone calls have warmed the cache as they connect since 2026-09-25, and
+this switch does not change that. [eve lite](lite.md) does not do it.
+
+**Left out on purpose** (2027-01-01). Answering a draft before Send would mean sending unfinished words
+to the model. Reading the draft into the cache as you type needs a model you run yourself. A model that
+predicts when you are about to send is worth trying only if the numbers above show many unused
+warm-ups.
+
 ## Sending while eve replies
 
 Owner, 2026-10-26: "I wanted to just be able to double-send or triple-send,

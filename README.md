@@ -25,7 +25,8 @@ Every feature, its switch and its default are in [the feature list](docs/feature
 
 - **Text and voice on the iPhone.** [Chat](docs/app-chat.md) with tables, charts and pictures,
   [voice mode](docs/voice-mode.md), the [Action Button](docs/action-button.md) and a
-  [home-screen widget](docs/widget.md).
+  [home-screen widget](docs/widget.md). Opening the message field
+  [gets the model ready](docs/app-chat.md#warm-before-you-send), so the first reply starts sooner.
 - **On the desk.** Say "hey eve" ([voice](docs/stackchan/voice.md)), or hold the
   [Voice PE](docs/voice-pe.md)'s button. The robot [sees and turns to you](docs/stackchan/vision.md)
   and has [moods and a diary](docs/stackchan/personality.md).

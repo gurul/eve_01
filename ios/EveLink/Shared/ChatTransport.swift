@@ -7,6 +7,8 @@
 //   GET  /api/link/messages   the history and new lines, long-polled; the JSON goes to the page as one string.
 //   POST /api/link/upload     one photo or file the composer attached, raw bytes; its id goes with the turn.
 //   GET  /api/link/file/<id>  one attachment (the owner's or eve's) full size, to open in Quick Look.
+//   POST /api/link/warm       the owner is about to write: the daemon warms the chat model's prompt cache. It never
+//                             carries a word of the draft.
 //
 // A connection failure asks the rendezvous (Rendezvous.swift, through Relay.refreshAddress) for eve's new address
 // and tries once more. Retrying a turn is safe: the daemon hears a client_id once.
@@ -124,6 +126,20 @@ enum ChatRequests {
         return r
     }
 
+    /// The owner is about to write (POST /api/link/warm {"grade", "cards"}): what the next turn's prompt depends on, and
+    /// nothing of the draft, which this has no way to take. Nobody waits for the answer.
+    static func warm(_ ep: ChatEndpoint, grade: ChatGrade) -> URLRequest {
+        var r = URLRequest(url: ep.base.appendingPathComponent("api/link/warm"))
+        r.httpMethod = "POST"
+        r.setValue("Bearer \(ep.token)", forHTTPHeaderField: "Authorization")
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.setValue("application/json", forHTTPHeaderField: "Accept")
+        r.httpBody = try? JSONSerialization.data(withJSONObject: ["grade": grade.rawValue, "cards": Self.cards])
+        r.timeoutInterval = 10
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        return r
+    }
+
     static func messages(_ ep: ChatEndpoint, after: String?, wait: Int, before: String? = nil) -> URLRequest {
         var c = URLComponents(url: ep.base.appendingPathComponent("api/link/messages"), resolvingAgainstBaseURL: false)!
         var items: [URLQueryItem] = []
@@ -152,6 +168,26 @@ struct MuseSwitch: Equatable, Sendable {
               let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let available = o["available"] as? Bool, let on = o["on"] as? Bool else { return nil }
         return MuseSwitch(available: available, on: available && on)
+    }
+}
+
+/// Whether the composer's focus or first character is worth a POST /api/link/warm. The daemon checks again, more
+/// strictly; this only saves requests that could do nothing.
+struct WarmPolicy: Equatable, Sendable {
+    /// One request per grade in this long.
+    static let interval: TimeInterval = 60
+    private var asked: [ChatGrade: Date] = [:]
+
+    init() {}
+
+    /// true when the app should ask now, which counts as asked. Never for think (another model, which the daemon does
+    /// not warm), while Muse answers, or while a turn streams (that turn warms the cache itself).
+    mutating func ask(grade: ChatGrade, muse: Bool, streaming: Bool, now: Date) -> Bool {
+        guard grade != .think, !muse, !streaming else { return false }
+        // A time before the last one is the clock set back, not a recent request.
+        if let last = asked[grade], (0..<Self.interval).contains(now.timeIntervalSince(last)) { return false }
+        asked[grade] = now
+        return true
     }
 }
 

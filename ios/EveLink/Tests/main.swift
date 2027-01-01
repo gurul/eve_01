@@ -262,6 +262,31 @@ do {
           "muse: never on without a Pi")
     check(MuseSwitch.decode(#"{"ok": true}"#) == nil && MuseSwitch.decode("nope") == nil, "muse: junk refused")
 }
+// The composer's warm-up: the grade and the card engine go, and nothing else, so no word of a draft can.
+do {
+    let ep = ChatEndpoint(base: URL(string: "https://eve.example")!, token: "t0k")
+    for g in ChatGrade.allCases {
+        let r = ChatRequests.warm(ep, grade: g)
+        let body = r.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }
+        check(r.httpMethod == "POST" && r.url?.absoluteString == "https://eve.example/api/link/warm"
+              && r.value(forHTTPHeaderField: "Authorization") == "Bearer t0k"
+              && r.value(forHTTPHeaderField: "Content-Type") == "application/json" && r.timeoutInterval == 10,
+              "warm: POST with the token in its header (\(g.rawValue))")
+        check(body == ["grade": g.rawValue, "cards": "json-render"], "warm: exactly the two keys (\(g.rawValue))")
+    }
+    let t0 = Date(timeIntervalSince1970: 1_000)
+    var p = WarmPolicy()
+    check(!p.ask(grade: .think, muse: false, streaming: false, now: t0), "warm: not for think")
+    check(!p.ask(grade: .auto, muse: true, streaming: false, now: t0), "warm: not while Muse answers")
+    check(!p.ask(grade: .auto, muse: false, streaming: true, now: t0), "warm: not while a turn streams")
+    check(p.ask(grade: .auto, muse: false, streaming: false, now: t0), "warm: a refusal does not count as asked")
+    check(!p.ask(grade: .auto, muse: false, streaming: false, now: t0)
+          && !p.ask(grade: .auto, muse: false, streaming: false, now: t0 + 59.9), "warm: once a minute")
+    check(p.ask(grade: .instant, muse: false, streaming: false, now: t0 + 1), "warm: another grade asks at once")
+    check(!p.ask(grade: .auto, muse: false, streaming: false, now: t0 + 2), "warm: and back again does not")
+    check(p.ask(grade: .auto, muse: false, streaming: false, now: t0 + 60), "warm: again after a minute")
+    check(p.ask(grade: .auto, muse: false, streaming: false, now: t0 - 3_600), "warm: a clock set back does not block it")
+}
 for link in ["maps://?q=coffee", "facetime:+15551234567", "facetime-audio:+15551234567", "tel:+15551234567"] {
     check(ChatLinks.external(URL(string: link)!) == .system, "\(link) goes to its app")
 }

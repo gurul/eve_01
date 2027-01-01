@@ -16,7 +16,7 @@ calls. This module is that join: one small JSON line per event in a per-day file
 * ``turn(door)`` opens a turn: a fresh trace id in a ContextVar, so every row written inside it (on this task, on a
   task it spawns, on a thread it hands off to with the context) carries it, and spend.record stamps it on the spend
   row too. Two turns at once get two ids. Use it as ``with`` or ``async with``.
-* ``call``, ``gate``, ``model`` and ``link`` write one row each. ``link`` joins another system's id to the turn: a
+* ``call``, ``gate``, ``model``, ``link`` and ``warm`` write one row each. ``link`` joins another system's id to the turn: a
   Mac task's run log (computer_agent.py) or Codex's own turn id (codex_computer.py).
 * **Names and numbers only** (AGENTS.md rule 9). Every event has an allowlist of keys; anything else is dropped
   before the line is built, and every string is checked against a name pattern (a tool, a model, a door), so no
@@ -68,10 +68,12 @@ _STR, _INT, _NUM, _BOOL, _DOOR, _OUTCOME, _LINK, _TRACE = range(8)
 _COMMON = {"trace": _TRACE, "door": _DOOR}
 ALLOWED: dict[str, dict[str, int]] = {
     "turn.started": {**_COMMON, "parent": _TRACE, "queued_ms": _INT},
-    "turn.settled": {**_COMMON, "outcome": _OUTCOME, "rounds": _INT, "total_ms": _INT},
+    "turn.settled": {**_COMMON, "outcome": _OUTCOME, "rounds": _INT, "first_ms": _INT, "total_ms": _INT},
     "call": {**_COMMON, "tool": _STR, "ok": _BOOL, "ms": _INT, "gated": _BOOL},
     "gate": {**_COMMON, "tool": _STR, "allowed": _BOOL, "ms": _INT},
-    "model": {**_COMMON, "model": _STR, "ms": _INT, "in": _INT, "cached": _INT, "out": _INT, "usd": _NUM},
+    "model": {**_COMMON, "model": _STR, "ms": _INT, "in": _INT, "cached": _INT, "out": _INT, "usd": _NUM,
+              "warmed": _BOOL},
+    "warm": {**_COMMON, "model": _STR, "ms": _INT, "in": _INT, "cached": _INT, "out": _INT, "usd": _NUM},
     "link": {**_COMMON, "kind": _LINK, "ref": _STR},
 }
 
@@ -80,6 +82,8 @@ ALLOWED: dict[str, dict[str, int]] = {
 class _State:
     trace: str
     door: str
+    t0: float = 0.0
+    first_ms: Optional[float] = None             # the turn's first words reached the owner (first_words)
 
 
 _TRACE: contextvars.ContextVar[Optional[_State]] = contextvars.ContextVar("turn_ledger_trace", default=None)
@@ -210,7 +214,7 @@ class Turn:
                 return self
             parent = current_trace()
             self.trace = secrets.token_hex(8)
-            self._token = _TRACE.set(_State(self.trace, self.door))
+            self._token = _TRACE.set(_State(self.trace, self.door, self._t0))
             _emit("turn.started", parent=parent or None, queued_ms=self.queued_ms)
         except Exception as e:  # noqa: BLE001
             _once("enter", "turn ledger: a turn was not opened (%s)", type(e).__name__)
@@ -222,7 +226,9 @@ class Turn:
                 outcome = self.outcome
                 if exc_type is not None:
                     outcome = "cancelled" if issubclass(exc_type, asyncio.CancelledError) else "error"
+                state = _TRACE.get()
                 _emit("turn.settled", outcome=outcome, rounds=self.rounds,
+                      first_ms=state.first_ms if state is not None and state.trace == self.trace else None,
                       total_ms=(time.perf_counter() - self._t0) * 1000)
                 try:
                     _TRACE.reset(self._token)
@@ -282,9 +288,24 @@ def gate(tool: str, allowed: bool, ms: float) -> None:
 
 
 def model(name: str, ms: float, tokens_in: int = 0, cached: int = 0, out: int = 0,
-          usd: Optional[float] = None) -> None:
-    """One model call: the model, its milliseconds, its token counts and dollars (None: not priced)."""
-    _emit("model", model=name, ms=ms, **{"in": tokens_in}, cached=cached, out=out, usd=usd)
+          usd: Optional[float] = None, *, warmed: bool = False) -> None:
+    """One model call: the model, its milliseconds, its token counts and dollars (None: not priced). ``warmed``: a
+    cache warm-up was made for it; the key is written only then."""
+    _emit("model", model=name, ms=ms, **{"in": tokens_in}, cached=cached, out=out, usd=usd, warmed=warmed or None)
+
+
+def warm(door: str, name: str, ms: float, tokens_in: int = 0, cached: int = 0, out: int = 0,
+         usd: Optional[float] = None) -> None:
+    """One cache warm-up, made before any turn (telegram._warm): what it read, and what it cost."""
+    _emit("warm", door=door, model=name, ms=ms, **{"in": tokens_in}, cached=cached, out=out, usd=usd)
+
+
+def first_words() -> None:
+    """eve's first words of the running turn reached the owner (the app, Telegram or a call's speaker). Later ones,
+    and words outside a turn, change nothing. Never raises."""
+    state = _TRACE.get()
+    if state is not None and state.first_ms is None:
+        state.first_ms = (time.perf_counter() - state.t0) * 1000
 
 
 def link(kind: str, ref: str) -> None:
@@ -393,6 +414,61 @@ def stats(rows: Iterable[dict[str, Any]], tool: str = "") -> dict[str, list[Line
     return {k: sorted(v.values(), key=lambda line: (-line.p95, line.name)) for k, v in groups.items()}
 
 
+def first_replies(rows: Iterable[dict[str, Any]]) -> list[Line]:
+    """How long the owner waited for a turn's first words, per door, then the same turns split by whether the turn's
+    first chat model call found its prompt cached (half of it or more). Small talk has no such call: its turns are in
+    the door's line only."""
+    hot: dict[str, bool] = {}
+    settled: list[dict[str, Any]] = []
+    for r in rows:
+        if r.get("ev") == "model" and (_num(r.get("in")) or 0) > 0:
+            hot.setdefault(str(r.get("trace")), (_num(r.get("cached")) or 0) * 2 >= (_num(r.get("in")) or 0))
+        elif r.get("ev") == "turn.settled" and _num(r.get("first_ms")) is not None:
+            settled.append(r)
+    lines: dict[str, Line] = {}
+    for r in settled:
+        door = str(r.get("door") or "?")
+        names = [door]
+        found = hot.get(str(r.get("trace")))
+        if found is not None:
+            names.append(f"{door}, cached" if found else f"{door}, not cached")
+        for name in names:
+            line = lines.setdefault(name, Line(name))
+            line.count += 1
+            line.ms.append(float(r["first_ms"]))
+    return [lines[name] for name in sorted(lines)]
+
+
+def warm_ups(rows: Iterable[dict[str, Any]]) -> tuple[int, int, float]:
+    """(cache warm-ups made, those a turn then used, their dollars)."""
+    made = used = 0
+    usd = 0.0
+    for r in rows:
+        if r.get("ev") == "warm":
+            made += 1
+            usd += _num(r.get("usd")) or 0.0
+        elif r.get("ev") == "model" and r.get("warmed") is True:
+            used += 1
+    return made, min(made, used), usd
+
+
+def render_waits(rows: list[dict[str, Any]]) -> str:
+    """``eve-bridge turns``, its last part: the wait for the first words, and the warm-ups made to shorten it."""
+    out = ["", "First words (from the turn's start)"]
+    lines = first_replies(rows)
+    if lines:
+        width = max(12, *(len(line.name) for line in lines))
+        out.append(f"  {'name':<{width}}  {'count':>5}  {'p50 ms':>8}  {'p95 ms':>8}")
+        out += [f"  {line.name:<{width}}  {line.count:>5}  {line.p50:>8.0f}  {line.p95:>8.0f}" for line in lines]
+    else:
+        out.append("  (none)")
+    made, used, usd = warm_ups(rows)
+    out += ["", "Cache warm-ups"]
+    out.append(f"  {made} made, {used} used by a turn, {made - used} not used ({(made - used) / made:.0%}), ${usd:.4f}"
+               if made else "  (none)")
+    return "\n".join(out)
+
+
 def render(table: dict[str, list[Line]], day: str, tool: str = "") -> str:
     """``eve-bridge turns``: three plain tables."""
     head = f"Turn ledger, {day}" + (f", tool {tool}" if tool else "")
@@ -453,7 +529,8 @@ def render_trace(tid: str, rows: list[dict[str, Any]], spend_rows: list[dict[str
             what = f"door={r.get('door')}" + (f" parent={r['parent']}" if r.get("parent") else "") + (
                 f" queued={r['queued_ms']} ms" if r.get("queued_ms") is not None else "")
         elif ev == "turn.settled":
-            what = f"outcome={r.get('outcome')} rounds={r.get('rounds')} total={r.get('total_ms')} ms"
+            what = f"outcome={r.get('outcome')} rounds={r.get('rounds')} total={r.get('total_ms')} ms" + (
+                f" first={r['first_ms']} ms" if r.get("first_ms") is not None else "")
         elif ev == "call":
             what = f"{r.get('tool')} ok={r.get('ok')} {r.get('ms')} ms" + (" gated" if r.get("gated") else "")
         elif ev == "gate":
@@ -461,7 +538,8 @@ def render_trace(tid: str, rows: list[dict[str, Any]], spend_rows: list[dict[str
         elif ev == "model":
             usd = r.get("usd")
             what = (f"{r.get('model')} {r.get('ms')} ms in={r.get('in', 0)} cached={r.get('cached', 0)} "
-                    f"out={r.get('out', 0)} usd={'?' if usd is None else usd}")
+                    f"out={r.get('out', 0)} usd={'?' if usd is None else usd}"
+                    + (" warmed" if r.get("warmed") else ""))
         elif ev == "link":
             what = f"{r.get('kind')} {r.get('ref')}"
         else:
@@ -511,6 +589,8 @@ def cli(argv: list[str]) -> int:
             print(f"No turn ledger rows for {day} in {folder or turns_dir()}.")
             return 0
         print(render(stats(rows, args.tool), day, args.tool))
+        if not args.tool:
+            print(render_waits(rows))
         return 0
     if args.cmd == "trace":
         tid, rows, days = trace_rows(args.id, args.days, folder)

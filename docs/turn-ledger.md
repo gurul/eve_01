@@ -19,14 +19,15 @@ One JSON line per event, in a per-day file named by the local date:
 {"t": 1790000000.123, "ev": "turn.started", "trace": "4bf92f3577b34da6", "door": "app"}
 {"t": 1790000000.412, "ev": "model", "trace": "4bf92f3577b34da6", "door": "app", "model": "gpt-6-luna", "ms": 289, "in": 3100, "cached": 2900, "out": 80, "usd": 0.00042}
 {"t": 1790000000.700, "ev": "call", "trace": "4bf92f3577b34da6", "door": "app", "tool": "web_search", "ok": true, "ms": 280, "gated": false}
-{"t": 1790000001.020, "ev": "turn.settled", "trace": "4bf92f3577b34da6", "door": "app", "outcome": "answered", "rounds": 2, "total_ms": 897}
+{"t": 1790000001.020, "ev": "turn.settled", "trace": "4bf92f3577b34da6", "door": "app", "outcome": "answered", "rounds": 2, "first_ms": 890, "total_ms": 897}
 ```
 
 | Event | Written by | Fields |
 |---|---|---|
 | `turn.started` | each text turn of the chat brain (`telegram.py`, `TelegramInlet._turn`), once the turn lock is held | `door`; `parent` when one turn ran inside another |
-| `turn.settled` | the same turn, on the way out | `outcome` (`answered`, `silent`, `small_talk`, `failed`, `error`, `cancelled`), `rounds`, `total_ms` |
-| `model` | each chat model call in the round loop, the out-of-rounds summary, and the small-talk lane's call | `model`, `ms`, `in`, `cached`, `out` (this call's tokens), `usd` (null when not priced) |
+| `turn.settled` | the same turn, on the way out | `outcome` (`answered`, `silent`, `small_talk`, `failed`, `error`, `cancelled`), `rounds`, `first_ms` (to eve's first words in the app, in Telegram or aloud; left out when there were none), `total_ms` |
+| `model` | each chat model call in the round loop, the out-of-rounds summary, and the small-talk lane's call | `model`, `ms`, `in`, `cached`, `out` (this call's tokens), `usd` (left out when not priced), `warmed: true` on a turn's first call when a cache warm-up was made for it |
+| `warm` | each [cache warm-up](app-chat.md#warm-before-you-send) (`TelegramInlet._warm`), before any turn, so with no trace | `door` (`app` or `call`), `model`, `ms`, `in`, `cached`, `out`, `usd` |
 | `call` | every tool call through `TelegramInlet._tool` | `tool`, `ok`, `ms`, `gated` (the taint gate asked first) |
 | `gate` | each taint-gate question (`_gated_tool`) | `tool`, `allowed`, `ms` (how long the asking took, the owner's time included) |
 | `link` | a Mac task's run log (`computer_agent.py`), Codex's own turn id (`codex_computer.py`) | `kind` (`agent_run` or `codex`), `ref` |
@@ -85,6 +86,19 @@ bridge/.venv/bin/eve-bridge trace 4bf92f3577b34da6    # a unique prefix of 6 or 
 Each row shows the count and the p50 and p95 in milliseconds (nearest rank).
 `--tool T` keeps only that tool's calls, and only the doors and models of the
 turns that made one.
+
+Without `--tool`, two more parts follow:
+
+- **First words**: the wait from the turn's start to eve's first words (`first_ms`)
+  per door, then the same turns split into `cached` and `not cached`: whether the
+  turn's first chat model call found half of its prompt or more in the provider's
+  cache. Small talk has no such call, so it is in the door's line only. The app
+  shows a reply once it is whole, so for the app this is when the first line
+  arrives, not the model's first token.
+- **Cache warm-ups**: how many were made, how many a turn then used, the share
+  that was not used, and their dollars. A turn that opened an app's tools has
+  another prompt and does not count as a use. Neither does one that did not wait
+  for the warm-up. A warm-up just before midnight counts on the day it was made.
 
 `eve-bridge trace <id>` prints one turn's rows in order, each at its offset from
 the turn's start, then the spend rows with the same trace from the same days.

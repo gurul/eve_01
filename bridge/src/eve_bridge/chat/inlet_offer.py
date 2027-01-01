@@ -11,6 +11,7 @@ from typing import Any, Collection, Optional
 from ..apps import canvas, events, find_image, nyt, phone_location
 from ..core import tool_gate
 from ..memory import second_brain
+from ..models import anthropic_responses
 from ..routing import app_router, menu_tools, toolset_router
 from ..services import agentcard as agentcard_mod
 from ..services import america, apps_mcp, opentable, science_search, watch, websearch
@@ -21,6 +22,16 @@ from .model_call import AllowedNames
 from .prompts import recall_line
 from .tool_offer import RECENT_MESSAGES_TOOL, intent_block, own_tools, tools_for
 from .turn_state import _FROM_APP, _SESSION
+
+
+def _comes_and_goes(name: str) -> bool:
+    """Whether a tool belongs to a toolset opened for one turn (a direct app's, the workspace's, Share's), or is
+    open_app, whose list of closed toolsets changes with them. _app_tools keeps these last."""
+    return (name == apps_mcp.OPEN_TOOL or bool(apps_mcp.split_name(name)[0]) or name.startswith("COMPOSIO_")
+            or name in share.TOOL_NAMES)
+
+
+anthropic_responses.CACHE_TOOL_TAILS.append(_comes_and_goes)
 
 # One logger for the whole door, under the name its log lines have always had.
 log = logging.getLogger("eve_bridge.chat.telegram")

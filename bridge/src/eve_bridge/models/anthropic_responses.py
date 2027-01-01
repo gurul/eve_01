@@ -63,6 +63,12 @@ REFUSAL_LINE = "I can't help with that."
 TIMEOUT_S = 120.0
 # Text that starts the part of a caller's instructions that changes within the hour (telegram.py adds its own).
 CACHE_SPLITS: set[str] = set()
+# Callers (by their ``prompt_cache_key``) whose instructions hold still for an hour when no split is in them: the chat's
+# have none while nothing was said today, which is the quiet spell an hour's entry is for (model_call.py adds it).
+CACHE_HOURLY: set[str] = set()
+# Whether a tool's name is one that comes and goes between turns (a toolset opened for one turn). Callers keep those
+# last in the list, and the tools before the first of them are cached by themselves (inlet_offer.py adds the chat's).
+CACHE_TOOL_TAILS: list[Callable[[str], bool]] = []
 _warned = False
 
 
@@ -225,25 +231,38 @@ def tools(listed: Any) -> list[dict[str, Any]]:
         schema = fn.get("parameters")
         out.append({"name": name, "description": str(fn.get("description") or ""),
                     "input_schema": schema if isinstance(schema, dict) else {"type": "object", "properties": {}}})
+    # Tools are the first thing in the cached prefix, so a turn that opens one more toolset misses the whole of it.
+    # A mark before the first tool that comes and goes keeps every tool ahead of it cached for such a turn too.
+    tail = next((i for i, t in enumerate(out) if any(changes(t["name"]) for changes in CACHE_TOOL_TAILS)), 0)
+    if tail > 0:
+        out[tail - 1]["cache_control"] = {"type": "ephemeral", "ttl": "1h"}
     return out
 
 
-def system_blocks(instructions: Any, notes: list[str]) -> list[dict[str, Any]]:
+def stable_end(instructions: str) -> int:
+    """Where the part of the instructions that changes within the hour starts (the last ``CACHE_SPLITS`` marker), or
+    -1 when none of them is there."""
+    return max((instructions.rfind(m) for m in CACHE_SPLITS if m), default=-1)
+
+
+def system_blocks(instructions: Any, notes: list[str], *, hourly: bool = False) -> list[dict[str, Any]]:
     """The top-level system: the instructions, cached, then the turn's notes, which change every turn.
 
     The instructions are cut at the last ``CACHE_SPLITS`` marker in them (the chat's "today" block, which grows all
     day). What is before it holds still from one turn to the next and is cached for an hour: the owner texts in
     bursts minutes apart, and an hour's entry costs twice a plain read once, then a twentieth of it each turn.
-    What is after it is cached for five minutes, which covers the rounds of one turn."""
+    What is after it is cached for five minutes, which covers the rounds of one turn. With no marker in them, all of
+    the instructions are cached: for an hour when ``hourly`` (the caller is one of ``CACHE_HOURLY``), else five minutes."""
+    hour = {"type": "ephemeral", "ttl": "1h"}
     blocks: list[dict[str, Any]] = []
     if isinstance(instructions, str) and instructions:
-        cut = max((instructions.rfind(m) for m in CACHE_SPLITS if m), default=-1)
+        cut = stable_end(instructions)
         if cut > 0:
-            blocks.append({"type": "text", "text": instructions[:cut],
-                           "cache_control": {"type": "ephemeral", "ttl": "1h"}})
+            blocks.append({"type": "text", "text": instructions[:cut], "cache_control": hour})
             blocks.append({"type": "text", "text": instructions[cut:], "cache_control": {"type": "ephemeral"}})
         else:
-            blocks.append({"type": "text", "text": instructions, "cache_control": {"type": "ephemeral"}})
+            blocks.append({"type": "text", "text": instructions,
+                           "cache_control": hour if hourly else {"type": "ephemeral"}})
     blocks.extend({"type": "text", "text": n} for n in notes)
     return blocks
 
@@ -255,10 +274,13 @@ def body(request: dict[str, Any]) -> dict[str, Any]:
     cap = request.get("max_output_tokens")
     if isinstance(cap, int) and not isinstance(cap, bool) and cap > 0:
         max_tokens = cap + THINKING_HEADROOM if cap >= 256 else cap
+    elif cap == 0 and not isinstance(cap, bool):
+        max_tokens = 0                               # a cache warm-up: the prompt is read and nothing is written
     else:
         max_tokens = DEFAULT_MAX_TOKENS
     out: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "messages": msgs}
-    system = system_blocks(request.get("instructions"), notes)
+    system = system_blocks(request.get("instructions"), notes,
+                           hourly=request.get("prompt_cache_key") in CACHE_HOURLY)
     if system:
         out["system"] = system
     betas: list[str] = []

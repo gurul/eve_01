@@ -62,7 +62,7 @@ moves the folder. A line looks like this:
 
 | Feature | What is metered | How |
 |---|---|---|
-| chat | Every model call in a chat turn (`eve_bridge/chat`) | Responses usage × rate |
+| chat | Every model call in a chat turn (`eve_bridge/chat`), and the app's [cache warm-ups](../app-chat.md#warm-before-you-send) | Responses usage × rate |
 | thinking | Each round of `think_hard` (`think.py`) | Responses usage × rate, plus hosted web searches |
 | voice | The Live session's billed seconds (`session.usage.updated` / `session.closed`). Each delegated backend call (`response.completed`). The intent classifier (`intent.py`). | $0.05 per minute, billed per second. Backend and classifier: usage × rate. A session that sent no usage event is timed by eve's own clock and marked "clock-timed". |
 | browser & Mac tasks | Every model call of the browser lane: its plans and the answer read from the page (`computer_agent.py`). A Codex task runs on your Codex plan and is not metered here | Responses usage × rate |

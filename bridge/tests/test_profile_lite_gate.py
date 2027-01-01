@@ -31,7 +31,7 @@ from eve_bridge.apps import (
     pika,
     spotify,
 )
-from eve_bridge.chat import chat_log, share, telegram, tool_offer
+from eve_bridge.chat import chat_log, prewarm, share, telegram, tool_offer
 from eve_bridge.coding import work_sessions
 from eve_bridge.computer import browser_lane, codex_warm, computer_agent, desk_lane, polar_lane, web_reader
 from eve_bridge.core import notify, profile
@@ -120,6 +120,7 @@ CHECKS: dict[str, tuple[Callable[[Mapping[str, str]], Any], Any, dict[str, str]]
     "EVE_GRADE_ROUTER": (grade_router.mode, "off", {}),
     "EVE_SEARCH_ROUTER": (search_router.mode, "off", {}),
     "EVE_APP_ROUTER": (app_router.mode, "off", {}),
+    "EVE_PREWARM": (prewarm.enabled, False, {}),
     "EVE_MENU_TOOLS": (menu_tools.enabled, False, {"EVE_MENU_TOOLS": "on"}),
     # memory
     "EVE_MEMORY": (lambda e: transcripts.configured(e).enabled, True, {"EVE_MEMORY": "0"}),
