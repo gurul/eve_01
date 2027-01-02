@@ -6,9 +6,11 @@ Setting eve up starts in the [README](../README.md#get-started); an agent starts
 
 ## Start here
 
+- [Set up eve](setup.md): the Mac, the iPhone, your apps and your devices, with a check after each step.
 - [What eve does, feature by feature](features.md): every feature, its switch and its default.
 - [System design](system-design.md): diagrams and components.
 - [Where the code lives](code-layout.md): folders and packages.
+- [Development](development.md): tests, evals and checks.
 - [What leaves the Mac, and what is kept on it](data-and-privacy.md)
 - [Model keys and models](openrouter.md): which model does which job, on whose key.
 - [Setup issues](SETUP-ISSUES.md): silent failures seen on a clean machine, with evidence.
